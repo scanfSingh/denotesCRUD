@@ -3,7 +3,7 @@
 This guide explains how to configure the AI chat assistant feature -
 a Retrieval-Augmented Generation (RAG) chatbot embedded in the app that
 answers questions grounded in content you ingest: a shared/public
-knowledge base (docs, blog posts, public topic pages) *and*, per user,
+knowledge base (docs, public topic pages) *and*, per user,
 their own notes and topics (see Step 7) - fully isolated per user.
 
 Unlike a locally-run version, this implementation is fully serverless
@@ -15,7 +15,7 @@ process required).
 ## How it works
 
 ```
-   URLs (docs/blog/topics) ──▶ lib/rag/loader.ts ─────┐
+   URLs (docs/topics) ──▶ lib/rag/loader.ts ─────┐
    your notes/topics (Mongo) ──▶ lib/rag/notesLoader.ts┤──▶ chunker.ts ──▶ chunks
                                                         │
                                                         ▼
@@ -102,13 +102,13 @@ With the dev server running (`npm run dev`) or against production:
 
 ```bash
 # local
-npm run rag:ingest -- https://denotes.co.in/blog https://denotes.co.in/topics-view
+npm run rag:ingest -- https://denotes.co.in/friends https://denotes.co.in/topics-view
 
 # or from a file, one URL per line
 npm run rag:ingest -- --file urls.txt
 
 # against production (set RAG_APP_URL first)
-RAG_APP_URL=https://denotes.co.in npm run rag:ingest -- https://denotes.co.in/blog
+RAG_APP_URL=https://denotes.co.in npm run rag:ingest -- https://denotes.co.in/friends
 ```
 
 Re-running ingestion on the same URL updates its chunks rather than

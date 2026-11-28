@@ -2,8 +2,8 @@
  * Fetch web pages and turn them into clean, plain-text documents.
  *
  * Deliberately simple (fetch + cheerio) rather than a full crawler.
- * Point it at specific URLs you want in the knowledge base (docs, blog
- * posts, shared topic pages) rather than trying to crawl the whole site.
+ * Point it at specific URLs you want in the knowledge base (docs,
+ * shared topic pages) rather than trying to crawl the whole site.
  */
 import * as cheerio from "cheerio";
 import { ragConfig } from "./config";

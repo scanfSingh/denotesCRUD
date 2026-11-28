@@ -441,7 +441,7 @@ export default function AdminPage() {
                 <textarea
                   value={ragUrlsInput}
                   onChange={(e) => setRagUrlsInput(e.target.value)}
-                  placeholder={"https://denotes.co.in/blog\nhttps://denotes.co.in/topics-view"}
+                  placeholder={"https://denotes.co.in/friends\nhttps://denotes.co.in/topics-view"}
                   rows={4}
                   disabled={ragIngesting}
                   className="w-full bg-slate-700/50 border border-slate-600/50 rounded-xl text-white placeholder-slate-500 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500/50 transition-all font-mono disabled:opacity-50"

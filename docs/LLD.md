@@ -7,14 +7,14 @@ Mermaid diagrams render on GitHub and in most Markdown viewers.
 ```mermaid
 flowchart TB
     subgraph Client["Client (Next.js App Router, React 19)"]
-        Pages["Pages: blog, topics, topics-view, shared-topics,<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin, inventory, login"]
+        Pages["Pages: topics, topics-view, shared-topics,<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin, inventory, login"]
         Comps["Components: Navigation, ProtectedRoute,<br/>RichTextEditor (Tiptap), AudioRecorder,<br/>RagChatWidget, FeatureFlagsProvider, ThemeProvider"]
         Hook["lib/useRagChat.ts"]
     end
 
     subgraph Server["Server (Next.js on Vercel)"]
         SA["Server actions<br/>app/actions.ts<br/>app/interview-actions.ts<br/>app/rag-actions.ts<br/>app/feature-flags-actions.ts"]
-        API["API routes<br/>/api/auth/*<br/>/api/rag/chat|ingest|health|chat/reset<br/>/api/audio/transcribe|process|test<br/>/api/interview/start|resume<br/>/api/blog/[id]"]
+        API["API routes<br/>/api/auth/*<br/>/api/rag/chat|ingest|health|chat/reset<br/>/api/audio/transcribe|process|test<br/>/api/interview/start|resume"]
     end
 
     subgraph Lib["lib/"]
@@ -103,7 +103,7 @@ flowchart TD
     SA --> U{getCurrentUserId}
     U -->|null| Err[Return error / redirect to login]
     U -->|userId| V[Validate input]
-    V --> Q["MongoDB op scoped by userId<br/>(topics, notes, subjects, tasks,<br/>sharedTopics, friendRequests, users, blogs, inventory)"]
+    V --> Q["MongoDB op scoped by userId<br/>(topics, notes, subjects, tasks,<br/>sharedTopics, friendRequests, users, inventory)"]
     Q --> S{Mutation touching topics or notes?}
     S -->|Yes| R["scheduleUserContentReindex(userId)"]
     S -->|No| T
@@ -147,7 +147,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     subgraph Ingest
-        I1([npm run rag:ingest or POST /api/rag/ingest<br/>with RAG_INGEST_SECRET]) --> I2[loader.ts fetches URLs<br/>docs, blog, public topics]
+        I1([npm run rag:ingest or POST /api/rag/ingest<br/>with RAG_INGEST_SECRET]) --> I2[loader.ts fetches URLs<br/>docs, public topics]
         I3([Notes / topics mutation]) --> I4["scheduleUserContentReindex(userId)"]
         I4 --> I5[notesLoader.ts reads user notes and topics from MongoDB]
         I2 --> CH[chunker.ts<br/>size 800, overlap 150]
@@ -214,4 +214,4 @@ flowchart LR
 
 ## 8. MongoDB collections
 
-`users`, `topics`, `notes`, `subjects`, `tasks`, `sharedTopics`, `friendRequests`, `passwordResets`, `blogs`, `blogComments`, `inventory`, `families` (feature disabled by default). RAG chat history and interview sessions, resumes and insights are stored through `lib/rag/history.ts` and `lib/interview/*Store.ts`.
+`users`, `topics`, `notes`, `subjects`, `tasks`, `sharedTopics`, `friendRequests`, `passwordResets`, `inventory`, `families` (feature disabled by default). RAG chat history and interview sessions, resumes and insights are stored through `lib/rag/history.ts` and `lib/interview/*Store.ts`.
