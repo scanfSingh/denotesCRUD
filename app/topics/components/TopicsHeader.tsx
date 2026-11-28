@@ -1,11 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { TopicStats } from "@/lib/topics/stats";
 import { FOCUS_RING } from "./styles";
 
 interface TopicsHeaderProps {
-  stats: TopicStats;
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
   /** The Read/Edit toggle, supplied by the workspace. */
@@ -15,7 +13,6 @@ interface TopicsHeaderProps {
 }
 
 export default function TopicsHeader({
-  stats,
   searchQuery,
   onSearchQueryChange,
   modeToggle,
@@ -42,28 +39,11 @@ export default function TopicsHeader({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const chips = [
-    `${stats.subjects} ${stats.subjects === 1 ? "subject" : "subjects"}`,
-    `${stats.topics} ${stats.topics === 1 ? "topic" : "topics"}`,
-    `${stats.root} root`,
-    `${stats.linked} linked`,
-  ];
-
   return (
-    <header className="sticky top-16 z-40 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:px-6 md:min-h-16">
+    <header className="sticky top-16 z-40 border-b md:h-[52px] border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:h-full md:px-5 md:py-0">
         <div className="order-1 flex items-baseline gap-3">
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">Topics</h1>
-          <ul aria-label="Topic statistics" className="hidden md:flex flex-wrap gap-1.5">
-            {chips.map((chip) => (
-              <li
-                key={chip}
-                className="rounded-full bg-indigo-50 dark:bg-indigo-900/30 px-2 py-1 text-xs font-medium text-indigo-700 dark:text-indigo-300"
-              >
-                {chip}
-              </li>
-            ))}
-          </ul>
         </div>
 
         <div className="order-3 md:order-2 relative w-full md:w-auto md:flex-1 md:max-w-lg md:mx-auto">
@@ -86,7 +66,7 @@ export default function TopicsHeader({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="Search topics"
-            className={`w-full min-h-11 md:min-h-10 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 pl-9 pr-20 text-sm text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden ${FOCUS_RING}`}
+            className={`w-full min-h-11 md:min-h-9 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900 pl-9 pr-20 text-sm text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 [&::-webkit-search-cancel-button]:hidden ${FOCUS_RING}`}
           />
           <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
             {searchQuery && (

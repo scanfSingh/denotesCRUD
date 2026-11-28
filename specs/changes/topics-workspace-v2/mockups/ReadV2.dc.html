@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Topics v2 — Read-only mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F9FAFB}
+a{color:#4F46E5;text-decoration:none}a:hover{color:#4338CA}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F9FAFB; min-height: 920px; display: flex; flex-direction: column">
+
+  <nav aria-label="Main" style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 24px; padding: 0 20px; flex-wrap: wrap">
+    <a href="#" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; color: #111827">
+      <span style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4F46E5, #9333EA); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 14px">d</span>
+      denotes
+    </a>
+    <div style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Home</a>
+      <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #4F46E5; background: #EEF2FF">Topics</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Shared</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Tasks</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Mock interview</a>
+    </div>
+    <div style="margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: #E0E7FF; color: #4338CA; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center" aria-label="Your profile">VS</div>
+  </nav>
+
+  <header style="height: 52px; box-sizing: border-box; background: #FFFFFF; border-bottom: 1px solid #E5E7EB; padding: 0 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+    <h1 style="margin: 0; font-size: 18px; font-weight: 700">Topics</h1>
+    <div style="flex: 1 1 240px; max-width: 440px; position: relative; margin: 0 auto">
+      <label for="rs2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search topics</label>
+      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" style="position: absolute; left: 11px; top: 10px"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="rs2" type="search" placeholder="Search topics" style="width: 100%; box-sizing: border-box; height: 36px; padding: 0 50px 0 32px; border: 1px solid #D1D5DB; border-radius: 9px; font-size: 14px; background: #F9FAFB">
+      <span style="position: absolute; right: 8px; top: 8px; font-size: 11px; color: #4B5563; border: 1px solid #D1D5DB; border-radius: 6px; padding: 1px 6px; background: #FFFFFF">⌘K</span>
+    </div>
+    <div role="group" aria-label="Topics mode" style="display: flex; background: #F3F4F6; border-radius: 9px; padding: 3px">
+      <button type="button" aria-pressed="true" aria-label="Read-only" style="height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(17,24,39,0.12); font-size: 13px; font-weight: 600; color: #4338CA">Read</button>
+      <button type="button" aria-pressed="false" style="height: 32px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; font-size: 13px; font-weight: 500; color: #4B5563">Edit</button>
+    </div>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+    <aside aria-label="Topic list" style="flex: 0 1 300px; max-width: 100%; background: #FFFFFF; border-right: 1px solid #E5E7EB; box-sizing: border-box; display: flex; flex-direction: column">
+      <div style="padding: 12px; display: flex; gap: 6px; align-items: center; border-bottom: 1px solid #F3F4F6">
+        <label for="rsubj" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Subject</label>
+        <select id="rsubj" style="flex: 1; height: 36px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 8px; font-size: 14px; font-weight: 600; color: #3730A3; background: #EEF2FF"><option>● System Design (14)</option></select>
+        <label for="rsort" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Sort</label>
+        <select id="rsort" style="height: 36px; border: 1px solid #E5E7EB; border-radius: 8px; padding: 0 6px; font-size: 13px; color: #374151; background: #FFFFFF"><option>A–Z</option><option>Updated</option><option>Created</option></select>
+        <div role="group" aria-label="Layout" style="display: flex; border: 1px solid #E5E7EB; border-radius: 8px; overflow: hidden">
+          <button type="button" aria-pressed="true" aria-label="List view" style="width: 34px; height: 34px; border: 0; background: #EEF2FF; color: #4338CA; font-size: 14px">≡</button>
+          <button type="button" aria-pressed="false" aria-label="Tree view" style="width: 34px; height: 34px; border: 0; border-left: 1px solid #E5E7EB; background: #FFFFFF; color: #4B5563; font-size: 13px">⋮</button>
+        </div>
+      </div>
+      <div style="flex: 1; display: flex; flex-direction: column">
+        <button type="button" aria-current="true" style="text-align: left; border: 0; border-left: 3px solid #4F46E5; background: #EEF2FF; padding: 10px 14px 10px 13px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 600; color: #3730A3">Caching strategies</span>
+          <span style="font-size: 12px; color: #4B5563">Distributed Systems · 3 links</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">Consistent hashing</span>
+          <span style="font-size: 12px; color: #4B5563">Distributed Systems · 1 link</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">Scalability</span>
+          <span style="font-size: 12px; color: #4B5563">System Design · 5 sub-topics</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">Message queues</span>
+          <span style="font-size: 12px; color: #4B5563">Distributed Systems · 2 links</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">Rate limiting</span>
+          <span style="font-size: 12px; color: #4B5563">System Design</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">API design</span>
+          <span style="font-size: 12px; color: #4B5563">System Design · 3 sub-topics</span>
+        </button>
+        <button type="button" style="text-align: left; border: 0; border-bottom: 1px solid #F3F4F6; background: #FFFFFF; padding: 10px 16px; display: flex; flex-direction: column; gap: 3px">
+          <span style="font-size: 14px; font-weight: 500; color: #111827">Leader election</span>
+          <span style="font-size: 12px; color: #4B5563">Distributed Systems</span>
+        </button>
+      </div>
+      <div style="border-top: 1px solid #F3F4F6; padding: 10px 16px; font-size: 12px; color: #4B5563">4 subjects · 38 topics · 12 linked</div>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid #F3F4F6; flex-wrap: wrap">
+        <nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4B5563">
+          <a href="#" style="color: #4B5563">System Design</a><span aria-hidden="true">›</span><a href="#" style="color: #4B5563">Distributed Systems</a>
+        </nav>
+        <div style="margin-left: auto; display: flex; gap: 6px">
+          <button type="button" aria-label="Previous topic" style="width: 34px; height: 34px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; color: #374151">‹</button>
+          <button type="button" aria-label="Next topic" style="width: 34px; height: 34px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; color: #374151">›</button>
+          <button type="button" style="height: 34px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 8px; background: #EEF2FF; font-size: 13px; font-weight: 600; color: #4338CA">Edit</button>
+        </div>
+      </div>
+      <article style="flex: 1; padding: 32px 32px 40px; box-sizing: border-box; width: 100%; max-width: 860px; margin: 0 auto">
+        <h2 style="margin: 0; font-size: 32px; font-weight: 700; line-height: 1.2">Caching strategies</h2>
+        <p style="margin: 8px 0 0; font-size: 13px; color: #4B5563">Updated today · Created Oct 12, 2026</p>
+        <div style="margin-top: 24px; font-size: 17px; line-height: 1.8; color: #1F2937">
+          <p style="margin: 0 0 16px">Caches trade freshness for latency. Pick the pattern by who owns writes and how stale a read may be.</p>
+          <h3 style="margin: 26px 0 8px; font-size: 20px">Patterns</h3>
+          <ul style="margin: 0 0 16px; padding-left: 22px">
+            <li><strong>Cache-aside</strong>: app reads cache, falls back to DB, then fills the cache.</li>
+            <li><strong>Write-through</strong>: every write goes to cache and DB together.</li>
+            <li><strong>Write-back</strong>: writes land in cache first, flushed to DB later.</li>
+          </ul>
+          <h3 style="margin: 26px 0 8px; font-size: 20px">Eviction</h3>
+          <p style="margin: 0 0 16px">LRU for general use, LFU for skewed hot keys, TTL to bound staleness.</p>
+          <h3 style="margin: 26px 0 8px; font-size: 20px">Pitfalls</h3>
+          <ul style="margin: 0; padding-left: 22px">
+            <li>Thundering herd on a cold key: use request coalescing.</li>
+            <li>Stale reads after writes: invalidate, don’t update, on write.</li>
+          </ul>
+        </div>
+        <section style="margin-top: 32px; padding-top: 16px; border-top: 1px solid #F3F4F6; display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+          <h3 style="margin: 0 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563">Linked</h3>
+          <a href="#" style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #ECFEFF; color: #155E75">Redis data types</a>
+          <a href="#" style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #EEF2FF; color: #3730A3">CDN basics</a>
+          <a href="#" style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #FAF5FF; color: #6B21A8">LRU cache (LeetCode 146)</a>
+        </section>
+      </article>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

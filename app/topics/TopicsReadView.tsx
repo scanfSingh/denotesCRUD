@@ -4,13 +4,14 @@ import { useState, useEffect, useRef, type ReactNode } from "react";
 import { getTopics, getSubjects, type Topic, type Subject } from "../actions";
 import { buildTree, countBySubject, filterTopics, getTopicSubject } from "@/lib/topics/tree";
 import { computeTopicStats } from "@/lib/topics/stats";
+import { flattenTreeIds, getAdjacentIds } from "@/lib/topics/navigation";
 import { sortTopics, type SortKey } from "@/lib/topics/sort";
 import TopicsHeader from "./components/TopicsHeader";
-import SubjectRail from "./components/SubjectRail";
+import TopicNavigator from "./components/TopicNavigator";
 import TopicTree from "./components/TopicTree";
-import CardGrid from "./components/CardGrid";
-import ReadToolbar, { type ReadLayout } from "./components/ReadToolbar";
-import ReadingPane from "./components/ReadingPane";
+import TopicList from "./components/TopicList";
+import ListControls, { type ReadLayout } from "./components/ListControls";
+import TopicReader from "./components/TopicReader";
 import { CARD, FOCUS_RING } from "./components/styles";
 
 export interface TopicsReadViewProps {
@@ -42,7 +43,7 @@ export default function TopicsReadView({
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
   const [highlightedTopic, setHighlightedTopic] = useState<string | null>(null);
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
-  const [layout, setLayout] = useState<ReadLayout>("grid");
+  const [layout, setLayout] = useState<ReadLayout>("list");
   const [sort, setSort] = useState<SortKey>("title");
   const [ready, setReady] = useState(false);
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
@@ -78,7 +79,7 @@ export default function TopicsReadView({
     }
   };
 
-  // Scroll once the cards for the deep-linked topic are rendered.
+  // Scroll once the list items for the deep-linked topic are rendered.
   useEffect(() => {
     if (pendingScrollId && !loading) {
       scrollToTopic(pendingScrollId);
@@ -96,10 +97,11 @@ export default function TopicsReadView({
       (el) => el.dataset.topicId === topicId
     ) ?? null;
 
-  const scrollToTopic = (topicId: string) => {
+  const scrollToTopic = (topicId: string, highlight = true) => {
     const element = findElement(topicId);
     if (!element) return;
-    element.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    element.scrollIntoView?.({ behavior: "smooth", block: highlight ? "center" : "nearest" });
+    if (!highlight) return;
     setHighlightedTopic(topicId);
     if (highlightTimer.current) clearTimeout(highlightTimer.current);
     highlightTimer.current = setTimeout(() => setHighlightedTopic(null), 2000);
@@ -112,10 +114,11 @@ export default function TopicsReadView({
     if (scroll) scrollToTopic(topicId);
   };
 
+  // Phone reader only (Back / Escape); the desktop reader has no close.
   const closePane = () => {
     const id = selectedTopic?._id;
     setSelectedTopic(null);
-    // Return focus to the card (or tree row) the pane was opened from.
+    // Return focus to the list item (or tree row) the reader was opened from.
     if (id) setTimeout(() => findElement(id)?.focus(), 0);
   };
 
@@ -127,106 +130,128 @@ export default function TopicsReadView({
   };
 
   const filteredTopics = filterTopics(topics, { query: searchQuery, subjectFilter: activeSubjectFilter });
-  const cards = sortTopics(filteredTopics, sort);
+  const sortedTopics = sortTopics(filteredTopics, sort);
   const topicTree = buildTree(filteredTopics);
   const counts = countBySubject(topics, subjects, "inherited");
   const stats = computeTopicStats(topics, subjects);
-  const activeLabel =
-    activeSubjectFilter === null
-      ? "All topics"
-      : activeSubjectFilter === "unassigned"
-      ? "Unassigned"
-      : subjects.find((s) => s._id === activeSubjectFilter)?.title || "Topics";
   const selectedSubject = selectedTopic
     ? subjects.find((s) => s._id === getTopicSubject(selectedTopic, topics))
     : undefined;
 
+  // One ordered id list drives both the list and Previous/Next.
+  const orderedIds = layout === "tree" ? flattenTreeIds(topicTree) : sortedTopics.map((t) => t._id!);
+  const { prev: prevId, next: nextId } = getAdjacentIds(orderedIds, selectedTopic?._id ?? null);
+  const goTo = (id: string | null) => {
+    if (!id) return;
+    selectTopic(id);
+    // Wait for the list to re-render before scrolling.
+    setTimeout(() => scrollToTopic(id, false), 0);
+  };
+
   const emptyCard = `${CARD} px-6 py-16 text-center`;
+
+  let navBody: ReactNode = null;
+  if (!loading && topics.length > 0) {
+    navBody = (
+      <>
+        <ListControls
+          shown={filteredTopics.length}
+          total={topics.length}
+          sort={sort}
+          onSortChange={setSort}
+          layout={layout}
+          onLayoutChange={setLayout}
+          onExpandAll={() => setExpandedNodes(new Set(topics.map((t) => t._id!)))}
+          onCollapseAll={() => setExpandedNodes(new Set())}
+        />
+        {filteredTopics.length === 0 ? (
+          <div className="py-8 text-center">
+            <p className="text-sm text-gray-600 dark:text-gray-400">No topics match your search.</p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className={`mt-3 min-h-11 rounded px-2 text-sm text-indigo-700 dark:text-indigo-300 hover:underline ${FOCUS_RING}`}
+            >
+              Clear search
+            </button>
+          </div>
+        ) : layout === "list" ? (
+          <TopicList
+            topics={sortedTopics}
+            allTopics={topics}
+            subjects={subjects}
+            selectedId={selectedTopic?._id ?? null}
+            highlightedId={highlightedTopic}
+            onSelect={(id) => selectTopic(id)}
+          />
+        ) : (
+          <TopicTree
+            nodes={topicTree}
+            expanded={expandedNodes}
+            onToggle={toggleExpand}
+            selectedId={selectedTopic?._id ?? null}
+            onSelect={(id) => selectTopic(id, true)}
+            highlightedId={highlightedTopic}
+            ariaLabel="Topic tree"
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] bg-gray-50 dark:bg-gray-900">
-      <TopicsHeader stats={stats} searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} modeToggle={modeToggle} />
+      <TopicsHeader searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} modeToggle={modeToggle} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] xl:h-[calc(100dvh-8rem)] xl:grid-cols-[220px_minmax(0,1fr)_400px] xl:grid-rows-[minmax(0,1fr)]">
-        <aside
-          aria-label="Subject filter"
-          className="min-w-0 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 lg:border-b-0 lg:border-r xl:overflow-y-auto"
+      <div className="grid grid-cols-1 lg:h-[calc(100dvh-7.25rem)] lg:grid-cols-[300px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        <TopicNavigator
+          ariaLabel="Topic list"
+          collapsible={false}
+          subjects={subjects}
+          counts={counts}
+          active={activeSubjectFilter}
+          onSelect={setActiveSubjectFilter}
+          stats={stats}
         >
-          <SubjectRail subjects={subjects} counts={counts} active={activeSubjectFilter} onSelect={setActiveSubjectFilter} />
-        </aside>
+          {navBody}
+        </TopicNavigator>
 
-        <main className="min-w-0 p-3 pb-24 md:p-5 xl:overflow-y-auto xl:pb-5">
+        <main className="min-h-0 min-w-0 lg:h-full">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-24">
               <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 dark:border-indigo-900 border-t-indigo-600" />
               <p className="mt-6 font-medium text-gray-600 dark:text-gray-400">Loading your knowledge base...</p>
             </div>
           ) : topics.length === 0 ? (
-            <div className={emptyCard}>
-              <h2 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">No topics yet</h2>
-              <p className="mx-auto max-w-md text-gray-600 dark:text-gray-400">
-                Start building your knowledge base by creating your first topic.
-              </p>
+            <div className="p-3 md:p-5">
+              <div className={emptyCard}>
+                <h2 className="mb-2 text-2xl font-bold text-gray-900 dark:text-white">No topics yet</h2>
+                <p className="mx-auto max-w-md text-gray-600 dark:text-gray-400">
+                  Start building your knowledge base by creating your first topic.
+                </p>
+              </div>
             </div>
           ) : (
-            <div className="flex flex-col gap-4">
-              <ReadToolbar
-                heading={activeLabel}
-                shown={filteredTopics.length}
-                total={topics.length}
-                sort={sort}
-                onSortChange={setSort}
-                layout={layout}
-                onLayoutChange={setLayout}
-                onExpandAll={() => setExpandedNodes(new Set(topics.map((t) => t._id!)))}
-                onCollapseAll={() => setExpandedNodes(new Set())}
-              />
-              {filteredTopics.length === 0 ? (
-                <div className={emptyCard}>
-                  <p className="text-gray-600 dark:text-gray-400">No topics match your search.</p>
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery("")}
-                    className={`mt-4 min-h-11 rounded px-2 text-indigo-700 dark:text-indigo-300 hover:underline ${FOCUS_RING}`}
-                  >
-                    Clear search
-                  </button>
-                </div>
-              ) : layout === "grid" ? (
-                <CardGrid
-                  topics={cards}
-                  allTopics={topics}
-                  subjects={subjects}
-                  selectedId={selectedTopic?._id ?? null}
-                  highlightedId={highlightedTopic}
-                  onSelect={(id) => (selectedTopic?._id === id ? closePane() : selectTopic(id))}
-                />
-              ) : (
-                <div className={`${CARD} p-2`}>
-                  <TopicTree
-                    nodes={topicTree}
-                    expanded={expandedNodes}
-                    onToggle={toggleExpand}
-                    selectedId={selectedTopic?._id ?? null}
-                    onSelect={(id) => selectTopic(id, true)}
-                    highlightedId={highlightedTopic}
-                    ariaLabel="Topic tree"
-                  />
-                </div>
-              )}
-            </div>
+            <TopicReader
+              topic={selectedTopic}
+              topics={topics}
+              subject={selectedSubject}
+              prevId={prevId}
+              nextId={nextId}
+              onPrev={() => goTo(prevId)}
+              onNext={() => goTo(nextId)}
+              onClose={closePane}
+              onRequestEdit={onRequestEdit}
+              onSelectTopic={(id) => selectTopic(id, true)}
+              onSelectSubject={setActiveSubjectFilter}
+            />
           )}
         </main>
-
-        <ReadingPane
-          topic={selectedTopic}
-          topics={topics}
-          subject={selectedSubject}
-          onClose={closePane}
-          onRequestEdit={onRequestEdit}
-          onSelectTopic={(id) => selectTopic(id, true)}
-        />
       </div>
+
+      <p role="status" className="sr-only">
+        {selectedTopic ? `Showing ${selectedTopic.title}` : ""}
+      </p>
     </div>
   );
 }

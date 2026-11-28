@@ -2,30 +2,26 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import TopicsHeader from "@/app/topics/components/TopicsHeader";
 import TopicsModeToggle from "@/app/topics/TopicsModeToggle";
 
-const stats = { subjects: 2, topics: 5, root: 3, linked: 1 };
-
 function setup(props: Partial<React.ComponentProps<typeof TopicsHeader>> = {}) {
   const onSearch = jest.fn();
   const utils = render(
-    <TopicsHeader stats={stats} searchQuery="" onSearchQueryChange={onSearch} {...props} />
+    <TopicsHeader searchQuery="" onSearchQueryChange={onSearch} {...props} />
   );
   return { onSearch, ...utils };
 }
 
 describe("TopicsHeader", () => {
-  it("renders a banner with an h1, the four stat chips, and the labelled search", () => {
+  it("renders a banner with an h1 and the labelled search, and no stat chips", () => {
     setup();
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Topics" })).toBeInTheDocument();
-    const chips = within(screen.getByRole("list", { name: "Topic statistics" })).getAllByRole("listitem");
-    expect(chips.map((c) => c.textContent)).toEqual(["2 subjects", "5 topics", "3 root", "1 linked"]);
+    expect(screen.queryByRole("list", { name: "Topic statistics" })).toBeNull();
     expect(screen.getByLabelText("Search topics")).toHaveAttribute("type", "search");
   });
 
-  it("singularises one subject and one topic", () => {
-    setup({ stats: { subjects: 1, topics: 1, root: 1, linked: 0 } });
-    expect(screen.getByText("1 subject")).toBeInTheDocument();
-    expect(screen.getByText("1 topic")).toBeInTheDocument();
+  it("is 52px tall from md up", () => {
+    setup();
+    expect(screen.getByRole("banner").className).toContain("md:h-[52px]");
   });
 
   it("reports typing and shows a clear button only when there is text", () => {
@@ -33,7 +29,7 @@ describe("TopicsHeader", () => {
     expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
     fireEvent.change(screen.getByLabelText("Search topics"), { target: { value: "abc" } });
     expect(onSearch).toHaveBeenCalledWith("abc");
-    rerender(<TopicsHeader stats={stats} searchQuery="abc" onSearchQueryChange={onSearch} />);
+    rerender(<TopicsHeader searchQuery="abc" onSearchQueryChange={onSearch} />);
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(onSearch).toHaveBeenLastCalledWith("");
     expect(screen.getByLabelText("Search topics")).toHaveFocus();

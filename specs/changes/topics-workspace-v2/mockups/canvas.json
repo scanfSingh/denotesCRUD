@@ -1,0 +1,95 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 920,
+      "title": "Edit mode — desktop",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Mobile.dc.html": {
+      "h": 844,
+      "title": "Read-only mode — phone",
+      "w": 390,
+      "x": 1520,
+      "y": 0
+    },
+    "ReadOnly.dc.html": {
+      "expand": "fill",
+      "h": 920,
+      "title": "Read-only mode — desktop",
+      "w": 1440,
+      "x": -180,
+      "y": 101
+    },
+    "EditV2.dc.html": {
+      "expand": "fill",
+      "h": 920,
+      "title": "v2 · Edit mode — description first",
+      "w": 1440,
+      "x": 0,
+      "y": 1700
+    },
+    "ReadV2.dc.html": {
+      "expand": "fill",
+      "h": 920,
+      "title": "v2 · Read-only mode — description first",
+      "w": 1440,
+      "x": 1520,
+      "y": 1700
+    },
+    "MobileV2.dc.html": {
+      "h": 844,
+      "title": "v2 · Phone — full-screen reader",
+      "w": 390,
+      "x": 3040,
+      "y": 1700
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-28T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "n1": {
+      "fill": "blue",
+      "size": 24,
+      "text": "What changes vs today:\n• Tall gradient hero replaced by a 64px header; stats become inline chips\n• Full width instead of a 1280px cap\n• Mode toggle moves into the header (no extra sticky strip)\n• Subjects become a left rail instead of a tab row\n• Edit: tree | editor | context (links, children, delete)\n• Read: card grid + reading pane, so you can scan and read at once\n\nTopic names are sample data.",
+      "w": 390,
+      "x": 1520,
+      "y": 924
+    },
+    "v2title": {
+      "x": 0,
+      "y": 1420,
+      "text": "v2 — the description gets the space",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "v2note": {
+      "x": 3510,
+      "y": 1700,
+      "w": 420,
+      "fill": "green",
+      "size": "m",
+      "text": "v2 vs v1:\n• Subjects + topics merge into one 264px navigator (subject picker on top), collapsible to a 56px rail\n• Edit: the right context column is gone. Linked topics become a chip row under the title; sub-topics, dates and Delete move into an Info drawer\n• Editor/reading area gets ~80% of the width, text capped at a comfortable line length\n• Header slimmer (52px); stat chips move into the navigator footer\n• Read: card grid becomes a compact list; the selected topic reads full height\n• Phone: a topic opens full screen instead of a bottom sheet"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "ReadOnly.dc.html",
+    "Mobile.dc.html",
+    "EditV2.dc.html",
+    "ReadV2.dc.html",
+    "MobileV2.dc.html"
+  ],
+  "pages": [],
+  "title": "Topics Redesign"
+}
