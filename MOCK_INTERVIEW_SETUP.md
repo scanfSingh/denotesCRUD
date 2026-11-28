@@ -102,8 +102,9 @@ buried in one session's notes.
 
 ### Interview and Report tabs
 - The page has two tabs. **Interview** holds the setup form and the live
-  interview. **Report** holds the feedback, past interviews (and their
-  transcripts) and the learning plan.
+  interview. **Report** holds the feedback and past interviews (and their
+  transcripts). With `interview.learningPlan` off, it also holds the learning
+  plan card; with it on, the plan lives in the **Learning Plan** tab.
 - Finishing an interview (final answer, "End interview" or the timer)
   switches to the Report tab automatically; "Start another interview"
   returns to the Interview tab.
@@ -140,6 +141,28 @@ Set `NEXT_PUBLIC_FF_INTERVIEW_PROGRESS=false` to turn the feature off: no
 per-answer scores are stored and the tab is hidden. Suggested (optional) indexes
 on `interviewAnswerScores`: `{ userId: 1, createdAt: -1 }`,
 `{ userId: 1, topicKey: 1 }`, and unique `{ sessionId: 1, turnIndex: 1 }`.
+
+### Learning Plan (`interview.learningPlan`, on by default)
+
+The **Learning Plan** tab (after Progress) shows one cumulative plan per user,
+stored in the `interviewInsights` collection. It is built from two sources:
+weak topics from per-answer scores (topics below `INTERVIEW_WEAK_SCORE_THRESHOLD`,
+with their lowest-scoring answers; these are ranked high priority and show
+their average score and answer count) and the strengths/improvements text of
+your completed interviews. Each item has a reason, a priority and 2-4 concrete
+study steps, and links to your own topic when the title matches.
+
+- Tick "Mark done" on an item to track it; done state is saved and kept when
+  you regenerate, for items whose topic still appears.
+- The plan is never regenerated automatically. When you have completed more
+  interviews than the plan was based on, a notice offers "Regenerate plan".
+- Plans saved before this feature still render (without steps).
+- It uses the same Gemini-then-Groq config as the rest of the interview
+  feature; there are no new LLM env vars. If progress tracking is off, the plan
+  uses feedback only.
+
+Set `NEXT_PUBLIC_FF_INTERVIEW_LEARNING_PLAN=false` to hide the tab and keep the
+plan card on the Report tab.
 
 ## Step 1: Install the new dependencies
 

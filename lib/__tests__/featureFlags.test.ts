@@ -10,6 +10,11 @@ describe("featureFlags", () => {
     expect(flags.listToggleableFlags().map((f) => f.path)).toContain("interview.video");
   });
 
+  it("defines interview.learningPlan (default on) and lists it for the admin dashboard", () => {
+    expect(flags.featureFlags.interview.learningPlan).toBe(true);
+    expect(flags.listToggleableFlags().map((f) => f.path)).toContain("interview.learningPlan");
+  });
+
   it("mergeWithDefaults fills interview.video for legacy docs", () => {
     const merged = flags.mergeWithDefaults({ interview: { enabled: true } } as never);
     expect(typeof merged.interview.video).toBe("boolean");

@@ -225,3 +225,14 @@ export async function getCompletedSessionScores(
   }
   return out;
 }
+
+/** Number of a user's completed interviews that have feedback - used to
+ * tell whether the saved learning plan is stale. */
+export async function countCompletedSessions(userId: string): Promise<number> {
+  const collection = await getCollection();
+  return collection.countDocuments({
+    userId: new ObjectId(userId),
+    status: "completed",
+    feedback: { $exists: true },
+  });
+}

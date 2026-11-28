@@ -1,0 +1,175 @@
+"use server";
+
+import { getCurrentUserId, getTopics } from "./actions";
+import { featureFlags } from "@/lib/featureFlags";
+import {
+  getCompletedInterviewFeedbacks,
+  getCompletedSessionScores,
+  countCompletedSessions,
+} from "@/lib/interview/store";
+import { getAnswerScoresForUser } from "@/lib/interview/answerScoreStore";
+import { aggregateProgress, matchUserTopics, normalizeTopicKey, getWeakThreshold } from "@/lib/interview/progress";
+import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
+import { getUserInsights, saveUserInsights, setInsightItemDone } from "@/lib/interview/insightsStore";
+import {
+  buildWeakTopicInput,
+  isPlanStale,
+  mergeDoneState,
+  normalizeLegacyItems,
+  type PlanItem,
+  type WeakTopicInput,
+} from "@/lib/interview/learningPlan";
+
+/**
+ * Server actions behind the Learning Plan tab on /mock-interview.
+ * Everything is scoped to the signed-in user and gated by the static
+ * `interview.learningPlan` flag. The plan itself lives in the existing
+ * `interviewInsights` collection.
+ */
+
+export interface LearningPlanItemView extends PlanItem {
+  matchedTopic?: { id: string; title: string };
+}
+
+export interface LearningPlanView {
+  overallSummary: string;
+  topics: LearningPlanItemView[];
+  basedOnSessionCount: number;
+  generatedAt: string;
+}
+
+export interface MyLearningPlan {
+  plan: LearningPlanView | null;
+  completedSessionCount: number;
+  stale: boolean;
+}
+
+const EMPTY_PLAN: MyLearningPlan = { plan: null, completedSessionCount: 0, stale: false };
+
+async function attachUserTopics(items: PlanItem[]): Promise<LearningPlanItemView[]> {
+  const weak = items.filter((i) => typeof i.averageScore === "number");
+  if (weak.length === 0) return items;
+  try {
+    const userTopics = await getTopics();
+    const matched = matchUserTopics(
+      weak.map((i) => ({ topic: i.topic, averageScore: i.averageScore ?? 0, weakCount: 0 })),
+      userTopics.map((t) => ({ id: String(t._id), title: t.title }))
+    );
+    const byKey = new Map(matched.map((m) => [normalizeTopicKey(m.topic), m.matchedTopic]));
+    return items.map((i) => {
+      const m = byKey.get(i.topicKey);
+      return m ? { ...i, matchedTopic: m } : i;
+    });
+  } catch (error) {
+    console.error("[interview-learning-plan-actions] topic matching failed:", error);
+    return items;
+  }
+}
+
+export async function getMyLearningPlan(): Promise<MyLearningPlan> {
+  try {
+    if (!featureFlags.interview.learningPlan) return EMPTY_PLAN;
+    const userId = await getCurrentUserId();
+    if (!userId) return EMPTY_PLAN;
+
+    const [doc, completedSessionCount] = await Promise.all([
+      getUserInsights(userId),
+      countCompletedSessions(userId),
+    ]);
+    if (!doc) return { plan: null, completedSessionCount, stale: false };
+
+    const topics = await attachUserTopics(normalizeLegacyItems(doc.topics));
+    return {
+      plan: {
+        overallSummary: doc.overallSummary,
+        topics,
+        basedOnSessionCount: doc.basedOnSessionCount,
+        generatedAt: doc.generatedAt.toISOString(),
+      },
+      completedSessionCount,
+      stale: isPlanStale(completedSessionCount, doc.basedOnSessionCount),
+    };
+  } catch (error) {
+    console.error("[interview-learning-plan-actions] getMyLearningPlan failed:", error);
+    return EMPTY_PLAN;
+  }
+}
+
+export type GenerateLearningPlanResult =
+  | { success: true; plan: LearningPlanView; completedSessionCount: number; stale: false }
+  | { success: false; error: string };
+
+export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResult> {
+  try {
+    if (!featureFlags.interview.learningPlan) {
+      return { success: false, error: "The learning plan is disabled" };
+    }
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, error: "Unauthorized" };
+
+    const sessions = await getCompletedInterviewFeedbacks(userId);
+    if (sessions.length === 0) {
+      return { success: false, error: "Finish at least one interview first to get a learning plan." };
+    }
+
+    let weakTopics: WeakTopicInput[] = [];
+    if (featureFlags.interview.progressTracking) {
+      const [scores, answers] = await Promise.all([
+        getCompletedSessionScores(userId),
+        getAnswerScoresForUser(userId),
+      ]);
+      const view = aggregateProgress(scores, answers, getWeakThreshold());
+      weakTopics = buildWeakTopicInput(view.suggestions, view.topics, answers);
+    }
+
+    const result = await generateLearningInsights(sessions, weakTopics);
+    const previous = await getUserInsights(userId);
+    const topics = mergeDoneState(previous?.topics, result.topics);
+
+    await saveUserInsights(userId, {
+      overallSummary: result.overallSummary,
+      topics,
+      basedOnSessionCount: sessions.length,
+    });
+
+    return {
+      success: true,
+      plan: {
+        overallSummary: result.overallSummary,
+        topics: await attachUserTopics(normalizeLegacyItems(topics)),
+        basedOnSessionCount: sessions.length,
+        generatedAt: new Date().toISOString(),
+      },
+      completedSessionCount: sessions.length,
+      stale: false,
+    };
+  } catch (error) {
+    console.error("[interview-learning-plan-actions] generateMyLearningPlan failed:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to generate your learning plan",
+    };
+  }
+}
+
+export async function setLearningPlanItemDone(
+  topicKey: string,
+  done: boolean
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    if (!featureFlags.interview.learningPlan) {
+      return { success: false, error: "The learning plan is disabled" };
+    }
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, error: "Unauthorized" };
+
+    const key = normalizeTopicKey(topicKey);
+    if (!key) return { success: false, error: "Unknown plan item" };
+
+    const matched = await setInsightItemDone(userId, key, Boolean(done));
+    return matched ? { success: true } : { success: false, error: "Plan item not found" };
+  } catch (error) {
+    console.error("[interview-learning-plan-actions] setLearningPlanItemDone failed:", error);
+    return { success: false, error: "Failed to update the plan item" };
+  }
+}

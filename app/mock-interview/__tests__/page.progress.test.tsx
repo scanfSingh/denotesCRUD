@@ -9,6 +9,11 @@ jest.mock("../../interview-actions", () => ({
   getLearningInsights: jest.fn().mockResolvedValue(null),
   generateMyLearningInsights: jest.fn(),
 }));
+jest.mock("../../interview-learning-plan-actions", () => ({
+  getMyLearningPlan: jest.fn().mockResolvedValue({ plan: null, completedSessionCount: 0, stale: false }),
+  generateMyLearningPlan: jest.fn(),
+  setLearningPlanItemDone: jest.fn(),
+}));
 jest.mock("../../interview-progress-actions", () => ({
   getMyInterviewProgress: jest.fn().mockResolvedValue({ trend: [], topics: [], suggestions: [], hasAnswerData: false }),
   getMyRevisionTip: jest.fn(),

@@ -13,12 +13,21 @@
 import OpenAI from "openai";
 import { interviewConfig } from "./config";
 import type { CompletedInterviewSummary } from "./store";
+import { normalizeTopicKey } from "./progress";
+import type { WeakTopicInput } from "./learningPlan";
 
 export interface LearningTopic {
   topic: string;
   reason: string;
   priority: "high" | "medium" | "low";
+  topicKey: string;
+  steps: string[];
+  averageScore?: number;
+  answerCount?: number;
 }
+
+export const MAX_PLAN_ITEMS = 8;
+export const MAX_STEPS = 4;
 
 export interface LearningInsights {
   overallSummary: string;
@@ -32,13 +41,16 @@ difficulty, score, strengths, and areas to improve.
 Respond with ONLY a single JSON object, no markdown fences, no extra text:
 {"overallSummary": "<2-3 sentence summary of overall progress and recurring patterns>", \
 "topics": [{"topic": "<short topic/skill name>", "reason": "<1-2 sentences grounded in the \
-feedback, citing what kept coming up>", "priority": "high" | "medium" | "low"}, ...]}
+feedback, citing what kept coming up>", "priority": "high" | "medium" | "low", "steps": ["<2-4 concrete, actionable study steps>"]}, ...]}
 
-Merge similar or repeated themes into a single topic rather than listing near-duplicates. \
+Each topic must have 2 to 4 concrete steps (e.g. a specific exercise, concept to review or \
+question type to practise), not generic advice. If weak topics with scores are provided, \
+include each of them as a topic with "high" priority, using their sample answers to ground \
+the reason and steps. Merge similar or repeated themes into a single topic rather than listing near-duplicates. \
 Order topics with "high" priority first. Return at most 8 topics. Only reference things the \
 feedback actually said - never invent a weakness that wasn't mentioned.`;
 
-function buildUserPrompt(sessions: CompletedInterviewSummary[]): string {
+function buildUserPrompt(sessions: CompletedInterviewSummary[], weakTopics: WeakTopicInput[] = []): string {
   const blocks = sessions.map((s, i) => {
     const skills = s.skills.join(", ") || "(none specified)";
     const strengths = s.feedback.strengths.join("; ") || "(none noted)";
@@ -48,14 +60,28 @@ Strengths: ${strengths}
 Areas to improve: ${improvements}`;
   });
 
+  const weakBlock =
+    weakTopics.length > 0
+      ? `\n\nMeasured weak topics (per-answer scores out of 10, weakest first):\n${weakTopics
+          .map((w) => {
+            const samples = w.samples
+              .map((x) => `  - Q: ${x.question} | A: ${x.answer} | Score: ${x.score}/10`)
+              .join("\n");
+            return `Topic: ${w.topic} | Average: ${w.averageScore}/10 over ${w.answerCount} answer(s)\n${samples}`;
+          })
+          .join("\n")}`
+      : "";
+
   return `Here are the candidate's past mock interviews, most recent first:
 
-${blocks.join("\n\n")}
+${blocks.join("\n\n")}${weakBlock}
 
 Respond with the JSON object described in your instructions.`;
 }
 
-function parseResult(raw: string): LearningInsights {
+const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 } as const;
+
+function parseResult(raw: string, weakTopics: WeakTopicInput[] = []): LearningInsights {
   // Models occasionally wrap JSON in ```json fences despite instructions -
   // strip those before parsing rather than failing outright.
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -69,20 +95,44 @@ function parseResult(raw: string): LearningInsights {
     };
   }
 
+  const weakByKey = new Map(weakTopics.map((w) => [normalizeTopicKey(w.topic), w]));
   const obj = data as Record<string, unknown>;
-  const topics = Array.isArray(obj.topics)
-    ? (obj.topics as Record<string, unknown>[])
-        .map((t) => ({
-          topic: String(t?.topic || "").trim(),
-          reason: String(t?.reason || "").trim(),
-          priority: (["high", "medium", "low"].includes(String(t?.priority))
-            ? t.priority
-            : "medium") as "high" | "medium" | "low",
-        }))
-        .filter((t) => t.topic)
-    : [];
+  const seen = new Set<string>();
+  const topics: LearningTopic[] = [];
+  if (Array.isArray(obj.topics)) {
+    for (const t of obj.topics as Record<string, unknown>[]) {
+      const topic = String(t?.topic || "").trim();
+      if (!topic) continue;
+      const topicKey = normalizeTopicKey(topic);
+      if (seen.has(topicKey)) continue;
+      seen.add(topicKey);
 
-  return { overallSummary: String(obj.overallSummary || ""), topics };
+      const weak = weakByKey.get(topicKey);
+      const priority = weak
+        ? "high"
+        : (["high", "medium", "low"].includes(String(t?.priority)) ? t.priority : "medium") as
+            | "high"
+            | "medium"
+            | "low";
+      const steps = Array.isArray(t?.steps)
+        ? (t.steps as unknown[])
+            .map((x) => (typeof x === "string" ? x.trim() : ""))
+            .filter(Boolean)
+            .slice(0, MAX_STEPS)
+        : [];
+      topics.push({
+        topic,
+        reason: String(t?.reason || "").trim(),
+        priority,
+        topicKey,
+        steps,
+        ...(weak ? { averageScore: weak.averageScore, answerCount: weak.answerCount } : {}),
+      });
+    }
+  }
+
+  topics.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]);
+  return { overallSummary: String(obj.overallSummary || ""), topics: topics.slice(0, MAX_PLAN_ITEMS) };
 }
 
 class GeminiQuotaError extends Error {}
@@ -147,14 +197,15 @@ async function generateWithGroq(userPrompt: string): Promise<string> {
 }
 
 export async function generateLearningInsights(
-  sessions: CompletedInterviewSummary[]
+  sessions: CompletedInterviewSummary[],
+  weakTopics: WeakTopicInput[] = []
 ): Promise<LearningInsights> {
-  const userPrompt = buildUserPrompt(sessions);
+  const userPrompt = buildUserPrompt(sessions, weakTopics);
 
   if (interviewConfig.gemini.apiKey) {
     try {
       const raw = await generateWithGemini(userPrompt);
-      if (raw) return parseResult(raw);
+      if (raw) return parseResult(raw, weakTopics);
     } catch (err) {
       if (err instanceof GeminiQuotaError) {
         console.warn("[interview/insightsGenerator] Gemini quota/rate-limit hit, falling back to Groq:", err.message);
@@ -167,7 +218,7 @@ export async function generateLearningInsights(
   if (interviewConfig.groq.apiKey) {
     try {
       const raw = await generateWithGroq(userPrompt);
-      if (raw) return parseResult(raw);
+      if (raw) return parseResult(raw, weakTopics);
       throw new Error("Empty response from Groq");
     } catch (err) {
       console.error("[interview/insightsGenerator] Groq generation failed:", err);
