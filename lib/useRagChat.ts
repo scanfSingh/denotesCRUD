@@ -26,12 +26,10 @@ function newId(): string {
 }
 
 /**
- * Shared chat state/actions behind both places the AI assistant
- * appears: the floating messenger widget (RagChatWidget, used on every
- * screen except home) and the full-width "main stage" panel embedded
- * directly in the authenticated home page (RagChatMainStage). Keeping
- * the send/sync/reset logic and session-id handling in one hook means
- * the two surfaces can't drift out of sync with each other.
+ * Shared chat state/actions behind the AI assistant: the floating
+ * messenger widget (RagChatWidget, used on every screen except home).
+ * Keeping the send/sync/reset logic and session-id handling in one hook
+ * keeps any future surface in sync with it.
  */
 export function useRagChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);

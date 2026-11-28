@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home — signed out</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020617}
+a{color:#A5B4FC;text-decoration:none}a:hover{color:#C7D2FE}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #F8FAFC; background: #020617; min-height: 1320px">
+
+  <nav aria-label="Main" style="height: 60px; border-bottom: 1px solid #1E293B; display: flex; align-items: center; gap: 24px; padding: 0 32px">
+    <a href="#" style="display: flex; align-items: center; gap: 10px; color: #F8FAFC">
+      <span style="width: 32px; height: 32px; border-radius: 7px; background: linear-gradient(135deg, #4F46E5, #7C3AED); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path><rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"></rect><path d="M35 38h10l-5 10z" fill="#FFFFFF"></path></svg></span>
+      <span style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em">denotes</span>
+    </a>
+    <div style="margin-left: auto; display: flex; gap: 8px">
+      <a href="#" style="height: 40px; padding: 0 16px; border-radius: 10px; color: #E2E8F0; font-size: 14px; font-weight: 500; display: flex; align-items: center">Sign in</a>
+      <a href="#" style="height: 40px; padding: 0 16px; border-radius: 10px; background: #F8FAFC; color: #0F172A; font-size: 14px; font-weight: 600; display: flex; align-items: center">Get started</a>
+    </div>
+  </nav>
+
+  <section style="max-width: 1280px; margin: 0 auto; padding: 72px 32px 56px; box-sizing: border-box; display: flex; gap: 56px; align-items: center; flex-wrap: wrap">
+    <div style="flex: 1 1 460px; display: flex; flex-direction: column; gap: 22px">
+      <h1 style="margin: 0; font-size: 60px; line-height: 1.05; font-weight: 900; letter-spacing: -0.035em">Your notes,<br><span style="background: linear-gradient(90deg, #818CF8, #C084FC); -webkit-background-clip: text; background-clip: text; color: transparent">organised and connected.</span></h1>
+      <p style="margin: 0; font-size: 19px; line-height: 1.6; color: #CBD5E1; max-width: 540px">Write topics, link related ideas, track tasks and share with friends. Practise for interviews and see exactly what to revise next.</p>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <a href="#" style="height: 48px; padding: 0 22px; border-radius: 12px; background: linear-gradient(90deg, #4F46E5, #7C3AED); color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center">Get started — it’s free</a>
+        <a href="#" style="height: 48px; padding: 0 20px; border-radius: 12px; border: 1px solid #334155; color: #E2E8F0; font-size: 15px; font-weight: 500; display: flex; align-items: center">Sign in</a>
+      </div>
+    </div>
+
+    <figure aria-label="Preview of the Topics page" style="flex: 1 1 520px; margin: 0; border-radius: 16px; border: 1px solid #1E293B; background: #0F172A; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,0.45)">
+      <div style="height: 36px; display: flex; align-items: center; gap: 6px; padding: 0 14px; border-bottom: 1px solid #1E293B"><span style="width: 10px; height: 10px; border-radius: 50%; background: #334155"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #334155"></span><span style="width: 10px; height: 10px; border-radius: 50%; background: #334155"></span></div>
+      <div style="display: flex; height: 320px">
+        <div style="width: 170px; border-right: 1px solid #1E293B; padding: 14px 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #CBD5E1">
+          <span style="padding: 7px 10px; border-radius: 8px; background: #1E1B4B; color: #C7D2FE; font-weight: 600">Caching strategies</span>
+          <span style="padding: 7px 10px">Consistent hashing</span>
+          <span style="padding: 7px 10px">Message queues</span>
+          <span style="padding: 7px 10px">Rate limiting</span>
+          <span style="padding: 7px 10px">API design</span>
+        </div>
+        <div style="flex: 1; padding: 22px 26px; display: flex; flex-direction: column; gap: 12px">
+          <span style="font-size: 22px; font-weight: 700">Caching strategies</span>
+          <span style="font-size: 14px; line-height: 1.7; color: #CBD5E1">Caches trade freshness for latency. Pick the pattern by who owns writes and how stale a read may be.</span>
+          <span style="font-size: 14px; line-height: 1.7; color: #CBD5E1">Cache-aside · Write-through · Write-back</span>
+          <div style="display: flex; gap: 6px; margin-top: auto"><span style="font-size: 12px; padding: 5px 9px; border-radius: 999px; background: #164E63; color: #CFFAFE">Redis data types</span><span style="font-size: 12px; padding: 5px 9px; border-radius: 999px; background: #1E1B4B; color: #C7D2FE">CDN basics</span></div>
+        </div>
+      </div>
+    </figure>
+  </section>
+
+  <section aria-labelledby="feat-h" style="max-width: 1280px; margin: 0 auto; padding: 24px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <h2 id="feat-h" style="margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Everything for learning in one place</h2>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#818CF8" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"></path></svg><h3 style="margin: 0; font-size: 17px">Topics &amp; subjects</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Nest topics under parents, group them by subject, write with rich text.</p></div>
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C084FC" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"></path></svg><h3 style="margin: 0; font-size: 17px">Linked ideas</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Connect related topics and jump between them in one click.</p></div>
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg><h3 style="margin: 0; font-size: 17px">Tasks</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Keep a to-do list next to your notes and assign tasks to friends.</p></div>
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3"></circle><circle cx="17" cy="10" r="2.5"></circle><path d="M3 19c0-3 3-5 6-5s6 2 6 5M14 19c0-2 1.5-3.5 3.5-3.5S21 17 21 19"></path></svg><h3 style="margin: 0; font-size: 17px">Share with friends</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Send topics to friends; they read them in a clean, read-only view.</p></div>
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H8l-4 4z"></path></svg><h3 style="margin: 0; font-size: 17px">Mock interviews</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Practise, get a score per answer, and follow a learning plan.</p></div>
+      <div style="padding: 22px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; display: flex; flex-direction: column; gap: 8px"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F472B6" stroke-width="2" stroke-linecap="round"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 018 0v3"></path></svg><h3 style="margin: 0; font-size: 17px">Private by default</h3><p style="margin: 0; font-size: 14px; line-height: 1.6; color: #94A3B8">Your notes are yours; only what you share is visible to others.</p></div>
+    </div>
+  </section>
+
+  <section style="max-width: 1280px; margin: 0 auto; padding: 0 32px 64px; box-sizing: border-box">
+    <div style="border-radius: 20px; border: 1px solid #312E81; background: #1E1B4B; padding: 40px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+      <div style="flex: 1 1 360px">
+        <h2 style="margin: 0; font-size: 28px; font-weight: 800">Ready to bring your notes together?</h2>
+        <p style="margin: 8px 0 0; font-size: 16px; color: #C7D2FE">Create a free account in under a minute.</p>
+      </div>
+      <a href="#" style="height: 48px; padding: 0 22px; border-radius: 12px; background: #F8FAFC; color: #1E1B4B; font-size: 15px; font-weight: 700; display: flex; align-items: center">Get started</a>
+    </div>
+  </section>
+
+  <footer style="border-top: 1px solid #1E293B; padding: 24px 32px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: #94A3B8">
+    <span style="width: 22px; height: 22px; border-radius: 5px; background: #4F46E5; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"></path><path d="M35 9h10v29l-5 10-5-10z" fill="#FFFFFF"></path></svg></span>
+    denotes
+    <span style="margin-left: auto; display: flex; gap: 16px"><a href="#" style="color: #94A3B8">Sign in</a><a href="#" style="color: #94A3B8">Get started</a></span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
 import { useRagChat } from "@/lib/useRagChat";
 
-/** Other components (e.g. the home screen's "Ask AI" tiles) can open
- * this widget without any shared state by dispatching this event. */
+/** Other components can open this widget without any shared state by
+ * dispatching this event. */
 export const OPEN_RAG_CHAT_EVENT = "denotes:open-rag-chat";
 
 export default function RagChatWidget() {
@@ -42,10 +42,8 @@ export default function RagChatWidget() {
 
   if (!ragChat.enabled) return null;
   if (status !== "authenticated" || !session) return null;
-  // On the home page the assistant takes main stage as a large embedded
-  // panel (see RagChatMainStage) instead of this floating messenger -
-  // showing both at once would be redundant. Everywhere else, this
-  // floating bubble is how the assistant appears.
+  // The home page deliberately has no assistant (product decision), so the
+  // floating bubble is hidden there. Everywhere else it appears as usual.
   if (pathname === "/") return null;
 
   return (

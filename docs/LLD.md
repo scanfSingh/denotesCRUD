@@ -159,7 +159,7 @@ flowchart TD
     end
 
     subgraph Query
-        Q1([User asks in RagChatWidget / RagChatMainStage]) --> Q2["useRagChat → POST /api/rag/chat"]
+        Q1([User asks in RagChatWidget]) --> Q2["useRagChat → POST /api/rag/chat"]
         Q2 --> Q3{auth session?}
         Q3 -->|No| Q3a[401]
         Q3 -->|Yes| Q4["pipeline.chat(userId, sessionId, question)"]

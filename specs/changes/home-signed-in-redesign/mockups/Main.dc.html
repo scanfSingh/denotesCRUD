@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home — signed in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020617}
+a{color:#A5B4FC;text-decoration:none}a:hover{color:#C7D2FE}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #F8FAFC; background: #020617; min-height: 1000px">
+
+  <nav aria-label="Main" style="height: 60px; border-bottom: 1px solid #1E293B; display: flex; align-items: center; gap: 24px; padding: 0 32px; flex-wrap: wrap; background: rgba(2,6,23,0.85)">
+    <a href="#" style="display: flex; align-items: center; gap: 10px; color: #F8FAFC">
+      <span style="width: 32px; height: 32px; border-radius: 7px; background: linear-gradient(135deg, #4F46E5, #7C3AED); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path><rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"></rect><path d="M35 38h10l-5 10z" fill="#FFFFFF"></path></svg></span>
+      <span style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em">denotes</span>
+    </a>
+    <div style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #F8FAFC; background: #1E293B">Home</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #CBD5E1">Topics</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #CBD5E1">Tasks</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #CBD5E1">Shared</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #CBD5E1">Audio notes</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #CBD5E1">Mock interview</a>
+    </div>
+    <span aria-label="Your profile" style="margin-left: auto; width: 34px; height: 34px; border-radius: 50%; background: #312E81; color: #E0E7FF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center">SK</span>
+  </nav>
+
+  <main style="max-width: 1360px; margin: 0 auto; padding: 32px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+
+    <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 320px">
+        <p style="margin: 0; font-size: 13px; color: #94A3B8">Saturday, 28 November</p>
+        <h1 style="margin: 4px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.02em">Good afternoon, Sam</h1>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <a href="#" style="height: 44px; padding: 0 18px; border-radius: 10px; background: linear-gradient(90deg, #4F46E5, #7C3AED); color: #FFFFFF; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New topic</a>
+        <a href="#" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #334155; background: #0F172A; color: #E2E8F0; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>New task</a>
+        <a href="#" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #334155; background: #0F172A; color: #E2E8F0; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0014 0M12 18v3"></path></svg>Record note</a>
+        <a href="#" style="height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #334155; background: #0F172A; color: #E2E8F0; font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16v11H8l-4 4z"></path></svg>Practice interview</a>
+      </div>
+    </div>
+
+    <section aria-label="Overview" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+        <span style="font-size: 13px; color: #94A3B8">Topics</span>
+        <span style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums">38</span>
+        <span style="font-size: 12px; color: #94A3B8">4 subjects</span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+        <span style="font-size: 13px; color: #94A3B8">Open tasks</span>
+        <span style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums">7</span>
+        <span style="font-size: 12px; color: #94A3B8">12 done</span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+        <span style="font-size: 13px; color: #94A3B8">Shared with you</span>
+        <span style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums">12</span>
+        <span style="font-size: 12px; color: #94A3B8">from 3 people</span>
+      </a>
+      <a href="#" style="display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+        <span style="font-size: 13px; color: #94A3B8">Interview average</span>
+        <span style="font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums">7.2<span style="font-size: 15px; color: #94A3B8; font-weight: 500"> / 10</span></span>
+        <span style="font-size: 12px; color: #94A3B8">6 interviews</span>
+      </a>
+    </section>
+
+    <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+        <section aria-labelledby="recent-h" style="border-radius: 16px; border: 1px solid #1E293B; background: #0F172A; overflow: hidden">
+          <div style="display: flex; align-items: center; padding: 16px 20px; border-bottom: 1px solid #1E293B">
+            <h2 id="recent-h" style="margin: 0; font-size: 16px; font-weight: 600">Continue where you left off</h2>
+            <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 500">All topics</a>
+          </div>
+          <a href="#" style="display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #1E293B; color: #F8FAFC">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: #818CF8"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">Caching strategies</span><span style="font-size: 12px; color: #94A3B8">System Design › Distributed Systems</span></span>
+            <span style="font-size: 12px; color: #94A3B8">2 min ago</span>
+          </a>
+          <a href="#" style="display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #1E293B; color: #F8FAFC">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: #C084FC"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">Sliding window</span><span style="font-size: 12px; color: #94A3B8">Algorithms</span></span>
+            <span style="font-size: 12px; color: #94A3B8">Yesterday</span>
+          </a>
+          <a href="#" style="display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid #1E293B; color: #F8FAFC">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: #22D3EE"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">Indexes and query plans</span><span style="font-size: 12px; color: #94A3B8">Databases</span></span>
+            <span style="font-size: 12px; color: #94A3B8">2 days ago</span>
+          </a>
+          <a href="#" style="display: flex; align-items: center; gap: 14px; padding: 14px 20px; color: #F8FAFC">
+            <span style="width: 10px; height: 10px; border-radius: 3px; background: #FBBF24"></span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px; font-weight: 500">STAR stories</span><span style="font-size: 12px; color: #94A3B8">Behavioral</span></span>
+            <span style="font-size: 12px; color: #94A3B8">Nov 21</span>
+          </a>
+        </section>
+
+        <section aria-labelledby="shared-h" style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center">
+            <h2 id="shared-h" style="margin: 0; font-size: 16px; font-weight: 600">Shared with you</h2>
+            <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 500">View all</a>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <a href="#" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+              <span style="font-size: 15px; font-weight: 600">Kafka basics</span>
+              <span style="font-size: 13px; line-height: 1.5; color: #94A3B8">Topics, partitions and consumer groups explained…</span>
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #CBD5E1"><span style="width: 22px; height: 22px; border-radius: 50%; background: #1E3A8A; color: #DBEAFE; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">PR</span>Priya · 3h ago</span>
+            </a>
+            <a href="#" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+              <span style="font-size: 15px; font-weight: 600">Graph BFS patterns</span>
+              <span style="font-size: 13px; line-height: 1.5; color: #94A3B8">Level-order traversal, multi-source BFS, 0-1 BFS…</span>
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #CBD5E1"><span style="width: 22px; height: 22px; border-radius: 50%; background: #581C87; color: #F3E8FF; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">AM</span>Arjun · Yesterday</span>
+            </a>
+            <a href="#" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; color: #F8FAFC">
+              <span style="font-size: 15px; font-weight: 600">System design checklist</span>
+              <span style="font-size: 13px; line-height: 1.5; color: #94A3B8">Requirements, estimates, API, data model, scaling…</span>
+              <span style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #CBD5E1"><span style="width: 22px; height: 22px; border-radius: 50%; background: #1E3A8A; color: #DBEAFE; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">PR</span>Priya · Nov 24</span>
+            </a>
+          </div>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+        <section aria-labelledby="tasks-h" style="border-radius: 16px; border: 1px solid #1E293B; background: #0F172A; padding: 16px 20px; display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; align-items: center; margin-bottom: 6px">
+            <h2 id="tasks-h" style="margin: 0; font-size: 16px; font-weight: 600">Open tasks</h2>
+            <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 500">All tasks</a>
+          </div>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; color: #E2E8F0"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #6366F1">Revise consistent hashing</label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; color: #E2E8F0"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #6366F1">Solve 3 sliding-window problems</label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; color: #E2E8F0"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #6366F1">Write STAR story: conflict</label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 40px; font-size: 14px; color: #E2E8F0"><input type="checkbox" style="width: 18px; height: 18px; accent-color: #6366F1">Read Kafka basics (from Priya)</label>
+          <a href="#" style="font-size: 13px; color: #94A3B8; margin-top: 4px">+ 3 more</a>
+        </section>
+
+        <section aria-labelledby="iv-h" style="border-radius: 16px; border: 1px solid #1E293B; background: #0F172A; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: center">
+            <h2 id="iv-h" style="margin: 0; font-size: 16px; font-weight: 600">Interview progress</h2>
+            <a href="#" style="margin-left: auto; font-size: 13px; font-weight: 500">Details</a>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 16px">
+            <div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #94A3B8">Latest</span><span style="font-size: 26px; font-weight: 700">8.0</span></div>
+            <svg role="img" aria-label="Score trend over the last 6 interviews, rising from 6 to 8" width="200" height="48" viewBox="0 0 200 48" fill="none" style="flex: 1"><path d="M4 38 L42 34 L80 36 L118 24 L156 20 L196 12" stroke="#818CF8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="196" cy="12" r="4" fill="#818CF8"></circle></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8">Revise next</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <a href="#" style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #422006; color: #FDE68A">Consistent hashing · 4.5</a>
+              <a href="#" style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #422006; color: #FDE68A">Rate limiting · 5.0</a>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; font-size: 13px; color: #CBD5E1"><span>Learning plan</span><span style="margin-left: auto">3 of 8 done</span></div>
+            <div role="progressbar" aria-label="Learning plan progress" aria-valuenow="3" aria-valuemin="0" aria-valuemax="8" style="height: 8px; border-radius: 999px; background: #1E293B; overflow: hidden"><div style="width: 37.5%; height: 100%; background: #6366F1"></div></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
