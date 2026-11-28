@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
       resumeFileName = resumeFile.name;
       // Save as the user's current resume so future interviews (and the
       // "resume on file" display) don't need a re-upload.
-      await saveUserResume(userId, { resumeText, resumeFileName });
+      await saveUserResume(userId, { resumeText, resumeFileName, source: "interview" });
     } else {
       const stored = await getUserResume(userId);
       if (!stored) {

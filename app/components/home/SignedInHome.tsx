@@ -4,6 +4,7 @@ import { useFeatureFlags } from "../FeatureFlagsProvider";
 import InterviewProgressWidget from "../InterviewProgressWidget";
 import ContinueList from "./ContinueList";
 import GreetingRow from "./GreetingRow";
+import JobReadyCard from "./JobReadyCard";
 import OpenTasksCard from "./OpenTasksCard";
 import SharedWithYou from "./SharedWithYou";
 import StatTiles from "./StatTiles";
@@ -20,18 +21,29 @@ export default function SignedInHome({ name }: { name?: string | null }) {
   const interviewOn = Boolean(flags.interview?.enabled);
   const showWidget = interviewOn && Boolean(flags.interview?.homeProgress);
 
-  const { topics, subjects, tasks, setTasks, shared, interview, reloadTopics } = useHomeData({
+  const showJobReady = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
+
+  const { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, reloadTopics } = useHomeData({
     enabled: {
       topics: Boolean(flags.topics?.enabled),
       tasks: Boolean(flags.notes?.tasks),
       shared: Boolean(flags.social?.sharedTopics),
       interview: interviewOn && Boolean(flags.interview?.progressTracking),
+      jobReady: showJobReady,
     },
   });
 
   return (
     <main className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8 sm:pt-8 sm:pb-12">
       <GreetingRow name={name} />
+
+      {showJobReady && (
+        <JobReadyCard
+          source={{ status: jobReady.status, data: jobReady.data }}
+          setView={setJobReady}
+          onTopicsChanged={reloadTopics}
+        />
+      )}
 
       <StatTiles
         topics={topics}

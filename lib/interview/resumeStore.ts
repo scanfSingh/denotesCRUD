@@ -15,6 +15,11 @@ export interface UserResumeDoc {
   resumeText: string;
   resumeFileName: string;
   updatedAt: Date;
+  /** Added by the "get job ready" CV flow; absent on older documents. */
+  sizeBytes?: number;
+  /** sha256 of `resumeText`. */
+  contentHash?: string;
+  source?: "home" | "interview";
 }
 
 async function getCollection(): Promise<Collection<UserResumeDoc>> {
@@ -29,7 +34,13 @@ export async function getUserResume(userId: string): Promise<UserResumeDoc | nul
 
 export async function saveUserResume(
   userId: string,
-  input: { resumeText: string; resumeFileName: string }
+  input: {
+    resumeText: string;
+    resumeFileName: string;
+    sizeBytes?: number;
+    contentHash?: string;
+    source?: "home" | "interview";
+  }
 ): Promise<void> {
   const collection = await getCollection();
   await collection.updateOne(
@@ -39,8 +50,18 @@ export async function saveUserResume(
         resumeText: input.resumeText,
         resumeFileName: input.resumeFileName,
         updatedAt: new Date(),
+        ...(input.sizeBytes !== undefined ? { sizeBytes: input.sizeBytes } : {}),
+        ...(input.contentHash !== undefined ? { contentHash: input.contentHash } : {}),
+        ...(input.source !== undefined ? { source: input.source } : {}),
       },
     },
     { upsert: true }
   );
+}
+
+/** Removes the caller's stored CV. Returns true if a document was deleted. */
+export async function deleteUserResume(userId: string): Promise<boolean> {
+  const collection = await getCollection();
+  const result = await collection.deleteOne({ _id: new ObjectId(userId) });
+  return result.deletedCount > 0;
 }

@@ -12,6 +12,7 @@ import * as tts from "@/lib/interview/tts";
 import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
 import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
+import CvBanner from "./CvBanner";
 import {
   submitInterviewAnswer,
   endInterviewEarly,
@@ -497,6 +498,8 @@ export default function MockInterviewPage() {
                 <>
           {phase !== "interview" && (
             <>
+              {phase === "setup" && <CvBanner />}
+
               {phase === "setup" && (timeUp || notice) && (
                 <div role="status" className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
                   {timeUp && <p className="font-medium">Time&apos;s up</p>}

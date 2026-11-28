@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Navigation from "../components/Navigation";
 import { getUserProfile, updateUserProfile, UserProfile } from "../actions";
+import CvSection from "./CvSection";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -424,6 +425,8 @@ export default function ProfilePage() {
               </form>
             )}
           </div>
+
+          <CvSection />
 
           {/* App Version */}
           <div className="mt-8 text-center">
