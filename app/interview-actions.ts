@@ -15,6 +15,9 @@ import {
 } from "@/lib/interview/store";
 import { countAnsweredTurns, isValidSessionId, toInterviewDetail } from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
+import { featureFlags } from "@/lib/featureFlags";
+import { sanitizeAnswerScores } from "@/lib/interview/progress";
+import { saveAnswerScores } from "@/lib/interview/answerScoreStore";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/interview/insightsStore";
 
@@ -24,6 +27,24 @@ import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/int
  * needs multipart/form-data; everything after that - submitting an
  * answer, ending early, listing past interviews - is a normal action.
  */
+
+/** Stores per-answer scores for a just-completed session. Flag-gated and
+ * failure-tolerant: a problem here must never affect the interview result. */
+async function persistAnswerScores(
+  userId: string,
+  sessionId: string,
+  rawScores: unknown,
+  turns: InterviewTurn[]
+): Promise<void> {
+  if (!featureFlags.interview.progressTracking) return;
+  try {
+    const scores = sanitizeAnswerScores(rawScores, turns);
+    if (scores.length === 0) return;
+    await saveAnswerScores(userId, sessionId, scores);
+  } catch (error) {
+    console.error("[interview-actions] saving answer scores failed:", error);
+  }
+}
 
 export type InterviewStepResult =
   | { success: true; done: false; question: string }
@@ -61,13 +82,15 @@ export async function submitInterviewAnswer(
     );
 
     if (result.type === "feedback") {
-      await completeInterviewSession(sessionId, {
+      const feedback: InterviewFeedback = {
         summary: result.summary,
         strengths: result.strengths,
         improvements: result.improvements,
         score: result.score,
-      });
-      return { success: true, done: true, feedback: result };
+      };
+      await completeInterviewSession(sessionId, feedback);
+      await persistAnswerScores(userId, sessionId, result.answerScores, turns);
+      return { success: true, done: true, feedback };
     }
 
     await appendQuestion(sessionId, result.question);
@@ -120,10 +143,18 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
 
     const feedback: InterviewFeedback =
       result.type === "feedback"
-        ? result
+        ? {
+            summary: result.summary,
+            strengths: result.strengths,
+            improvements: result.improvements,
+            score: result.score,
+          }
         : { summary: "Interview ended early.", strengths: [], improvements: [], score: 0 };
 
     await completeInterviewSession(sessionId, feedback);
+    if (result.type === "feedback") {
+      await persistAnswerScores(userId, sessionId, result.answerScores, answeredTurns);
+    }
     return { success: true, feedback };
   } catch (error) {
     console.error("[interview-actions] endInterviewEarly failed:", error);

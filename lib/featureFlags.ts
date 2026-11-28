@@ -91,6 +91,10 @@ export const featureFlags = {
      * (or flip it in the admin dashboard) to turn it off. It prompts for
      * the camera and downloads a ~90 MB model on first use. */
     video: process.env.NEXT_PUBLIC_FF_INTERVIEW_VIDEO !== "false",
+
+    /** Per-answer scores, the Progress tab and revision suggestions.
+     * On by default; set the env var to "false" to turn it off. */
+    progressTracking: process.env.NEXT_PUBLIC_FF_INTERVIEW_PROGRESS !== "false",
   },
 
   // UI Features

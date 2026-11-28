@@ -56,6 +56,7 @@ Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `
 
 ### Mock Interview Video (Level 1)
 - `NEXT_PUBLIC_FF_INTERVIEW_VIDEO` (`interview.video`, default **on**; set to `"false"` to turn off): shows a local webcam self-view and speaks each interview question aloud. Requires `interview.enabled`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
+- `NEXT_PUBLIC_FF_INTERVIEW_PROGRESS` (`interview.progressTracking`, default **on**; set to `"false"` to turn off): stores a score per answered interview question and shows a "Progress" tab (score trend, per-topic breakdown, revision suggestions with optional AI tips) on /mock-interview. Requires `interview.enabled`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
 
 ### Navigation Features
 

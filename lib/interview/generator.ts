@@ -33,6 +33,8 @@ export type InterviewResult =
       strengths: string[];
       improvements: string[];
       score: number;
+      /** Raw, unvalidated per-answer scores; see sanitizeAnswerScores. */
+      answerScores?: unknown;
     };
 
 const SYSTEM_PROMPT = `You are an experienced technical interviewer conducting a mock \
@@ -53,7 +55,12 @@ something worth digging into on the resume.
 When told the interview is complete, respond instead with:
 {"type": "feedback", "summary": "<2-3 sentence overall impression>", \
 "strengths": ["<short point>", ...], "improvements": ["<short point>", ...], \
-"score": <integer 1-10>}
+"score": <integer 1-10>, \
+"answerScores": [{"turn": <1-based question number>, "topic": "<short skill/topic label>", \
+"score": <integer 1-10 for that answer>}, ...]}
+
+Include one "answerScores" entry per answered question. Prefer the candidate's chosen \
+skills as topic labels so labels stay consistent across interviews.
 
 Keep "strengths" and "improvements" to 2-4 short points each, grounded in \
 what the candidate actually said - never invent claims they didn't make.`;
@@ -104,6 +111,7 @@ function parseResult(raw: string): InterviewResult {
       strengths: Array.isArray(obj.strengths) ? obj.strengths.map(String) : [],
       improvements: Array.isArray(obj.improvements) ? obj.improvements.map(String) : [],
       score: Number(obj.score) || 0,
+      ...(obj.answerScores !== undefined ? { answerScores: obj.answerScores } : {}),
     };
   }
   return { type: "question", question: String(obj?.question || cleaned) };
