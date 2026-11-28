@@ -164,6 +164,19 @@ study steps, and links to your own topic when the title matches.
 Set `NEXT_PUBLIC_FF_INTERVIEW_LEARNING_PLAN=false` to hide the tab and keep the
 plan card on the Report tab.
 
+### Home page progress widget (`interview.homeProgress`, on by default)
+
+Signed-in users see an **Interview progress** card on the home page: sessions
+completed, latest and average score, a score trend, the weakest topics, up to
+three "Revise next" suggestions and learning-plan completion ("x of y done").
+It reuses the Progress and Learning Plan data, so the topic/trend sections need
+`interview.progressTracking` and the plan section needs `interview.learningPlan`.
+It links to `/mock-interview?tab=progress` and `/mock-interview?tab=learningPlan`;
+those `tab` query values open the matching tab on load (unknown values, or a tab
+whose flag is off, open the Interview tab).
+
+Set `NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS=false` to hide the widget.
+
 ## Step 1: Install the new dependencies
 
 This feature adds two packages for parsing uploaded resumes - run this

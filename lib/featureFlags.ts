@@ -100,6 +100,12 @@ export const featureFlags = {
      * topics and interview feedback. On by default; set the env var to
      * "false" to turn it off (the plan card stays on the Report tab). */
     learningPlan: process.env.NEXT_PUBLIC_FF_INTERVIEW_LEARNING_PLAN !== "false",
+
+    /** "Interview progress" widget on the home page for signed-in users.
+     * On by default; set the env var to "false" to hide it. Needs
+     * interview.enabled; its sections also follow progressTracking and
+     * learningPlan. */
+    homeProgress: process.env.NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS !== "false",
   },
 
   // UI Features

@@ -7,6 +7,7 @@ import { testDatabaseConnection, getSharedTopics, type SharedTopic, type Topic }
 import Navigation from "./components/Navigation";
 import { useFeatureFlags } from "./components/FeatureFlagsProvider";
 import RagChatMainStage from "./components/RagChatMainStage";
+import InterviewProgressWidget from "./components/InterviewProgressWidget";
 
 export default function Home() {
   const { data: session, status } = useSession();
@@ -20,6 +21,7 @@ export default function Home() {
   const flags = useFeatureFlags();
   const ragChatEnabled = flags.ragChat.enabled;
   const interviewEnabled = flags.interview.enabled;
+  const homeProgressEnabled = interviewEnabled && Boolean(flags.interview.homeProgress);
 
   useEffect(() => {
     async function checkConnection() {
@@ -474,6 +476,8 @@ export default function Home() {
               {/* Center: AI Assistant (main stage) + recent shared topics */}
               <div className="order-1 lg:order-2 min-w-0">
                 {ragChatEnabled && <RagChatMainStage />}
+
+                {homeProgressEnabled && <InterviewProgressWidget />}
 
                 {loadingShared ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

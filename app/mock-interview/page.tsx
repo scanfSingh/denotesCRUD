@@ -181,6 +181,14 @@ export default function MockInterviewPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const answerRef = useRef<HTMLTextAreaElement>(null);
 
+  // Deep link: /mock-interview?tab=progress|learningPlan opens that tab (flag-aware).
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab === "progress" && showProgress) setActiveTab("progress");
+    else if (tab === "learningPlan" && showLearningPlan) setActiveTab("learningPlan");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     getMyInterviewSessions()
       .then(setPastSessions)

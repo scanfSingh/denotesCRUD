@@ -1,0 +1,189 @@
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import InterviewProgressWidget from "../InterviewProgressWidget";
+import { getMyInterviewProgress } from "../../interview-progress-actions";
+import { getMyLearningPlan } from "../../interview-learning-plan-actions";
+
+jest.mock("../../interview-progress-actions", () => ({ getMyInterviewProgress: jest.fn() }));
+jest.mock("../../interview-learning-plan-actions", () => ({ getMyLearningPlan: jest.fn() }));
+
+let flags: { interview: Record<string, boolean> };
+jest.mock("../FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
+
+const mockProgress = getMyInterviewProgress as jest.Mock;
+const mockPlan = getMyLearningPlan as jest.Mock;
+
+const pt = (score: number, i: number) => ({
+  sessionId: `s${i}`, role: "dev", difficulty: "mid", score, completedAt: "2025-01-01",
+});
+const topic = (t: string, averageScore: number, answerCount = 2) => ({
+  topic: t, averageScore, answerCount, weakCount: 1,
+});
+const progressFixture = {
+  trend: [pt(5, 1), pt(7, 2), pt(8, 3)],
+  topics: [topic("React", 6), topic("SQL", 3.5, 1), topic("Node", 4), topic("CSS", 5), topic("Go", 9)],
+  suggestions: [
+    { topic: "SQL", averageScore: 3.5, weakCount: 1, matchedTopic: { id: "t1", title: "My SQL notes" } },
+    { topic: "Node", averageScore: 4, weakCount: 1 },
+    { topic: "CSS", averageScore: 5, weakCount: 1 },
+    { topic: "React", averageScore: 6, weakCount: 1 },
+  ],
+  hasAnswerData: true,
+};
+const planFixture = {
+  plan: {
+    overallSummary: "",
+    topics: [{ done: true }, { done: true }, { done: false }, { done: false }, { done: false }],
+    basedOnSessionCount: 3,
+    generatedAt: "2025-01-01",
+  },
+  completedSessionCount: 3,
+  stale: false,
+};
+const emptyProgress = { trend: [], topics: [], suggestions: [], hasAnswerData: false };
+const emptyPlan = { plan: null, completedSessionCount: 0, stale: false };
+
+beforeEach(() => {
+  flags = { interview: { enabled: true, homeProgress: true, progressTracking: true, learningPlan: true } };
+  mockProgress.mockReset().mockResolvedValue(progressFixture);
+  mockPlan.mockReset().mockResolvedValue(planFixture);
+});
+
+describe("InterviewProgressWidget", () => {
+  it("shows an aria-busy skeleton while loading, not the empty state", () => {
+    mockProgress.mockReturnValue(new Promise(() => {}));
+    mockPlan.mockReturnValue(new Promise(() => {}));
+    const { container } = render(<InterviewProgressWidget />);
+    expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByTestId("progress-skeleton")).toBeInTheDocument();
+    expect(screen.queryByText(/no interviews completed/i)).toBeNull();
+  });
+
+  it("shows the empty state with a CTA", async () => {
+    mockProgress.mockResolvedValue(emptyProgress);
+    mockPlan.mockResolvedValue(emptyPlan);
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText(/no interviews completed/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Start a mock interview" })).toHaveAttribute("href", "/mock-interview");
+  });
+
+  it("shows stats and a sparkline with 2+ scored sessions", async () => {
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("Sessions")).toBeInTheDocument();
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("8/10")).toBeInTheDocument(); // latest
+    expect(screen.getByText("6.7/10")).toBeInTheDocument(); // average
+    expect(screen.getByRole("img", { name: "Score trend" })).toBeInTheDocument();
+  });
+
+  it("omits the sparkline with a single scored session", async () => {
+    mockProgress.mockResolvedValue({ ...progressFixture, trend: [pt(5, 1)] });
+    render(<InterviewProgressWidget />);
+    await screen.findByText("Sessions");
+    expect(screen.queryByRole("img", { name: "Score trend" })).toBeNull();
+  });
+
+  it("lists up to 3 weakest topics lowest first and up to 3 suggestions", async () => {
+    render(<InterviewProgressWidget />);
+    const heading = await screen.findByText("Weakest topics");
+    const list = heading.parentElement!.querySelector("ul")!;
+    const items = Array.from(list.querySelectorAll("li"));
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("SQL");
+    expect(items[0]).toHaveTextContent("3.5/10 avg · 1 answer");
+    expect(items[1]).toHaveTextContent("Node");
+    expect(items[2]).toHaveTextContent("CSS");
+    const revise = screen.getByText("Revise next").parentElement!.querySelectorAll("li");
+    expect(revise).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /open topic: my sql notes/i })).toHaveAttribute("href", "/topics-view");
+  });
+
+  it("shows plan completion with a progressbar", async () => {
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("2 of 5 done")).toBeInTheDocument();
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "2");
+    expect(bar).toHaveAttribute("aria-valuemax", "5");
+  });
+
+  it("prompts to create a plan when there is none", async () => {
+    mockPlan.mockResolvedValue(emptyPlan);
+    render(<InterviewProgressWidget />);
+    const link = await screen.findByRole("link", { name: "Create your plan" });
+    expect(link).toHaveAttribute("href", "/mock-interview?tab=learningPlan");
+  });
+
+  it("skips the progress action and hides topic sections when progressTracking is off", async () => {
+    flags.interview.progressTracking = false;
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("2 of 5 done")).toBeInTheDocument();
+    expect(mockProgress).not.toHaveBeenCalled();
+    expect(screen.queryByText("Weakest topics")).toBeNull();
+    expect(screen.queryByText("Revise next")).toBeNull();
+    expect(screen.queryByRole("img", { name: "Score trend" })).toBeNull();
+    // falls back to the plan's session count
+    expect(screen.getByText("Sessions").nextSibling).toHaveTextContent("3");
+  });
+
+  it("skips the plan action and hides the plan section when learningPlan is off", async () => {
+    flags.interview.learningPlan = false;
+    render(<InterviewProgressWidget />);
+    await screen.findByText("Sessions");
+    expect(mockPlan).not.toHaveBeenCalled();
+    expect(screen.queryByText("Learning plan")).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("treats missing flag keys as off", async () => {
+    flags = { interview: { enabled: true, homeProgress: true } };
+    render(<InterviewProgressWidget />);
+    await screen.findByText("Interview progress");
+    expect(mockProgress).not.toHaveBeenCalled();
+    expect(mockPlan).not.toHaveBeenCalled();
+  });
+
+  it("shows an alert with Retry when both sources reject, and retries", async () => {
+    mockProgress.mockRejectedValueOnce(new Error("x"));
+    mockPlan.mockRejectedValueOnce(new Error("y"));
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't load/i);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("2 of 5 done")).toBeInTheDocument();
+    expect(mockProgress).toHaveBeenCalledTimes(2);
+    expect(mockPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders the successful section when only the plan rejects", async () => {
+    mockPlan.mockRejectedValue(new Error("y"));
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("Weakest topics")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/learning plan/i);
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("renders the plan when only progress rejects", async () => {
+    mockProgress.mockRejectedValue(new Error("x"));
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("2 of 5 done")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/score progress/i);
+  });
+
+  it("links to the Progress and Learning Plan tabs", async () => {
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByRole("link", { name: "View progress" })).toHaveAttribute("href", "/mock-interview?tab=progress");
+    expect(screen.getByRole("link", { name: "Open learning plan" })).toHaveAttribute("href", "/mock-interview?tab=learningPlan");
+  });
+
+  it("hides each link when its flag is off", async () => {
+    flags.interview.progressTracking = false;
+    const { unmount } = render(<InterviewProgressWidget />);
+    await screen.findByText("2 of 5 done");
+    expect(screen.queryByRole("link", { name: "View progress" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open learning plan" })).toBeInTheDocument();
+    unmount();
+    flags.interview.progressTracking = true;
+    flags.interview.learningPlan = false;
+    render(<InterviewProgressWidget />);
+    await waitFor(() => expect(screen.getByRole("link", { name: "View progress" })).toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: "Open learning plan" })).toBeNull();
+  });
+});
