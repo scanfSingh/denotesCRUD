@@ -13,7 +13,9 @@ import { buildTopicsHref } from "@/lib/topics/mode";
 
 type Status = "loading" | "ready" | "error";
 
-const card = "rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 mb-6";
+const card = "rounded-2xl border border-slate-800 bg-slate-900 px-3.5 sm:px-5 py-3.5 sm:py-4 flex flex-col gap-3.5";
+const linkCls =
+  "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 
 export default function InterviewProgressWidget() {
   const { interview } = useFeatureFlags();
@@ -54,17 +56,18 @@ export default function InterviewProgressWidget() {
     };
   }, [load, attempt]);
 
-  const heading = (
-    <h2 id="home-interview-progress" className="text-sm font-semibold text-white mb-3">
+  const headingEl = (
+    <h2 id="home-interview-progress" className="text-[15px] sm:text-base font-semibold text-slate-50">
       Interview progress
     </h2>
   );
+  const heading = <div className="flex items-center">{headingEl}</div>;
 
   if (status === "loading") {
     return (
       <section className={card} aria-labelledby="home-interview-progress" aria-busy="true">
         {heading}
-        <div data-testid="progress-skeleton" className="space-y-3 animate-pulse">
+        <div data-testid="progress-skeleton" className="space-y-3 animate-pulse motion-reduce:animate-none">
           <div className="h-8 rounded-lg bg-white/[0.06]" />
           <div className="h-12 rounded-lg bg-white/[0.06]" />
           <div className="h-4 w-2/3 rounded bg-white/[0.06]" />
@@ -78,12 +81,12 @@ export default function InterviewProgressWidget() {
     return (
       <section className={card} aria-labelledby="home-interview-progress">
         {heading}
-        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-400">
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-red-300">
           <span>Couldn&apos;t load your interview progress.</span>
           <button
             type="button"
             onClick={() => setAttempt((n) => n + 1)}
-            className="rounded-lg border border-purple-500/30 px-3 py-1 text-xs font-medium text-purple-200 hover:bg-purple-500/10"
+            className="min-h-11 rounded-lg border border-indigo-400/40 px-3 text-xs font-medium text-indigo-200 hover:bg-indigo-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
             Retry
           </button>
@@ -99,99 +102,76 @@ export default function InterviewProgressWidget() {
       <section className={card} aria-labelledby="home-interview-progress">
         {heading}
         {(progressFailed || planFailed) && (
-          <p role="alert" className="mb-2 text-xs text-red-400">Some progress data couldn&apos;t be loaded.</p>
+          <p role="alert" className="text-xs text-red-300">Some progress data couldn&apos;t be loaded.</p>
         )}
         <p className="text-sm text-slate-300">
           No interviews completed yet. Practice a mock interview to track your score and topics to revise.
         </p>
-        <Link
-          href="/mock-interview"
-          className="mt-3 inline-block text-sm font-medium text-purple-300 hover:text-purple-200"
-        >
+        <Link href="/mock-interview" className={`${linkCls} inline-flex items-center min-h-11 sm:min-h-0`}>
           Start a mock interview
         </Link>
       </section>
     );
   }
 
-  const stat = "rounded-xl bg-white/[0.04] px-3 py-2";
-  const statLabel = "text-[11px] uppercase tracking-wide text-slate-500";
-  const statValue = "text-lg font-semibold text-white tabular-nums";
-  const linkCls = "text-xs font-medium text-purple-300 hover:text-purple-200";
+  const planPct = summary.plan?.total ? (summary.plan.done / summary.plan.total) * 100 : 0;
 
   return (
     <section className={card} aria-labelledby="home-interview-progress">
-      {heading}
-
-      <div className="grid grid-cols-3 gap-3">
-        <div className={stat}>
-          <p className={statLabel}>Sessions</p>
-          <p className={statValue}>{summary.sessionsCompleted}</p>
-        </div>
+      <div className="flex items-center">
+        {headingEl}
         {showProgress && (
-          <>
-            <div className={stat}>
-              <p className={statLabel}>Latest</p>
-              <p className={statValue}>{summary.latestScore === null ? "-" : `${summary.latestScore}/10`}</p>
-            </div>
-            <div className={stat}>
-              <p className={statLabel}>Average</p>
-              <p className={statValue}>{summary.averageScore === null ? "-" : `${summary.averageScore}/10`}</p>
-            </div>
-          </>
+          <Link href="/mock-interview?tab=progress" className={`ml-auto ${linkCls}`}>
+            Details
+          </Link>
         )}
       </div>
 
       {showProgress && progressFailed && (
-        <p role="alert" className="mt-3 text-xs text-red-400">Couldn&apos;t load your score progress.</p>
+        <p role="alert" className="text-xs text-red-300">Couldn&apos;t load your score progress.</p>
       )}
 
       {showProgress && !progressFailed && (
         <>
-          {summary.trendScores.length >= 2 && (
-            <div className="mt-4">
-              <TrendChart points={summary.trendScores} />
-            </div>
-          )}
-
-          {summary.weakestTopics.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-xs font-semibold text-slate-300 mb-2">Weakest topics</h3>
-              <ul className="space-y-2">
-                {summary.weakestTopics.map((t) => (
-                  <li key={t.topic}>
-                    <div className="flex justify-between text-sm text-slate-300">
-                      <span>{t.topic}</span>
-                      <span className="tabular-nums">
-                        {t.averageScore.toFixed(1)}/10 avg · {t.answerCount} {t.answerCount === 1 ? "answer" : "answers"}
-                      </span>
-                    </div>
-                    <div className="mt-1 h-1.5 rounded-full bg-white/[0.08]">
-                      <div
-                        className="h-1.5 rounded-full bg-purple-500"
-                        style={{ width: `${Math.min(100, Math.max(0, t.averageScore * 10))}%` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
+          {summary.latestScore !== null && (
+            <div className="flex items-end gap-4">
+              <div className="flex flex-col">
+                <span className="text-xs text-slate-400">Latest</span>
+                <span className="text-[26px] leading-tight font-bold tabular-nums text-slate-50">
+                  {summary.latestScore.toFixed(1)}
+                </span>
+              </div>
+              {summary.trendScores.length >= 2 && (
+                <div className="flex-1 min-w-0">
+                  <TrendChart points={summary.trendScores} className="w-full h-12 text-indigo-400" />
+                </div>
+              )}
             </div>
           )}
 
           {summary.suggestions.length > 0 && (
-            <div className="mt-4">
-              <h3 className="text-xs font-semibold text-slate-300 mb-2">Revise next</h3>
-              <ul className="space-y-1">
-                {summary.suggestions.map((s) => (
-                  <li key={s.topic} className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
-                    <span>{s.topic}</span>
-                    {s.matchedTopic && (
-                      <Link href={buildTopicsHref({ mode: "view", topicId: s.matchedTopic.id })} className={linkCls}>
-                        Open topic: {s.matchedTopic.title}
-                      </Link>
-                    )}
-                  </li>
-                ))}
+            <div className="flex flex-col gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-400">Revise next</h3>
+              <ul className="flex flex-wrap gap-1.5">
+                {summary.suggestions.map((s) => {
+                  const chip = "inline-flex items-center rounded-full bg-amber-950 px-2.5 py-1.5 text-[13px] text-amber-200";
+                  const label = `${s.topic} · ${s.averageScore.toFixed(1)}`;
+                  return (
+                    <li key={s.topic}>
+                      {s.matchedTopic ? (
+                        <Link
+                          href={buildTopicsHref({ mode: "view", topicId: s.matchedTopic.id })}
+                          className={`${chip} hover:bg-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400`}
+                        >
+                          {label}
+                          <span className="sr-only"> (open topic: {s.matchedTopic.title})</span>
+                        </Link>
+                      ) : (
+                        <span className={chip}>{label}</span>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -199,33 +179,32 @@ export default function InterviewProgressWidget() {
       )}
 
       {showPlan && planFailed && (
-        <p role="alert" className="mt-3 text-xs text-red-400">Couldn&apos;t load your learning plan.</p>
+        <p role="alert" className="text-xs text-red-300">Couldn&apos;t load your learning plan.</p>
       )}
 
       {showPlan && !planFailed && (
-        <div className="mt-4">
-          <h3 className="text-xs font-semibold text-slate-300 mb-2">Learning plan</h3>
+        <div className="flex flex-col gap-1.5">
           {summary.plan ? (
             <>
-              <p className="text-sm text-slate-300">
-                {summary.plan.done} of {summary.plan.total} done
-              </p>
+              <div className="flex text-[13px] text-slate-300">
+                <span>Learning plan</span>
+                <span className="ml-auto">
+                  {summary.plan.done} of {summary.plan.total} done
+                </span>
+              </div>
               <div
                 role="progressbar"
-                aria-label="Learning plan completion"
+                aria-label="Learning plan progress"
                 aria-valuemin={0}
                 aria-valuemax={summary.plan.total}
                 aria-valuenow={summary.plan.done}
-                className="mt-1 h-1.5 rounded-full bg-white/[0.08]"
+                className="h-2 rounded-full bg-slate-800 overflow-hidden"
               >
-                <div
-                  className="h-1.5 rounded-full bg-purple-500"
-                  style={{ width: `${summary.plan.total ? (summary.plan.done / summary.plan.total) * 100 : 0}%` }}
-                />
+                <div className="h-full bg-indigo-500" style={{ width: `${planPct}%` }} />
               </div>
             </>
           ) : (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-300">
               No learning plan yet.{" "}
               <Link href="/mock-interview?tab=learningPlan" className={linkCls}>
                 Create your plan
@@ -236,7 +215,7 @@ export default function InterviewProgressWidget() {
       )}
 
       {(showProgress || showPlan) && (
-        <div className="mt-4 flex flex-wrap gap-4">
+        <div className="flex flex-wrap gap-4">
           {showProgress && (
             <Link href="/mock-interview?tab=progress" className={linkCls}>
               View progress

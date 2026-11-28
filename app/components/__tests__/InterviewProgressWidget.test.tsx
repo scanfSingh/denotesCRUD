@@ -66,35 +66,43 @@ describe("InterviewProgressWidget", () => {
     expect(screen.getByRole("link", { name: "Start a mock interview" })).toHaveAttribute("href", "/mock-interview");
   });
 
-  it("shows stats and a sparkline with 2+ scored sessions", async () => {
+  it("shows the latest score and a labelled sparkline with 2+ scored sessions", async () => {
     render(<InterviewProgressWidget />);
-    expect(await screen.findByText("Sessions")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("8/10")).toBeInTheDocument(); // latest
-    expect(screen.getByText("6.7/10")).toBeInTheDocument(); // average
-    expect(screen.getByRole("img", { name: "Score trend" })).toBeInTheDocument();
+    expect(await screen.findByText("Latest")).toBeInTheDocument();
+    expect(screen.getByText("8.0")).toBeInTheDocument();
+    expect(screen.queryByText("Sessions")).toBeNull();
+    expect(screen.queryByText("Weakest topics")).toBeNull();
+    expect(screen.getByRole("img", { name: /score trend/i })).toHaveAccessibleName("Score trend: 5, 7, 8");
+  });
+
+  it("has a heading with a Details link to the Progress tab", async () => {
+    render(<InterviewProgressWidget />);
+    await screen.findByText("Latest");
+    expect(screen.getByRole("heading", { level: 2, name: "Interview progress" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Interview progress" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Details" })).toHaveAttribute("href", "/mock-interview?tab=progress");
   });
 
   it("omits the sparkline with a single scored session", async () => {
     mockProgress.mockResolvedValue({ ...progressFixture, trend: [pt(5, 1)] });
     render(<InterviewProgressWidget />);
-    await screen.findByText("Sessions");
-    expect(screen.queryByRole("img", { name: "Score trend" })).toBeNull();
+    expect(await screen.findByText("5.0")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /score trend/i })).toBeNull();
   });
 
-  it("lists up to 3 weakest topics lowest first and up to 3 suggestions", async () => {
+  it("shows up to 3 Revise-next chips, linking to the matched topic when there is one", async () => {
     render(<InterviewProgressWidget />);
-    const heading = await screen.findByText("Weakest topics");
-    const list = heading.parentElement!.querySelector("ul")!;
-    const items = Array.from(list.querySelectorAll("li"));
+    const heading = await screen.findByRole("heading", { name: "Revise next" });
+    const items = Array.from(heading.parentElement!.querySelectorAll("li"));
     expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("SQL");
-    expect(items[0]).toHaveTextContent("3.5/10 avg · 1 answer");
-    expect(items[1]).toHaveTextContent("Node");
-    expect(items[2]).toHaveTextContent("CSS");
-    const revise = screen.getByText("Revise next").parentElement!.querySelectorAll("li");
-    expect(revise).toHaveLength(3);
-    expect(screen.getByRole("link", { name: /open topic: my sql notes/i })).toHaveAttribute("href", "/topics?mode=view&topicId=t1");
+    expect(items[0]).toHaveTextContent("SQL · 3.5");
+    expect(items[1]).toHaveTextContent("Node · 4.0");
+    expect(items[2]).toHaveTextContent("CSS · 5.0");
+    const link = screen.getByRole("link", { name: /sql · 3\.5/i });
+    expect(link).toHaveAttribute("href", "/topics?mode=view&topicId=t1");
+    expect(link).toHaveTextContent("open topic: My SQL notes");
+    expect(items[0].querySelector("a")).toBe(link);
+    expect(items[1].querySelector("a")).toBeNull();
   });
 
   it("shows plan completion with a progressbar", async () => {
@@ -103,6 +111,7 @@ describe("InterviewProgressWidget", () => {
     const bar = screen.getByRole("progressbar");
     expect(bar).toHaveAttribute("aria-valuenow", "2");
     expect(bar).toHaveAttribute("aria-valuemax", "5");
+    expect(bar).toHaveAccessibleName("Learning plan progress");
   });
 
   it("prompts to create a plan when there is none", async () => {
@@ -117,17 +126,16 @@ describe("InterviewProgressWidget", () => {
     render(<InterviewProgressWidget />);
     expect(await screen.findByText("2 of 5 done")).toBeInTheDocument();
     expect(mockProgress).not.toHaveBeenCalled();
-    expect(screen.queryByText("Weakest topics")).toBeNull();
     expect(screen.queryByText("Revise next")).toBeNull();
-    expect(screen.queryByRole("img", { name: "Score trend" })).toBeNull();
-    // falls back to the plan's session count
-    expect(screen.getByText("Sessions").nextSibling).toHaveTextContent("3");
+    expect(screen.queryByText("Latest")).toBeNull();
+    expect(screen.queryByRole("img", { name: /score trend/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Details" })).toBeNull();
   });
 
   it("skips the plan action and hides the plan section when learningPlan is off", async () => {
     flags.interview.learningPlan = false;
     render(<InterviewProgressWidget />);
-    await screen.findByText("Sessions");
+    await screen.findByText("Latest");
     expect(mockPlan).not.toHaveBeenCalled();
     expect(screen.queryByText("Learning plan")).toBeNull();
     expect(screen.queryByRole("progressbar")).toBeNull();
@@ -136,7 +144,7 @@ describe("InterviewProgressWidget", () => {
   it("treats missing flag keys as off", async () => {
     flags = { interview: { enabled: true, homeProgress: true } };
     render(<InterviewProgressWidget />);
-    await screen.findByText("Interview progress");
+    await screen.findByRole("heading", { name: "Interview progress" });
     expect(mockProgress).not.toHaveBeenCalled();
     expect(mockPlan).not.toHaveBeenCalled();
   });
@@ -155,7 +163,7 @@ describe("InterviewProgressWidget", () => {
   it("renders the successful section when only the plan rejects", async () => {
     mockPlan.mockRejectedValue(new Error("y"));
     render(<InterviewProgressWidget />);
-    expect(await screen.findByText("Weakest topics")).toBeInTheDocument();
+    expect(await screen.findByText("Latest")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/learning plan/i);
     expect(screen.queryByRole("progressbar")).toBeNull();
   });

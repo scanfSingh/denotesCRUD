@@ -117,7 +117,7 @@ duplicating them (each chunk's ID is derived from its URL + position).
 ## Step 6: Try it out
 
 Once `NEXT_PUBLIC_FF_RAG_CHAT=true` is set and you're logged in, a
-floating chat button appears in the bottom-right corner of the app.
+floating chat button appears in the bottom-right corner of the app (on every page except the home page, which deliberately has no assistant).
 It only shows for authenticated users, to avoid unauthenticated
 traffic burning through your Gemini/Groq quota.
 
