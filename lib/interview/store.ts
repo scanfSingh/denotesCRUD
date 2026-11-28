@@ -236,3 +236,18 @@ export async function countCompletedSessions(userId: string): Promise<number> {
     feedback: { $exists: true },
   });
 }
+
+/**
+ * Clears the CV copy (text and file name) stored on every one of a user's
+ * interview sessions. Fields stay present as empty strings so the document
+ * type still holds. Scores, turns, answers and feedback are untouched.
+ * Returns the number of sessions modified; never logs content.
+ */
+export async function scrubSessionResumeCopies(userId: string): Promise<number> {
+  const collection = await getCollection();
+  const result = await collection.updateMany(
+    { userId: new ObjectId(userId) },
+    { $set: { resumeText: "", resumeFileName: "" } }
+  );
+  return result.modifiedCount;
+}

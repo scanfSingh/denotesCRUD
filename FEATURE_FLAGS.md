@@ -65,6 +65,10 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 - `NEXT_PUBLIC_FF_INTERVIEW_LEARNING_PLAN` (`interview.learningPlan`, default **on**; set to `"false"` to turn off): adds a "Learning Plan" tab to /mock-interview with an actionable, tickable study plan built from weak topics (per-answer scores) and interview feedback, and moves the plan card out of the Report tab. Requires `interview.enabled`; weak-topic data also needs `interview.progressTracking`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
 - `NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS` (`interview.homeProgress`, default **on**; set to `"false"` to turn off): shows an "Interview progress" widget on the home page for signed-in users (latest score, trend, revise-next chips and learning-plan completion) with links into the Progress and Learning Plan tabs. Requires `interview.enabled`; its sections follow `interview.progressTracking` and `interview.learningPlan`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
 
+### Job Ready (CV onboarding)
+
+- `NEXT_PUBLIC_FF_JOB_READY_CV` (`jobReady.cvOnboarding`, default **on**; set to `"false"` to turn off): shows a "Get job ready: upload your CV" card at the top of the home page for signed-in users, a "Career / CV" section on Profile, and a reminder banner on /mock-interview when the prompt was dismissed and no CV is stored. An uploaded CV (PDF or DOCX, up to 5 MB) becomes a "From my CV" subject with AI-written study topics. Requires `topics.enabled` and `GEMINI_API_KEY` and/or `GROQ_API_KEY` (no new env vars); does not require `interview.enabled`. When off, the card, section and banner are hidden and the `/api/job-ready/*` routes respond 404; the resume upload on /mock-interview keeps working. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
+
 ### Navigation Features
 
 | Flag | Default | Description |

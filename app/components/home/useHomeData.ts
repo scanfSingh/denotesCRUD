@@ -12,6 +12,7 @@ import {
   type Topic,
 } from "@/app/actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
+import { DISABLED_VIEW, type JobReadyView } from "@/lib/jobReady/types";
 import type { ProgressView } from "@/lib/interview/progress";
 
 /** "idle" = source skipped because its feature flag is off (never fetched). */
@@ -29,6 +30,7 @@ export interface HomeSources {
     tasks: boolean;
     shared: boolean;
     interview: boolean;
+    jobReady?: boolean;
   };
 }
 
@@ -93,10 +95,18 @@ export function useHomeData({ enabled }: HomeSources) {
     NO_TREND
   );
 
+  // The CV card is optional: its failure must never affect the rest of home.
+  const [jobReady, setJobReady] = useSource<JobReadyView>(
+    Boolean(enabled.jobReady),
+    // Loaded on demand so home only pulls the action module in when the card is on.
+    () => import("@/app/job-ready-actions").then((mod) => mod.getJobReadyState()),
+    DISABLED_VIEW
+  );
+
   const reloadTopics = useCallback(() => {
     topics.reload();
     subjects.reload();
   }, [topics, subjects]);
 
-  return { topics, subjects, tasks, setTasks, shared, interview, reloadTopics };
+  return { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, reloadTopics };
 }

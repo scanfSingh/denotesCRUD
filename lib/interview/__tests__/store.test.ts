@@ -1,4 +1,5 @@
 const updateOne = jest.fn();
+const updateMany = jest.fn();
 const toArray = jest.fn();
 const find = jest.fn((..._args: unknown[]) => ({ sort: () => ({ limit: () => ({ toArray }) }) }));
 
@@ -13,11 +14,11 @@ jest.mock("mongodb", () => ({
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: {
-    connect: async () => ({ db: () => ({ collection: () => ({ updateOne, find }) }) }),
+    connect: async () => ({ db: () => ({ collection: () => ({ updateOne, updateMany, find }) }) }),
   },
 }));
 
-import { completeInterviewWithoutFeedback, getCompletedInterviewFeedbacks } from "../store";
+import { completeInterviewWithoutFeedback, getCompletedInterviewFeedbacks, scrubSessionResumeCopies } from "../store";
 
 const ID = "507f1f77bcf86cd799439011";
 
@@ -39,5 +40,18 @@ describe("getCompletedInterviewFeedbacks", () => {
     toArray.mockResolvedValue([]);
     await getCompletedInterviewFeedbacks(ID);
     expect(find.mock.calls[0][0]).toMatchObject({ status: "completed", feedback: { $exists: true } });
+  });
+});
+
+describe("scrubSessionResumeCopies", () => {
+  it("filters by the user id only and clears just the CV fields", async () => {
+    updateMany.mockResolvedValue({ modifiedCount: 3 });
+    expect(await scrubSessionResumeCopies(ID)).toBe(3);
+    const [filter, update] = updateMany.mock.calls[0];
+    expect(Object.keys(filter)).toEqual(["userId"]);
+    expect(filter.userId.toString()).toBe(ID);
+    expect(update).toEqual({ $set: { resumeText: "", resumeFileName: "" } });
+    expect(Object.keys(update)).toEqual(["$set"]);
+    expect(updateOne).not.toHaveBeenCalled();
   });
 });

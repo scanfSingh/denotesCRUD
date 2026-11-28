@@ -108,6 +108,15 @@ export const featureFlags = {
     homeProgress: process.env.NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS !== "false",
   },
 
+  // Job ready (CV onboarding: CV upload on home, topics generated from it)
+  jobReady: {
+    /** "Get job ready" CV card on home, CV section on Profile, and the
+     * topics generated from an uploaded CV. On by default; set the env
+     * var to "false" to turn it off. Needs topics.enabled and
+     * GEMINI_API_KEY and/or GROQ_API_KEY. */
+    cvOnboarding: process.env.NEXT_PUBLIC_FF_JOB_READY_CV !== "false",
+  },
+
   // UI Features
   ui: {
     /** Enable dark mode toggle */

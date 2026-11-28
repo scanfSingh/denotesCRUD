@@ -177,6 +177,17 @@ whose flag is off, open the Interview tab).
 
 Set `NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS=false` to hide the widget.
 
+### CV on the home page (`jobReady.cvOnboarding`, on by default)
+
+Signed-in users without a stored CV see a "Get job ready: upload your CV" card on the home page (it can be dismissed, and brought back from Profile > Career / CV or from the banner on this page). The CV is the same one this screen reuses (`userResumes`), so a CV uploaded here also powers the home card ("Turn your CV into study topics").
+
+- **What is stored:** extracted text (max 20,000 characters), the file name, size and a hash. The original file is never stored. PDF and DOCX only, up to `INTERVIEW_MAX_RESUME_BYTES` (5 MB). Uploads are rate limited (30 second cooldown, 10 per day).
+- **Topics:** one "From my CV" subject with up to 12 topics, each with short study notes, generated in steps of 3 with visible progress. A failure keeps finished topics and offers "Try again". Re-uploading only adds topics for new items; it never overwrites an edited topic or creates a second subject.
+- **Deleting topics:** deleting a CV-generated topic remembers it, so a re-upload does not recreate it. Profile has "Restore skipped topics" to clear that list.
+- **Deleting the CV:** Profile > Career / CV > Delete CV removes the stored text and generation state, clears the skipped-topics list, and lets you keep all generated topics (default) or delete only the ones you have not edited.
+- **Past interviews keep a copy:** each past mock interview stores its own copy of the CV text. By default deleting your CV leaves those copies. The delete dialog has an unchecked "Also remove my CV text from past mock interviews" option that clears the CV text and file name from all of your past interviews; scores, answers and feedback stay. An interview in progress continues without CV context.
+- **Privacy:** logs only record user ids, counts and status codes, never CV text or notes. No new env vars: it reuses `GEMINI_API_KEY` and `GROQ_API_KEY`.
+
 ## Step 1: Install the new dependencies
 
 This feature adds two packages for parsing uploaded resumes - run this

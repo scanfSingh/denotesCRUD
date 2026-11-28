@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import crypto from "crypto";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
+import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { logger, logError } from "@/lib/logger";
 
 // Helper function to get current user ID
@@ -50,6 +51,7 @@ export interface Subject {
   title: string;
   description: string;
   color?: string; // Optional color for visual distinction
+  source?: "cv"; // Set on the subject generated from the user's CV
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -61,6 +63,8 @@ export interface Topic {
   linkedTopics: string[]; // Array of topic IDs this topic is linked to
   parentTopicId?: string; // Optional parent for hierarchical display
   subjectId?: string; // Optional subject this topic belongs to
+  source?: "cv"; // Set on topics generated from the user's CV
+  cvKey?: string; // Stable key of a CV-generated topic
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -1097,6 +1101,7 @@ export async function getTopics(): Promise<Topic[]> {
       ),
       parentTopicId: topic.parentTopicId?.toString(),
       subjectId: topic.subjectId?.toString(),
+      ...(topic.source === "cv" ? { source: "cv" as const, cvKey: topic.cvKey } : {}),
       createdAt: topic.createdAt,
       updatedAt: topic.updatedAt,
     }));
@@ -1138,6 +1143,7 @@ export async function getTopic(topicId: string): Promise<Topic | null> {
       ),
       parentTopicId: topic.parentTopicId?.toString(),
       subjectId: topic.subjectId?.toString(),
+      ...(topic.source === "cv" ? { source: "cv" as const, cvKey: topic.cvKey } : {}),
       createdAt: topic.createdAt,
       updatedAt: topic.updatedAt,
     };
@@ -1220,6 +1226,13 @@ export async function deleteTopic(topicId: string) {
     const db = mongoClient.db();
     const collection = db.collection("topics");
 
+    // CV-generated topics leave a tombstone so re-uploading a CV does not
+    // bring them back. Read before deleting; never block the delete on it.
+    const existing = await collection.findOne(
+      { _id: new ObjectId(topicId), userId: new ObjectId(userId) },
+      { projection: { source: 1, cvKey: 1 } }
+    );
+
     // Remove topic from linkedTopics arrays of other topics owned by the same user
     await collection.updateMany(
       {
@@ -1245,6 +1258,14 @@ export async function deleteTopic(topicId: string) {
 
     if (result.deletedCount === 0) {
       return { success: false, error: "Topic not found" };
+    }
+
+    if (existing?.source === "cv" && typeof existing.cvKey === "string" && existing.cvKey) {
+      try {
+        await addDismissedCvKey(userId, existing.cvKey);
+      } catch (tombstoneError) {
+        logError("action/deleteTopic", tombstoneError, { userId, step: "tombstone" });
+      }
     }
 
     revalidatePath("/topics");
@@ -1406,6 +1427,7 @@ export async function getSubjects(): Promise<Subject[]> {
       title: subject.title,
       description: subject.description || "",
       color: subject.color || "#6366f1",
+      ...(subject.source === "cv" ? { source: "cv" as const } : {}),
       createdAt: subject.createdAt,
       updatedAt: subject.updatedAt,
     }));
@@ -1443,6 +1465,7 @@ export async function getSubject(subjectId: string): Promise<Subject | null> {
       title: subject.title,
       description: subject.description || "",
       color: subject.color || "#6366f1",
+      ...(subject.source === "cv" ? { source: "cv" as const } : {}),
       createdAt: subject.createdAt,
       updatedAt: subject.updatedAt,
     };
