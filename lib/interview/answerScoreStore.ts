@@ -22,6 +22,9 @@ export interface InterviewAnswerScoreDoc {
   topic: string;
   topicKey: string;
   score: number;
+  /** Optional plain-text feedback and tip (lowest-scoring answers only). */
+  feedback?: string;
+  tip?: string;
   createdAt: Date;
 }
 
@@ -55,6 +58,8 @@ export async function saveAnswerScores(
             topic: s.topic,
             topicKey: s.topicKey,
             score: s.score,
+            ...(s.feedback ? { feedback: s.feedback } : {}),
+            ...(s.tip ? { tip: s.tip } : {}),
             createdAt: now,
           },
         },
@@ -62,6 +67,18 @@ export async function saveAnswerScores(
       },
     }))
   );
+}
+
+/** One session's answer scores, scoped to the user, in turn order. */
+export async function getAnswerScoresForSession(
+  userId: string,
+  sessionId: string
+): Promise<InterviewAnswerScoreDoc[]> {
+  const collection = await getCollection();
+  return collection
+    .find({ userId: new ObjectId(userId), sessionId: new ObjectId(sessionId) })
+    .sort({ turnIndex: 1 })
+    .toArray();
 }
 
 /** The user's most recent answer scores, newest first. */

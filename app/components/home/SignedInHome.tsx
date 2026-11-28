@@ -23,15 +23,30 @@ export default function SignedInHome({ name }: { name?: string | null }) {
 
   const showJobReady = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
 
-  const { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, reloadTopics } = useHomeData({
+  const showReadiness =
+    showJobReady &&
+    interviewOn &&
+    Boolean(flags.interview?.progressTracking) &&
+    Boolean(flags.jobReady?.readinessSummary);
+
+  const { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, readiness, reloadTopics } = useHomeData({
     enabled: {
       topics: Boolean(flags.topics?.enabled),
       tasks: Boolean(flags.notes?.tasks),
       shared: Boolean(flags.social?.sharedTopics),
       interview: interviewOn && Boolean(flags.interview?.progressTracking),
       jobReady: showJobReady,
+      readiness: showReadiness,
     },
   });
+
+  // The summary lists what to revise, so the widget drops its own chips.
+  const summaryShown =
+    showReadiness &&
+    jobReady.data.generation?.status === "done" &&
+    readiness.status === "ready" &&
+    readiness.data.enabled &&
+    readiness.data.totalCvTopics > 0;
 
   return (
     <main className="relative z-10 mx-auto flex w-full max-w-[1360px] flex-col gap-6 px-4 py-6 sm:px-8 sm:pt-8 sm:pb-12">
@@ -41,6 +56,7 @@ export default function SignedInHome({ name }: { name?: string | null }) {
         <JobReadyCard
           source={{ status: jobReady.status, data: jobReady.data }}
           setView={setJobReady}
+          readiness={showReadiness ? readiness : undefined}
           onTopicsChanged={reloadTopics}
         />
       )}
@@ -68,7 +84,7 @@ export default function SignedInHome({ name }: { name?: string | null }) {
           </div>
           {showWidget && (
             <div className="order-3 min-w-0">
-              <InterviewProgressWidget />
+              <InterviewProgressWidget hideRevise={summaryShown} />
             </div>
           )}
         </div>

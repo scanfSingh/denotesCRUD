@@ -3,7 +3,11 @@ import SignedInHome from "../SignedInHome";
 
 let flags: Record<string, Record<string, boolean>>;
 jest.mock("../../FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
-jest.mock("../../InterviewProgressWidget", () => ({ __esModule: true, default: () => null }));
+const mockWidget = jest.fn((_props: { hideRevise?: boolean }) => null);
+jest.mock("../../InterviewProgressWidget", () => ({
+  __esModule: true,
+  default: (props: { hideRevise?: boolean }) => mockWidget(props),
+}));
 
 const mockHome = jest.fn();
 jest.mock("../useHomeData", () => ({ useHomeData: (...a: unknown[]) => mockHome(...a) }));
@@ -21,9 +25,10 @@ const view = {
   dismissed: false,
   skippedCount: 0,
   generation: null,
+  feedbackAppend: true,
 };
 
-function home(jobReady: { status: string; data: unknown }) {
+function home(jobReady: { status: string; data: unknown }, readiness: { status: string; data: unknown } = { status: "idle", data: {} }) {
   mockHome.mockReturnValue({
     topics: src("ready", []),
     subjects: src("ready", []),
@@ -33,6 +38,7 @@ function home(jobReady: { status: string; data: unknown }) {
     interview: src("idle", []),
     jobReady: { ...jobReady, reload: jest.fn() },
     setJobReady: jest.fn(),
+    readiness: { ...readiness, reload: jest.fn() },
     reloadTopics: jest.fn(),
   });
 }
@@ -46,6 +52,7 @@ beforeEach(() => {
     interview: { enabled: false },
   };
   mockHome.mockReset();
+  mockWidget.mockClear();
 });
 
 describe("SignedInHome with the job ready card", () => {
@@ -89,6 +96,80 @@ describe("SignedInHome with the job ready card", () => {
     home({ status: "error", data: view });
     render(<SignedInHome name="Sam" />);
     expect(screen.queryByText(/Get job ready/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Open tasks" })).toBeInTheDocument();
+  });
+});
+
+describe("SignedInHome with the readiness summary", () => {
+  const doneView = { ...view, hasCv: true, generation: { status: "done", done: 5, total: 5, failed: 0 } };
+  const readyData = {
+    enabled: true,
+    totalCvTopics: 5,
+    coveredCount: 1,
+    weakCount: 1,
+    averageScore: 4,
+    topics: [],
+    nextToRevise: [{ topicId: "t1", title: "React", averageScore: 4, reason: "weak" }],
+    hasInterviewData: true,
+  };
+
+  beforeEach(() => {
+    flags = {
+      jobReady: { cvOnboarding: true, readinessSummary: true },
+      topics: { enabled: true },
+      notes: { tasks: true },
+      social: { sharedTopics: true },
+      interview: { enabled: true, progressTracking: true, homeProgress: true },
+    };
+  });
+
+  it("loads readiness only when its flag and the dependencies allow", () => {
+    home({ status: "ready", data: doneView }, { status: "ready", data: readyData });
+    render(<SignedInHome name="Sam" />);
+    expect(mockHome.mock.calls[0][0].enabled.readiness).toBe(true);
+    flags.jobReady.readinessSummary = false;
+    render(<SignedInHome name="Sam" />);
+    expect(mockHome.mock.calls[1][0].enabled.readiness).toBe(false);
+    flags.jobReady.readinessSummary = true;
+    flags.interview.progressTracking = false;
+    render(<SignedInHome name="Sam" />);
+    expect(mockHome.mock.calls[2][0].enabled.readiness).toBe(false);
+  });
+
+  it("shows the summary and tells the widget to hide its revise chips", () => {
+    home({ status: "ready", data: doneView }, { status: "ready", data: readyData });
+    render(<SignedInHome name="Sam" />);
+    expect(screen.getByRole("heading", { name: "How job-ready am I?" })).toBeInTheDocument();
+    expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: true });
+  });
+
+  it("keeps the widget's revise chips while the summary loads, fails or is empty", () => {
+    for (const readiness of [
+      { status: "loading", data: readyData },
+      { status: "error", data: readyData },
+      { status: "ready", data: { ...readyData, totalCvTopics: 0 } },
+    ]) {
+      mockWidget.mockClear();
+      home({ status: "ready", data: doneView }, readiness);
+      const { unmount } = render(<SignedInHome name="Sam" />);
+      expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: false });
+      unmount();
+    }
+  });
+
+  it("flag off: Phase 1 done state, nothing hidden, readiness not requested", () => {
+    flags.jobReady.readinessSummary = false;
+    home({ status: "ready", data: doneView });
+    render(<SignedInHome name="Sam" />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+    expect(mockHome.mock.calls[0][0].enabled.readiness).toBe(false);
+    expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: false });
+  });
+
+  it("an error in the summary does not block the rest of home", () => {
+    home({ status: "ready", data: doneView }, { status: "error", data: readyData });
+    render(<SignedInHome name="Sam" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your readiness summary.");
     expect(screen.getByRole("heading", { name: "Open tasks" })).toBeInTheDocument();
   });
 });

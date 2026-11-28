@@ -7,7 +7,16 @@ import { logError, logger } from "@/lib/logger";
 import { deleteUserResume } from "@/lib/interview/resumeStore";
 import { scrubSessionResumeCopies } from "@/lib/interview/store";
 import { deleteUneditedCvTopics, listCvTopics } from "@/lib/jobReady/cvTopicStore";
-import { clearDismissedCvKeys, clearGeneration, setDismissed } from "@/lib/jobReady/stateStore";
+import {
+  clearDismissedCvKeys,
+  clearGeneration,
+  setDismissed,
+  setFeedbackAppendEnabled,
+} from "@/lib/jobReady/stateStore";
+import { isReadinessSummaryEnabled, isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
+import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
+import { getAnswerScoresForUser } from "@/lib/interview/answerScoreStore";
+import { buildReadiness, DISABLED_READINESS, type ReadinessView } from "@/lib/jobReady/readiness";
 import { isJobReadyEnabled, loadJobReadyView } from "@/lib/jobReady/view";
 import { DISABLED_VIEW, type JobReadyView } from "@/lib/jobReady/types";
 
@@ -18,7 +27,7 @@ import { DISABLED_VIEW, type JobReadyView } from "@/lib/jobReady/types";
  * flag, like the interview actions). Nothing here returns or logs CV text.
  */
 
-export type { JobReadyView };
+export type { JobReadyView, ReadinessView };
 
 const SCOPE_GET = "action/getJobReadyState";
 
@@ -125,5 +134,44 @@ export async function restoreSkippedCvTopics(): Promise<{ success: boolean; erro
   } catch (error) {
     logError("action/restoreSkippedCvTopics", error, { userId: logUserId });
     return { success: false, error: "Something went wrong. Please try again.", cleared: 0 };
+  }
+}
+
+/**
+ * Client-safe readiness view from the user's CV topics and recent answer
+ * scores. Disabled view when signed out or the flag/dependencies are off.
+ * Never returns answers, questions or CV text.
+ */
+export async function getReadinessSummary(): Promise<ReadinessView> {
+  let logUserId: string | null = null;
+  try {
+    if (!isReadinessSummaryEnabled()) return DISABLED_READINESS;
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return DISABLED_READINESS;
+
+    const [cvTopics, answers] = await Promise.all([
+      listCvTopicsForMatching(userId),
+      getAnswerScoresForUser(userId),
+    ]);
+    return buildReadiness(cvTopics, answers);
+  } catch (error) {
+    logError("action/getReadinessSummary", error, { userId: logUserId });
+    throw new Error("Failed to load your readiness summary");
+  }
+}
+
+export async function setInterviewFeedbackAppend(enabled: boolean): Promise<{ success: boolean; error?: string }> {
+  let logUserId: string | null = null;
+  try {
+    if (!isInterviewFeedbackEnabled()) return { success: false, error: "Disabled" };
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return { success: false, error: "Unauthorized" };
+    await setFeedbackAppendEnabled(userId, enabled === true);
+    return { success: true };
+  } catch (error) {
+    logError("action/setInterviewFeedbackAppend", error, { userId: logUserId });
+    return { success: false, error: "Something went wrong. Please try again." };
   }
 }

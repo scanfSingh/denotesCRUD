@@ -1,5 +1,6 @@
 jest.mock("../actions", () => ({ getCurrentUserId: jest.fn() }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: {} }));
+jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn() }));
 jest.mock("@/lib/interview/store", () => ({
   getInterviewSession: jest.fn(),

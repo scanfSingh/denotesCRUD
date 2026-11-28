@@ -10,6 +10,8 @@ jest.mock("../actions", () => ({
   isCurrentUserAdmin: jest.fn(),
 }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: {} }));
+jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
+jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
 jest.mock("@/lib/featureFlags", () => ({
   featureFlags: { interview: { progressTracking: true, learningPlan: true } },
   listToggleableFlags: jest.fn(),

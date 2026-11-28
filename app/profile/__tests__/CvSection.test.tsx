@@ -1,6 +1,12 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import CvSection from "../CvSection";
-import { deleteMyCv, getJobReadyState, restoreCvPrompt, restoreSkippedCvTopics } from "@/app/job-ready-actions";
+import {
+  deleteMyCv,
+  getJobReadyState,
+  restoreCvPrompt,
+  restoreSkippedCvTopics,
+  setInterviewFeedbackAppend,
+} from "@/app/job-ready-actions";
 import type { JobReadyView } from "@/lib/jobReady/types";
 
 let flags: Record<string, Record<string, boolean>>;
@@ -10,6 +16,7 @@ jest.mock("@/app/job-ready-actions", () => ({
   deleteMyCv: jest.fn(),
   restoreCvPrompt: jest.fn(),
   restoreSkippedCvTopics: jest.fn(),
+  setInterviewFeedbackAppend: jest.fn(),
 }));
 const mockHook = jest.fn();
 jest.mock("@/app/components/home/useCvUpload", () => ({ useCvUpload: (...a: unknown[]) => mockHook(...a) }));
@@ -18,6 +25,7 @@ const getState = getJobReadyState as jest.Mock;
 const del = deleteMyCv as jest.Mock;
 const restorePrompt = restoreCvPrompt as jest.Mock;
 const restoreSkipped = restoreSkippedCvTopics as jest.Mock;
+const setAppend = setInterviewFeedbackAppend as jest.Mock;
 
 const base: JobReadyView = {
   enabled: true,
@@ -28,6 +36,7 @@ const base: JobReadyView = {
   dismissed: false,
   skippedCount: 0,
   generation: { status: "done", done: 5, total: 5, failed: 0 },
+  feedbackAppend: true,
 };
 
 const upload = jest.fn();
@@ -41,6 +50,7 @@ beforeEach(() => {
   del.mockResolvedValue({ success: true, removedTopics: 0, keptTopics: 5, scrubbedSessions: 0 });
   restorePrompt.mockResolvedValue({ success: true });
   restoreSkipped.mockResolvedValue({ success: true, cleared: 2 });
+  setAppend.mockResolvedValue({ success: true });
 });
 
 async function renderLoaded(view: JobReadyView = base) {
@@ -196,5 +206,62 @@ describe("delete dialog", () => {
     expect(within(dialog).getAllByRole("radio")[0]).toHaveFocus();
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(confirm).toHaveFocus();
+  });
+});
+
+describe("interview feedback toggle", () => {
+  const feedbackFlags = () => ({
+    jobReady: { cvOnboarding: true, interviewFeedback: true },
+    topics: { enabled: true },
+    interview: { enabled: true, progressTracking: true },
+  });
+
+  it("is a labelled, described checkbox that reflects the stored choice (default on)", async () => {
+    flags = feedbackFlags();
+    await renderLoaded();
+    const box = screen.getByRole("checkbox", { name: "Add interview feedback to my CV topics" });
+    expect(box).toBeChecked();
+    expect(box).toHaveAccessibleDescription(/Adds dated feedback and tips from your mock interviews/);
+    expect(box).toHaveAccessibleDescription(/Your own text is never changed/);
+  });
+
+  it("starts unchecked when the user opted out and persists a change", async () => {
+    flags = feedbackFlags();
+    await renderLoaded({ ...base, feedbackAppend: false });
+    const box = screen.getByRole("checkbox", { name: "Add interview feedback to my CV topics" });
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(setAppend).toHaveBeenCalledWith(true));
+    expect(box).toBeChecked();
+  });
+
+  it("reverts and tells the user when saving fails", async () => {
+    flags = feedbackFlags();
+    setAppend.mockResolvedValue({ success: false, error: "x" });
+    await renderLoaded();
+    const box = screen.getByRole("checkbox", { name: "Add interview feedback to my CV topics" });
+    fireEvent.click(box);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Couldn't save that setting"));
+    expect(box).toBeChecked();
+  });
+
+  it("is hidden when the flag or its dependencies are off", async () => {
+    flags = { ...feedbackFlags(), jobReady: { cvOnboarding: true, interviewFeedback: false } };
+    await renderLoaded();
+    expect(screen.queryByRole("checkbox", { name: /interview feedback/i })).toBeNull();
+  });
+
+  it("the delete dialog says interview feedback is removed with unedited topics", async () => {
+    flags = feedbackFlags();
+    await renderLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Delete CV" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete your CV?" });
+    expect(within(dialog).getByText("Interview feedback added to those topics is removed with them.")).toBeInTheDocument();
+  });
+
+  it("the delete dialog omits that copy when the flag is off", async () => {
+    await renderLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "Delete CV" }));
+    expect(screen.queryByText(/Interview feedback added to those topics/)).toBeNull();
   });
 });

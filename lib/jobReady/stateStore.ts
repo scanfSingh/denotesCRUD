@@ -157,3 +157,20 @@ export async function clearDismissedCvKeys(userId: string): Promise<number> {
   }
   return before;
 }
+
+// --- Interview feedback append preference ---------------------------------
+
+/** Absent = on. */
+export async function getFeedbackAppendEnabled(userId: string): Promise<boolean> {
+  const doc = await getState(userId);
+  return doc?.interviewFeedbackAppend !== false;
+}
+
+export async function setFeedbackAppendEnabled(userId: string, enabled: boolean): Promise<void> {
+  const collection = await getCollection();
+  await collection.updateOne(
+    { _id: new ObjectId(userId) },
+    { $set: { interviewFeedbackAppend: enabled } },
+    { upsert: true }
+  );
+}

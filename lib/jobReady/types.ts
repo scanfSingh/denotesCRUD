@@ -28,6 +28,8 @@ export interface JobReadyStateDoc {
   generation?: GenerationDoc;
   /** Tombstones: cvKeys of CV topics the user deleted (max 200). */
   dismissedCvKeys?: string[];
+  /** Add interview feedback to CV topic pages. Absent = on. */
+  interviewFeedbackAppend?: boolean;
 }
 
 /** Client-safe shape. Never contains CV text. */
@@ -41,6 +43,8 @@ export interface JobReadyView {
   skippedCount: number;
   generation: { status: GenerationStatus; done: number; total: number; failed: number } | null;
   cvSubjectId?: string;
+  /** Whether interview feedback is appended to CV topics (default on). */
+  feedbackAppend: boolean;
 }
 
 /** Safe default: nothing is shown and nothing is claimed. */
@@ -51,4 +55,5 @@ export const DISABLED_VIEW: JobReadyView = {
   dismissed: false,
   skippedCount: 0,
   generation: null,
+  feedbackAppend: true,
 };

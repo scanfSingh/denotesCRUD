@@ -14,6 +14,9 @@ import {
   MAX_TOPIC_LENGTH,
   type ProgressView,
 } from "@/lib/interview/progress";
+import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
+import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
+import { computeCvStats } from "@/lib/jobReady/readiness";
 import { generateRevisionTip } from "@/lib/interview/revisionTipGenerator";
 
 /**
@@ -44,7 +47,12 @@ export async function getMyInterviewProgress(): Promise<ProgressView> {
       view.suggestions,
       userTopics.map((t) => ({ id: String(t._id), title: t.title }))
     );
-    return { ...view, suggestions };
+    if (!isInterviewFeedbackEnabled()) return { ...view, suggestions };
+
+    // Per-CV-topic scores: same recent window and threshold as above.
+    const cvTopics = await listCvTopicsForMatching(userId);
+    const cv = computeCvStats(cvTopics, answers, getWeakThreshold());
+    return { ...view, suggestions, cvTopics: cv.topics, otherTopics: cv.otherTopics };
   } catch (error) {
     logError("action/getMyInterviewProgress", error, { userId: logUserId });
     return EMPTY_PROGRESS;

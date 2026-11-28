@@ -35,6 +35,8 @@ export interface InterviewSessionDoc {
   completedAt?: Date;
   /** Set when the interview was ended with zero answered turns; no feedback is stored. */
   endedWithoutAnswers?: boolean;
+  /** CV topic titles in play for this session (titles only, max 12). */
+  cvTopicTitles?: string[];
 }
 
 async function getCollection(): Promise<Collection<InterviewSessionDoc>> {
@@ -51,6 +53,7 @@ export async function createInterviewSession(input: {
   difficulty: "easy" | "medium" | "hard";
   durationMinutes: InterviewDurationMinutes;
   firstQuestion: string;
+  cvTopicTitles?: string[];
 }): Promise<InterviewSessionDoc & { _id: ObjectId }> {
   const collection = await getCollection();
   const now = new Date();
@@ -64,6 +67,9 @@ export async function createInterviewSession(input: {
     durationMinutes: input.durationMinutes,
     status: "in_progress",
     turns: [{ question: input.firstQuestion }],
+    ...(input.cvTopicTitles && input.cvTopicTitles.length > 0
+      ? { cvTopicTitles: input.cvTopicTitles }
+      : {}),
     createdAt: now,
     updatedAt: now,
   };

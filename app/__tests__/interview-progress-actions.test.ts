@@ -1,5 +1,6 @@
 jest.mock("../actions", () => ({ getCurrentUserId: jest.fn(), getTopics: jest.fn() }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: {} }));
+jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { interview: { progressTracking: true } } }));
 jest.mock("@/lib/interview/store", () => ({ getCompletedSessionScores: jest.fn() }));
 jest.mock("@/lib/interview/answerScoreStore", () => ({

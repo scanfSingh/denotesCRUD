@@ -9,6 +9,7 @@ import client from "@/lib/mongodb";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { CV_SUBJECT_TITLE } from "./config";
 import { sha256Hex } from "./cvPlanner";
+import { isCvTopicUnedited } from "./feedbackSection";
 
 async function getDb() {
   const mongoClient = await client.connect();
@@ -67,6 +68,21 @@ export async function listCvTopics(userId: string): Promise<CvTopicRecord[]> {
     description: d.description || "",
     descriptionHash: d.cvDescriptionHash,
   }));
+}
+
+/** Lightweight CV topic list (no descriptions) for matching answers to topics, CV order. */
+export async function listCvTopicsForMatching(
+  userId: string
+): Promise<{ id: string; title: string; cvKey: string }[]> {
+  const db = await getDb();
+  const docs = await db
+    .collection("topics")
+    .find({ userId: new ObjectId(userId), source: "cv" }, { projection: { title: 1, cvKey: 1 } })
+    .sort({ _id: 1 })
+    .toArray();
+  return docs
+    .filter((d) => typeof d.cvKey === "string" && d.cvKey)
+    .map((d) => ({ id: d._id.toString(), title: String(d.title ?? ""), cvKey: d.cvKey as string }));
 }
 
 export interface CvTopicInput {
@@ -148,7 +164,8 @@ export async function deleteUneditedCvTopics(
   const topics = db.collection("topics");
 
   const cvTopics = await listCvTopics(userId);
-  const unedited = cvTopics.filter((t) => t.descriptionHash && sha256Hex(t.description) === t.descriptionHash);
+  // An appended interview-feedback section does not count as a user edit.
+  const unedited = cvTopics.filter((t) => isCvTopicUnedited(t.description, t.descriptionHash));
   const ids = unedited.map((t) => new ObjectId(t.id));
 
   if (ids.length > 0) {

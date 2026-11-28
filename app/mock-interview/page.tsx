@@ -117,7 +117,15 @@ function validateResumeFile(file: File): string | null {
 }
 
 export default function MockInterviewPage() {
-  const { interview } = useFeatureFlags();
+  const flags = useFeatureFlags();
+  const { interview } = flags;
+  // CV-seeded interviews and per-CV scoring (jobReady.interviewFeedback and its dependencies).
+  const cvFeedbackOn =
+    Boolean(interview.enabled) &&
+    Boolean(interview.progressTracking) &&
+    Boolean(flags.jobReady?.cvOnboarding) &&
+    Boolean(flags.jobReady?.interviewFeedback) &&
+    Boolean(flags.topics?.enabled);
   const [phase, setPhase] = useState<Phase>("setup");
   const [activeTab, setActiveTab] = useState<TabId>("interview");
   // Treated as off when the flag is missing (e.g. older flag payloads).
@@ -144,6 +152,10 @@ export default function MockInterviewPage() {
   // out for a fresh upload, which also updates what's saved for next time.
   const [storedResume, setStoredResume] = useState<{ fileName: string; updatedAt: string } | null>(null);
   const [showResumeInput, setShowResumeInput] = useState(false);
+  // CV topics that will be covered (from the Get job ready state), and what
+  // the server reported when the interview started.
+  const [cvTopicCount, setCvTopicCount] = useState(0);
+  const [startInfo, setStartInfo] = useState<{ source: "saved" | "upload"; fileName: string } | null>(null);
 
   // Cumulative "what to study next" plan, built from every completed
   // interview's feedback. Cached in Mongo (not recomputed on every
@@ -211,6 +223,21 @@ export default function MockInterviewPage() {
       })
       .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    if (!cvFeedbackOn) return;
+    let cancelled = false;
+    // Loaded on demand so the setup screen only pulls in the action when the feature is on.
+    import("@/app/job-ready-actions")
+      .then((mod) => mod.getJobReadyState())
+      .then((view) => {
+        if (!cancelled) setCvTopicCount(view.enabled ? view.generation?.done ?? 0 : 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cvFeedbackOn]);
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -317,6 +344,12 @@ export default function MockInterviewPage() {
       if (data.resumeFileName) {
         setStoredResume({ fileName: data.resumeFileName, updatedAt: new Date().toISOString() });
       }
+      setStartInfo(
+        data.resumeSource
+          ? { source: data.resumeSource === "upload" ? "upload" : "saved", fileName: data.resumeFileName || "" }
+          : null
+      );
+      if (typeof data.cvTopicCount === "number") setCvTopicCount(data.cvTopicCount);
       setShowResumeInput(false);
       setResumeFile(null);
       setPhase("interview");
@@ -567,6 +600,17 @@ export default function MockInterviewPage() {
                       )}
                     </>
                   )}
+                  {cvFeedbackOn && (resumeFile || storedResume) && !resumeError && (
+                    <p id="resume-source-note" className="mt-1.5 text-xs text-slate-300">
+                      {resumeFile
+                        ? `Using uploaded file: ${resumeFile.name} for this interview. Your CV topics still track your scores.`
+                        : `Using your saved CV: ${storedResume?.fileName}.${
+                            cvTopicCount > 0
+                              ? ` ${cvTopicCount} CV ${cvTopicCount === 1 ? "topic" : "topics"} will be covered.`
+                              : ""
+                          }`}
+                    </p>
+                  )}
                   {resumeError && (
                     <p role="alert" className="mt-1.5 text-xs text-red-400">
                       {resumeError}
@@ -596,7 +640,11 @@ export default function MockInterviewPage() {
                     placeholder="e.g. Node.js, MongoDB, system design"
                     className="w-full rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                   />
-                  <p className="mt-1.5 text-xs text-slate-500">Comma-separated. Leave blank to let it infer from your resume.</p>
+                  <p className="mt-1.5 text-xs text-slate-400">
+                    {cvFeedbackOn && cvTopicCount > 0
+                      ? "Comma-separated. Leave blank to cover your CV topics."
+                      : "Comma-separated. Leave blank to let it infer from your resume."}
+                  </p>
                 </div>
 
                 <div role="group" aria-labelledby="difficulty-label">
@@ -694,6 +742,10 @@ export default function MockInterviewPage() {
                   End interview
                 </button>
               </div>
+
+              {startInfo?.source === "upload" && startInfo.fileName && (
+                <p className="px-5 pt-3 text-xs text-slate-300">Using uploaded file: {startInfo.fileName}</p>
+              )}
 
               {showEndConfirm && (
                 <div

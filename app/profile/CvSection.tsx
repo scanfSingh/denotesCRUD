@@ -6,6 +6,7 @@ import {
   getJobReadyState,
   restoreCvPrompt,
   restoreSkippedCvTopics,
+  setInterviewFeedbackAppend,
 } from "@/app/job-ready-actions";
 import { useFeatureFlags } from "@/app/components/FeatureFlagsProvider";
 import { useCvUpload } from "@/app/components/home/useCvUpload";
@@ -25,6 +26,13 @@ const dangerBtn =
 export default function CvSection() {
   const flags = useFeatureFlags();
   const flagOn = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
+  const feedbackOn =
+    flagOn &&
+    Boolean(flags.jobReady?.interviewFeedback) &&
+    Boolean(flags.interview?.enabled) &&
+    Boolean(flags.interview?.progressTracking);
+  // null = follow the loaded view; set while/after the user flips the toggle.
+  const [appendOverride, setAppendOverride] = useState<boolean | null>(null);
   const [initial, setInitial] = useState<JobReadyView | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -122,6 +130,17 @@ export default function CvSection() {
     load();
   };
 
+  const appendOn = appendOverride ?? view.feedbackAppend !== false;
+  const toggleAppend = async (next: boolean) => {
+    const previous = appendOn;
+    setAppendOverride(next);
+    const result = await setInterviewFeedbackAppend(next).catch(() => null);
+    if (!result?.success) {
+      setAppendOverride(previous);
+      setNotice("Couldn't save that setting. Please try again.");
+    }
+  };
+
   const restorePrompt = async () => {
     setBusy(true);
     const result = await restoreCvPrompt().catch(() => null);
@@ -179,6 +198,24 @@ export default function CvSection() {
         )}
 
         <p className={bodyText}>Past mock interviews keep a copy of your CV text.</p>
+
+        {feedbackOn && (
+          <div className="space-y-1">
+            <label className={`flex items-start gap-2 min-h-11 ${bodyText}`}>
+              <input
+                type="checkbox"
+                checked={appendOn}
+                onChange={(e) => void toggleAppend(e.target.checked)}
+                aria-describedby="cv-feedback-append-help"
+                className="mt-1"
+              />
+              Add interview feedback to my CV topics
+            </label>
+            <p id="cv-feedback-append-help" className="text-xs text-gray-700 dark:text-gray-300 mono:text-black">
+              Adds dated feedback and tips from your mock interviews to your CV topic pages. Your own text is never changed.
+            </p>
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row flex-wrap gap-3 pt-1">
           <label htmlFor="cv-section-file" className={outlineBtn}>
@@ -246,6 +283,11 @@ export default function CvSection() {
                 <input type="radio" name="cv-topics" checked={deleteTopics} onChange={() => setDeleteTopics(true)} className="mt-1" />
                 Delete topics I haven&apos;t edited
               </label>
+              {feedbackOn && (
+                <p className="text-xs text-gray-700 dark:text-gray-300 mono:text-black">
+                  Interview feedback added to those topics is removed with them.
+                </p>
+              )}
             </fieldset>
 
             <div className="space-y-1">

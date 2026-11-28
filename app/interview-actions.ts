@@ -19,6 +19,7 @@ import { interviewConfig } from "@/lib/interview/config";
 import { featureFlags } from "@/lib/featureFlags";
 import { sanitizeAnswerScores } from "@/lib/interview/progress";
 import { saveAnswerScores } from "@/lib/interview/answerScoreStore";
+import { appendInterviewFeedback } from "@/lib/jobReady/feedbackStore";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/interview/insightsStore";
 
@@ -44,6 +45,16 @@ async function persistAnswerScores(
     await saveAnswerScores(userId, sessionId, scores);
   } catch (error) {
     logError("action/persistAnswerScores", error, { userId, sessionId });
+  }
+}
+
+/** Adds the session's feedback to the user's CV topic pages. Never throws:
+ * a problem here must not change the interview result. */
+async function appendFeedbackToCvTopics(userId: string, sessionId: string): Promise<void> {
+  try {
+    await appendInterviewFeedback(userId, sessionId);
+  } catch (error) {
+    logError("action/appendInterviewFeedback", error, { userId, sessionId });
   }
 }
 
@@ -80,7 +91,14 @@ export async function submitInterviewAnswer(
     const isFinal = turns.length >= interviewConfig.maxTurns || isInterviewTimeUp(doc);
 
     const result = await generateInterviewTurn(
-      { resumeText: doc.resumeText, skills: doc.skills, role: doc.role, difficulty: doc.difficulty, turns },
+      {
+        resumeText: doc.resumeText,
+        skills: doc.skills,
+        role: doc.role,
+        difficulty: doc.difficulty,
+        turns,
+        cvTopics: doc.cvTopicTitles,
+      },
       isFinal
     );
 
@@ -93,6 +111,7 @@ export async function submitInterviewAnswer(
       };
       await completeInterviewSession(sessionId, feedback);
       await persistAnswerScores(userId, sessionId, result.answerScores, turns);
+      await appendFeedbackToCvTopics(userId, sessionId);
       return { success: true, done: true, feedback };
     }
 
@@ -142,6 +161,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
         role: doc.role,
         difficulty: doc.difficulty,
         turns: answeredTurns,
+        cvTopics: doc.cvTopicTitles,
       },
       true
     );
@@ -159,6 +179,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
     await completeInterviewSession(sessionId, feedback);
     if (result.type === "feedback") {
       await persistAnswerScores(userId, sessionId, result.answerScores, answeredTurns);
+      await appendFeedbackToCvTopics(userId, sessionId);
     }
     return { success: true, feedback };
   } catch (error) {

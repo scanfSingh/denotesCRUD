@@ -60,6 +60,11 @@ export default function ProgressPanel({ active = true }: { active?: boolean }) {
     );
   }
 
+  // With jobReady.interviewFeedback and CV topics, scores are grouped per CV skill.
+  const cvTopics = view.cvTopics ?? [];
+  const hasCv = cvTopics.length > 0;
+  const topicList = hasCv ? view.otherTopics ?? [] : view.topics;
+
   return (
     <div className="space-y-6">
       <section className={card} aria-labelledby="progress-trend">
@@ -83,15 +88,49 @@ export default function ProgressPanel({ active = true }: { active?: boolean }) {
         )}
       </section>
 
+      {hasCv && (
+        <section className={card} aria-labelledby="progress-cv-skills">
+          <h2 id="progress-cv-skills" className="text-sm font-semibold text-white mb-3">Your CV skills</h2>
+          <ul className="space-y-3">
+            {cvTopics.map((t) => {
+              const status = t.answerCount === 0 ? "Not practised yet" : t.weak ? "Needs work" : "On track";
+              return (
+                <li key={t.cvKey}>
+                  <div className="flex flex-wrap justify-between gap-x-3 text-sm text-slate-300">
+                    <span>{t.title}</span>
+                    <span className="tabular-nums">
+                      {t.averageScore !== null
+                        ? `${t.averageScore.toFixed(1)}/10 avg · ${t.answerCount} ${t.answerCount === 1 ? "answer" : "answers"} · `
+                        : ""}
+                      <span className={t.weak ? "font-semibold text-amber-300" : "text-slate-300"}>{status}</span>
+                    </span>
+                  </div>
+                  {t.averageScore !== null && (
+                    <div aria-hidden="true" className="mt-1 h-1.5 rounded-full bg-white/[0.08]">
+                      <div
+                        className={`h-1.5 rounded-full ${t.weak ? "bg-amber-400" : "bg-purple-500"}`}
+                        style={{ width: `${Math.min(100, Math.max(0, t.averageScore * 10))}%` }}
+                      />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className={card} aria-labelledby="progress-topics">
-        <h2 id="progress-topics" className="text-sm font-semibold text-white mb-3">By topic</h2>
-        {view.topics.length === 0 ? (
+        <h2 id="progress-topics" className="text-sm font-semibold text-white mb-3">{hasCv ? "Other topics" : "By topic"}</h2>
+        {topicList.length === 0 ? (
           <p className="text-sm text-slate-400">
-            No per-answer data yet. Topic scores appear after your next completed interview.
+            {hasCv
+              ? "No answers outside your CV skills."
+              : "No per-answer data yet. Topic scores appear after your next completed interview."}
           </p>
         ) : (
           <ul className="space-y-3">
-            {view.topics.map((t) => (
+            {topicList.map((t) => (
               <li key={t.topic}>
                 <div className="flex justify-between text-sm text-slate-300">
                   <span>{t.topic}</span>

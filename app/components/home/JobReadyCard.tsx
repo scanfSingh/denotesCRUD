@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { JobReadyView } from "@/lib/jobReady/types";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
+import type { ReadinessView } from "@/lib/jobReady/readiness";
 import type { SourceStatus } from "./useHomeData";
+import ReadinessSummary from "./ReadinessSummary";
 import { useCvUpload } from "./useCvUpload";
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
   setView: Dispatch<SetStateAction<JobReadyView>>;
   /** Called when topics were created so other home sections can refresh. */
   onTopicsChanged?: () => void;
+  /** Readiness data for the "How job-ready am I?" done state (flag gated by the card). */
+  readiness?: { status: SourceStatus; data: ReadinessView; reload: () => void };
 }
 
 const sectionCls =
@@ -23,9 +27,14 @@ const secondaryBtn =
 const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 
-export default function JobReadyCard({ source, setView, onTopicsChanged }: Props) {
+export default function JobReadyCard({ source, setView, onTopicsChanged, readiness }: Props) {
   const flags = useFeatureFlags();
   const flagOn = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
+  const summaryOn =
+    flagOn &&
+    Boolean(flags.jobReady?.readinessSummary) &&
+    Boolean(flags.interview?.enabled) &&
+    Boolean(flags.interview?.progressTracking);
   const ready = source.status === "ready";
   const cv = useCvUpload(ready ? source.data : null, (next) => setView(next));
   const [dismissFailed, setDismissFailed] = useState(false);
@@ -163,6 +172,24 @@ export default function JobReadyCard({ source, setView, onTopicsChanged }: Props
 
   // 5. Done
   if (gen?.status === "done") {
+    // Readiness summary replaces "CV topics ready" once it has CV topics to show.
+    const showSummary =
+      summaryOn &&
+      readiness &&
+      (readiness.status !== "ready" || (readiness.data.enabled && readiness.data.totalCvTopics > 0));
+    if (showSummary && readiness) {
+      return (
+        <ReadinessSummary
+          status={readiness.status}
+          data={readiness.data}
+          onRetry={readiness.reload}
+          interviewEnabled={Boolean(flags.interview?.enabled)}
+          topicsCount={doneCount}
+          replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
+          errorLine={errorLine}
+        />
+      );
+    }
     return (
       <section aria-labelledby="job-ready-title" className={`${sectionCls} sm:flex-row sm:items-center`}>
         <div className="min-w-0 flex-1">

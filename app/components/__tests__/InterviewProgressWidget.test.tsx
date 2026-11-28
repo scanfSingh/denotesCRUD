@@ -195,3 +195,17 @@ describe("InterviewProgressWidget", () => {
     expect(screen.queryByRole("link", { name: "Open learning plan" })).toBeNull();
   });
 });
+
+describe("hideRevise", () => {
+  it("hides only the Revise next chips; trend and plan remain", async () => {
+    const { unmount } = render(<InterviewProgressWidget />);
+    await screen.findByText("Revise next");
+    unmount();
+
+    render(<InterviewProgressWidget hideRevise />);
+    await screen.findByText("Learning plan");
+    expect(screen.queryByText("Revise next")).toBeNull();
+    expect(screen.getByText("Latest")).toBeInTheDocument();
+    expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
+  });
+});

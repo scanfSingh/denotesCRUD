@@ -188,6 +188,18 @@ Signed-in users without a stored CV see a "Get job ready: upload your CV" card o
 - **Past interviews keep a copy:** each past mock interview stores its own copy of the CV text. By default deleting your CV leaves those copies. The delete dialog has an unchecked "Also remove my CV text from past mock interviews" option that clears the CV text and file name from all of your past interviews; scores, answers and feedback stay. An interview in progress continues without CV context.
 - **Privacy:** logs only record user ids, counts and status codes, never CV text or notes. No new env vars: it reuses `GEMINI_API_KEY` and `GROQ_API_KEY`.
 
+### Interviews from your CV and interview feedback (`jobReady.interviewFeedback` and `jobReady.readinessSummary`, on by default)
+
+Both flags need `interview.enabled`, `interview.progressTracking`, `jobReady.cvOnboarding` and `topics.enabled`. No new env vars; the final evaluation call you already make is extended, so there are no extra AI calls.
+
+- **CV-seeded interviews:** the setup screen says which CV is used ("Using your saved CV" with the number of CV topics, or "Using uploaded file" when you choose a file for one interview). With no file and no skills typed, the session's skills are your CV topic titles (max 12). Typed skills are used as typed. The CV topic titles (titles only) are stored on the session and passed to the interviewer as preferred topic labels.
+- **Per-CV-topic scores:** the final evaluation is asked to use the CV topic titles verbatim as each answer's topic. Answers are mapped to a CV topic at read time (exact normalised match, else a whole-phrase match against CV topics only), so the Progress tab shows "Your CV skills" (average, answer count, "Needs work", "On track" or "Not practised yet") and "Other topics" for the rest. Same 200-answer window and weak threshold as before.
+- **Stored fields:** `interviewSessions.cvTopicTitles` (titles only); `interviewAnswerScores.feedback` and `tip` (plain text, at most 200 characters each, only for the lowest-scoring answers); `jobReadyState.interviewFeedbackAppend` (absent means on).
+- **Feedback on topic pages:** after an interview completes, each CV topic that received answers gets an "Interview feedback" section at the end of its description with one block per session (heading "Mock interview, <date> (ref <12 hex>)", the average score, and up to 3 answers' feedback and tips). Re-running for the same session replaces that block; at most the last 5 blocks are kept. The section uses only headings, paragraphs, lists and a rule, recognised by its heading text, so it survives the topic editor. Only this section is written, with a check that the topic did not change meanwhile; your own text is never modified. Non-CV topics are never touched. Turn it off in Profile > Career / CV ("Add interview feedback to my CV topics").
+- **Unedited topics:** an appended feedback section does not count as an edit. "Delete topics I haven't edited" still removes a CV topic whose own text is unchanged (the feedback is removed with it; the interview history stays on the Progress tab). Any change to your own text keeps the topic.
+- **Home summary:** with `jobReady.readinessSummary` the home card shows "How job-ready am I?": CV topics covered, the average of per-topic averages, topics below the weak threshold and up to 3 topics to revise next, all computed from your stored answers. The interview progress widget then hides its own "Revise next" chips.
+- **Privacy:** logs only carry ids and counts, never CV text, answers, feedback or topic titles.
+
 ## Step 1: Install the new dependencies
 
 This feature adds two packages for parsing uploaded resumes - run this

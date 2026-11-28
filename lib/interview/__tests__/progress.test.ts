@@ -1,4 +1,5 @@
 import {
+  containsWholePhrase,
   sanitizeAnswerScores,
   aggregateProgress,
   matchUserTopics,
@@ -131,5 +132,51 @@ describe("matchUserTopics", () => {
   it("does not match substrings inside words or unrelated topics", () => {
     expect(matchUserTopics([sug("Reactive")], topics)[0].matchedTopic).toBeUndefined();
     expect(matchUserTopics([sug("Kubernetes")], topics)[0].matchedTopic).toBeUndefined();
+  });
+});
+
+describe("sanitizeAnswerScores feedback and tip", () => {
+  const turns = [{ question: "Q1", answer: "A1" }, { question: "Q2", answer: "A2" }];
+
+  it("keeps clamped plain-text feedback and tip, stripping tags and control characters", () => {
+    const out = sanitizeAnswerScores(
+      [
+        {
+          turn: 1,
+          topic: "React",
+          score: 4,
+          feedback: "<b>Missed</b> hooks\u0000\n rules " + "x".repeat(500),
+          tip: "  <script>alert(1)</script>Review effects ",
+        },
+      ],
+      turns
+    );
+    expect(out[0].feedback?.startsWith("Missed hooks rules x")).toBe(true);
+    expect(out[0].feedback).not.toMatch(/[<>\u0000]/);
+    expect(out[0].feedback?.length).toBeLessThanOrEqual(200);
+    expect(out[0].tip).toBe("alert(1)Review effects");
+  });
+
+  it("drops non-string and empty values and keeps old-style entries valid", () => {
+    const out = sanitizeAnswerScores(
+      [
+        { turn: 1, topic: "React", score: 4, feedback: 42, tip: "   " },
+        { turn: 2, topic: "SQL", score: 9 },
+      ],
+      turns
+    );
+    expect(out).toHaveLength(2);
+    expect(out[0]).not.toHaveProperty("feedback");
+    expect(out[0]).not.toHaveProperty("tip");
+    expect(out[1]).not.toHaveProperty("feedback");
+  });
+});
+
+describe("containsWholePhrase", () => {
+  it("matches whole phrases only", () => {
+    expect(containsWholePhrase("react hooks", "react")).toBe(true);
+    expect(containsWholePhrase("javascript", "java")).toBe(false);
+    expect(containsWholePhrase("c++ basics", "c++")).toBe(true);
+    expect(containsWholePhrase("anything", "")).toBe(false);
   });
 });

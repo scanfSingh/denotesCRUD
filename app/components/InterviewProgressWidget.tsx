@@ -17,7 +17,7 @@ const card = "rounded-2xl border border-slate-800 bg-slate-900 px-3.5 sm:px-5 py
 const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 
-export default function InterviewProgressWidget() {
+export default function InterviewProgressWidget({ hideRevise = false }: { hideRevise?: boolean } = {}) {
   const { interview } = useFeatureFlags();
   const showProgress = Boolean(interview.progressTracking);
   const showPlan = Boolean(interview.learningPlan);
@@ -149,7 +149,7 @@ export default function InterviewProgressWidget() {
             </div>
           )}
 
-          {summary.suggestions.length > 0 && (
+          {!hideRevise && summary.suggestions.length > 0 && (
             <div className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-slate-400">Revise next</h3>
               <ul className="flex flex-wrap gap-1.5">

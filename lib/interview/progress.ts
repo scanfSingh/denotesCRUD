@@ -5,11 +5,13 @@
  * topics. No I/O here - see answerScoreStore.ts and
  * app/interview-progress-actions.ts for the data access.
  */
+import type { CvTopicStat } from "@/lib/jobReady/readiness";
 import { interviewConfig } from "./config";
 
 export const MAX_SUGGESTIONS = 8;
 export const MAX_ANSWERS_CONSIDERED = 200;
 export const MAX_TOPIC_LENGTH = 80;
+export const MAX_FEEDBACK_LENGTH = 200;
 
 /** Weak-score threshold from config (INTERVIEW_WEAK_SCORE_THRESHOLD, default 6). */
 export function getWeakThreshold(): number {
@@ -27,6 +29,20 @@ function cleanTopicLabel(topic: unknown): string {
   return label || "General";
 }
 
+/** Plain text only: tags and control characters removed, clamped. Undefined when empty. */
+function cleanFeedbackText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const text = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/<[^>]*>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_FEEDBACK_LENGTH)
+    .trim();
+  return text || undefined;
+}
+
 export interface SanitizedAnswerScore {
   turnIndex: number; // 0-based
   question: string;
@@ -34,6 +50,8 @@ export interface SanitizedAnswerScore {
   topic: string;
   topicKey: string;
   score: number; // integer 1-10
+  feedback?: string; // plain text, optional (lowest-scoring answers only)
+  tip?: string;
 }
 
 /**
@@ -64,6 +82,8 @@ export function sanitizeAnswerScores(
 
     const topic = cleanTopicLabel(e.topic);
     seen.add(turnIndex);
+    const feedback = cleanFeedbackText(e.feedback);
+    const tip = cleanFeedbackText(e.tip);
     out.push({
       turnIndex,
       question: t.question,
@@ -71,6 +91,8 @@ export function sanitizeAnswerScores(
       topic,
       topicKey: normalizeTopicKey(topic),
       score,
+      ...(feedback ? { feedback } : {}),
+      ...(tip ? { tip } : {}),
     });
   }
   return out;
@@ -118,6 +140,10 @@ export interface ProgressView {
   topics: TopicStat[];
   suggestions: Suggestion[];
   hasAnswerData: boolean;
+  /** Present when jobReady.interviewFeedback is on: every CV topic, CV order. */
+  cvTopics?: CvTopicStat[];
+  /** Present with cvTopics: topics that did not map to a CV topic. */
+  otherTopics?: TopicStat[];
 }
 
 export const EMPTY_PROGRESS: ProgressView = {
@@ -178,7 +204,7 @@ export function aggregateProgress(
   return { trend, topics, suggestions, hasAnswerData: answerScores.length > 0 };
 }
 
-function containsWholePhrase(haystack: string, needle: string): boolean {
+export function containsWholePhrase(haystack: string, needle: string): boolean {
   if (!needle) return false;
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`).test(haystack);
