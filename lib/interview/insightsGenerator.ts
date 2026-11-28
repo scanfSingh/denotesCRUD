@@ -15,6 +15,7 @@ import { interviewConfig } from "./config";
 import type { CompletedInterviewSummary } from "./store";
 import { normalizeTopicKey } from "./progress";
 import type { WeakTopicInput } from "./learningPlan";
+import { logError, logWarn } from "@/lib/logger";
 
 export interface LearningTopic {
   topic: string;
@@ -208,9 +209,9 @@ export async function generateLearningInsights(
       if (raw) return parseResult(raw, weakTopics);
     } catch (err) {
       if (err instanceof GeminiQuotaError) {
-        console.warn("[interview/insightsGenerator] Gemini quota/rate-limit hit, falling back to Groq:", err.message);
+        logWarn("lib/interview/insightsGenerator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       } else {
-        console.error("[interview/insightsGenerator] Gemini generation failed, falling back to Groq:", err);
+        logError("lib/interview/insightsGenerator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       }
     }
   }
@@ -221,7 +222,7 @@ export async function generateLearningInsights(
       if (raw) return parseResult(raw, weakTopics);
       throw new Error("Empty response from Groq");
     } catch (err) {
-      console.error("[interview/insightsGenerator] Groq generation failed:", err);
+      logError("lib/interview/insightsGenerator", err, { provider: "groq", operation: "generate" });
       throw new Error(
         "Could not reach Gemini or Groq to generate your learning plan. Check GEMINI_API_KEY/GROQ_API_KEY and try again."
       );

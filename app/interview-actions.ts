@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUserId } from "./actions";
+import { logError } from "@/lib/logger";
 import { generateInterviewTurn, type InterviewTurn } from "@/lib/interview/generator";
 import {
   getInterviewSession,
@@ -42,7 +43,7 @@ async function persistAnswerScores(
     if (scores.length === 0) return;
     await saveAnswerScores(userId, sessionId, scores);
   } catch (error) {
-    console.error("[interview-actions] saving answer scores failed:", error);
+    logError("action/persistAnswerScores", error, { userId, sessionId });
   }
 }
 
@@ -55,8 +56,10 @@ export async function submitInterviewAnswer(
   sessionId: string,
   answer: string
 ): Promise<InterviewStepResult> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const trimmed = answer.trim();
@@ -96,7 +99,7 @@ export async function submitInterviewAnswer(
     await appendQuestion(sessionId, result.question);
     return { success: true, done: false, question: result.question };
   } catch (error) {
-    console.error("[interview-actions] submitInterviewAnswer failed:", error);
+    logError("action/submitInterviewAnswer", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to continue the interview",
@@ -110,8 +113,10 @@ export type EndInterviewResult =
   | { success: false; error: string };
 
 export async function endInterviewEarly(sessionId: string): Promise<EndInterviewResult> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const doc = await getInterviewSession(sessionId, userId);
@@ -157,7 +162,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
     }
     return { success: true, feedback };
   } catch (error) {
-    console.error("[interview-actions] endInterviewEarly failed:", error);
+    logError("action/endInterviewEarly", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to end the interview",
@@ -208,8 +213,10 @@ export interface InterviewDetail {
  * null if unauthenticated, invalid id, not owned, not completed, or
  * without feedback. Never includes resume text. */
 export async function getMyInterviewDetail(sessionId: string): Promise<InterviewDetail | null> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return null;
     if (!isValidSessionId(sessionId)) return null;
 
@@ -217,7 +224,7 @@ export async function getMyInterviewDetail(sessionId: string): Promise<Interview
     if (!doc || doc.status !== "completed" || !doc.feedback) return null;
     return toInterviewDetail({ ...doc, feedback: doc.feedback });
   } catch (error) {
-    console.error("[interview-actions] getMyInterviewDetail failed:", error);
+    logError("action/getMyInterviewDetail", error, { userId: logUserId });
     return null;
   }
 }
@@ -253,8 +260,10 @@ export type GenerateInsightsResult =
 /** (Re)generates the cumulative learning plan from every completed
  * interview's feedback, and saves it as the user's current plan. */
 export async function generateMyLearningInsights(): Promise<GenerateInsightsResult> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const sessions = await getCompletedInterviewFeedbacks(userId);
@@ -279,7 +288,7 @@ export async function generateMyLearningInsights(): Promise<GenerateInsightsResu
       },
     };
   } catch (error) {
-    console.error("[interview-actions] generateMyLearningInsights failed:", error);
+    logError("action/generateMyLearningInsights", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to generate your learning plan",

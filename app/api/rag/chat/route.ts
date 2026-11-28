@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth";
 import { chat } from "@/lib/rag/pipeline";
+import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,9 +14,11 @@ export const maxDuration = 60;
  * from running up the OpenAI bill).
  */
 export async function POST(request: NextRequest) {
+  let userIdForLog: string | null = null;
   try {
     const session = await auth();
     const userId = (session?.user?.id as string) || null;
+    userIdForLog = userId;
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -36,7 +39,7 @@ export async function POST(request: NextRequest) {
       sources: result.sources,
     });
   } catch (error) {
-    console.error("[api/rag/chat] Error:", error);
+    logError("api/rag/chat", error, { userId: userIdForLog, status: 503 });
     const message = error instanceof Error ? error.message : "Internal server error";
     // Config/connectivity errors (e.g. missing GEMINI_API_KEY/GROQ_API_KEY)
     // are more useful to the caller than a bare 500.

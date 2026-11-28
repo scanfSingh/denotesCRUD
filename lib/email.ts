@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { logger, logError } from "@/lib/logger";
 
 // Create reusable transporter object using Gmail SMTP
 function createTransporter() {
@@ -41,10 +42,10 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
     };
 
     const info = await transporter.sendMail(mailOptions);
-    console.log("Email sent successfully:", info.messageId);
+    logger.info("provider/smtp", "Email sent successfully", { operation: "sendMail", messageId: info.messageId });
     return true;
   } catch (error) {
-    console.error("Error sending email:", error);
+    logError("provider/smtp", error, { provider: "smtp", operation: "sendMail" });
     return false;
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { logError } from "@/lib/logger";
 
 /**
  * Test endpoint to verify audio API setup
@@ -32,6 +33,7 @@ export async function GET(request: NextRequest) {
         : "Some configuration is missing. Please check your environment variables.",
     });
   } catch (error: any) {
+    logError("api/audio/test", error, { status: 500 });
     return NextResponse.json(
       {
         status: "error",

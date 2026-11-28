@@ -9,6 +9,7 @@ import { tmpdir } from "os";
 import { exec } from "child_process";
 import { promisify } from "util";
 import { getWhisperPaths, verifyWhisperSetup } from "@/lib/whisper-fix";
+import { logger, logError, logWarn } from "@/lib/logger";
 
 const execAsync = promisify(exec);
 
@@ -51,6 +52,7 @@ export async function POST(request: NextRequest) {
       await mkdir(tempDir, { recursive: true });
     } catch (e) {
       // Directory might already exist, ignore
+      logWarn("api/audio/transcribe", e, { operation: "mkdir-temp" });
     }
 
     // Generate unique file names
@@ -119,10 +121,11 @@ export async function POST(request: NextRequest) {
     } catch (error: any) {
       // If whisper-node fails due to path issues, use direct whisper.cpp binary
       const errorMsg = error.message || error.toString();
+      logWarn("api/audio/transcribe", error, { operation: "whisper-node" });
       
       if (errorMsg.includes("whisper.cpp not initialized") || errorMsg.includes("ROOT")) {
         // Fallback: Use whisper.cpp binary directly
-        console.log("Using direct whisper.cpp binary due to path resolution issue");
+        logger.info("api/audio/transcribe", "Using direct whisper.cpp binary due to path resolution issue");
         
         const command = `cd "${whisperCppPath}" && ./main -m "${modelPath}" -f "${outputPath}" -ml 1`;
         const { stdout } = await execAsync(command);
@@ -166,7 +169,7 @@ export async function POST(request: NextRequest) {
       if (tempInputPath) await unlink(tempInputPath);
       if (tempOutputPath) await unlink(tempOutputPath);
     } catch (e) {
-      console.warn("Failed to clean up temp files:", e);
+      logWarn("api/audio/transcribe", e, { operation: "cleanup-temp" });
     }
 
     // whisper-node returns an array of segments: [{start, end, speech}]
@@ -186,13 +189,22 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     // Clean up temp files on error
     try {
-      if (tempInputPath) await unlink(tempInputPath).catch(() => {});
-      if (tempOutputPath) await unlink(tempOutputPath).catch(() => {});
+      if (tempInputPath) {
+        await unlink(tempInputPath).catch((e) =>
+          logWarn("api/audio/transcribe", e, { operation: "cleanup-input" })
+        );
+      }
+      if (tempOutputPath) {
+        await unlink(tempOutputPath).catch((e) =>
+          logWarn("api/audio/transcribe", e, { operation: "cleanup-output" })
+        );
+      }
     } catch (e) {
       // Ignore cleanup errors
+      logWarn("api/audio/transcribe", e, { operation: "cleanup" });
     }
 
-    console.error("Error transcribing audio:", error);
+    logError("api/audio/transcribe", error, { status: 500 });
     return NextResponse.json(
       {
         error: "Failed to transcribe audio",

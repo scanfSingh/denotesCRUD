@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import OpenAI from "openai";
+import { logError, logWarn } from "@/lib/logger";
 
 function getOpenAIClient() {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -113,6 +114,7 @@ Please respond in the following JSON format:
       try {
         processedNote = JSON.parse(responseText);
       } catch (parseError) {
+        logWarn("api/audio/process", parseError, { provider: "openai", operation: "parse-response" });
         // Fallback if JSON parsing fails
         return NextResponse.json({
           note: createBasicNote(transcription, topicId),
@@ -132,7 +134,11 @@ Please respond in the following JSON format:
       });
     } catch (openaiError: any) {
       // OpenAI API error (quota, rate limit, etc.) - fallback to basic note
-      console.warn("OpenAI API error, using fallback:", openaiError.message);
+      logWarn("api/audio/process", openaiError, {
+        provider: "openai",
+        operation: "chat.completions",
+        status: typeof openaiError?.status === "number" ? openaiError.status : undefined,
+      });
       return NextResponse.json({
         note: createBasicNote(transcription, topicId),
         aiProcessed: false,
@@ -140,7 +146,7 @@ Please respond in the following JSON format:
       });
     }
   } catch (error: any) {
-    console.error("Error processing audio:", error);
+    logError("api/audio/process", error, { status: 500 });
     return NextResponse.json(
       {
         error: "Failed to process audio",

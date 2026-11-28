@@ -7,6 +7,7 @@
  */
 import * as cheerio from "cheerio";
 import { ragConfig } from "./config";
+import { logger, logWarn } from "@/lib/logger";
 
 export interface RagDocument {
   url: string;
@@ -28,19 +29,19 @@ export async function fetchUrl(url: string): Promise<RagDocument | null> {
     }).finally(() => clearTimeout(timeout));
 
     if (!res.ok) {
-      console.warn(`[rag/loader] Failed to fetch ${url}: HTTP ${res.status}`);
+      logger.warn("lib/rag/loader", "Failed to fetch URL", { url, status: res.status });
       return null;
     }
 
     const contentType = res.headers.get("content-type") || "";
     if (!contentType.includes("html")) {
-      console.warn(`[rag/loader] Skipping non-HTML content at ${url} (${contentType})`);
+      logger.warn("lib/rag/loader", "Skipping non-HTML content", { url, contentType });
       return null;
     }
 
     html = await res.text();
   } catch (err) {
-    console.warn(`[rag/loader] Failed to fetch ${url}:`, err);
+    logWarn("lib/rag/loader", err, { url, operation: "fetch" });
     return null;
   }
 
@@ -60,7 +61,7 @@ export async function fetchUrl(url: string): Promise<RagDocument | null> {
   const text = cleanText(extractBlockText($, contentRoot));
 
   if (text.length < 50) {
-    console.warn(`[rag/loader] Extracted text from ${url} is suspiciously short/empty`);
+    logger.warn("lib/rag/loader", "Extracted text suspiciously short/empty", { url });
     return null;
   }
 

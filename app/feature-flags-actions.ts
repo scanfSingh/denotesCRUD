@@ -1,6 +1,7 @@
 "use server";
 
 import { isCurrentUserAdmin } from "./actions";
+import { logError } from "@/lib/logger";
 import {
   getFeatureFlags,
   setFeatureFlagValue,
@@ -54,7 +55,7 @@ export async function getFeatureFlagDashboard(): Promise<
 
     return { success: true, flags };
   } catch (error) {
-    console.error("[feature-flags-actions] getFeatureFlagDashboard failed:", error);
+    logError("action/getFeatureFlagDashboard", error);
     return { success: false, error: "Failed to load feature flags" };
   }
 }
@@ -72,7 +73,7 @@ export async function setFeatureFlagOverride(
     await setFeatureFlagValue(path, value);
     return { success: true };
   } catch (error) {
-    console.error("[feature-flags-actions] setFeatureFlagOverride failed:", error);
+    logError("action/setFeatureFlagOverride", error);
     return { success: false, error: "Failed to update flag" };
   }
 }
@@ -90,7 +91,7 @@ export async function clearFeatureFlagOverride(
     await resetFeatureFlagValue(path);
     return { success: true };
   } catch (error) {
-    console.error("[feature-flags-actions] clearFeatureFlagOverride failed:", error);
+    logError("action/clearFeatureFlagOverride", error);
     return { success: false, error: "Failed to reset flag" };
   }
 }
@@ -107,7 +108,7 @@ export async function getAllFeatureFlags(): Promise<FeatureFlags> {
   try {
     return await getFeatureFlags();
   } catch (error) {
-    console.error("[feature-flags-actions] getAllFeatureFlags failed, using static defaults:", error);
+    logError("action/getAllFeatureFlags", error);
     const { featureFlags } = await import("@/lib/featureFlags");
     return featureFlags;
   }

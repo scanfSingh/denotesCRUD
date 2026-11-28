@@ -8,6 +8,7 @@ import { auth } from "@/lib/auth";
 import crypto from "crypto";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
+import { logger, logError } from "@/lib/logger";
 
 // Helper function to get current user ID
 // Exported so other server-only modules (e.g. lib/rag/*) can reuse the
@@ -16,16 +17,16 @@ export async function getCurrentUserId(): Promise<string | null> {
   try {
     const session = await auth();
     if (!session) {
-      console.log("No session found");
+      logger.info("action/getCurrentUserId", "No session found");
       return null;
     }
     const userId = (session?.user?.id as string) || null;
     if (!userId) {
-      console.log("No user ID in session:", session);
+      logger.warn("action/getCurrentUserId", "No user ID in session");
     }
     return userId;
   } catch (error) {
-    console.error("Error getting current user ID:", error);
+    logError("action/getCurrentUserId", error);
     return null;
   }
 }
@@ -86,12 +87,10 @@ export async function testDatabaseConnection() {
     const mongoClient = await client.connect();
     // Send a ping to confirm a successful connection
     await mongoClient.db("admin").command({ ping: 1 });
-    console.log(
-      "Pinged your deployment. You successfully connected to MongoDB!",
-    ); // because this is a server action, the console.log will be outputted to your terminal not in the browser
+    logger.info("action/testDatabaseConnection", "Pinged deployment; connected to MongoDB");
     return !isConnected;
   } catch (e) {
-    console.error(e);
+    logError("action/testDatabaseConnection", e);
     return isConnected;
   }
 }
@@ -178,7 +177,7 @@ export async function registerUser(formData: FormData) {
       message: "Please check your email to verify your account before logging in." 
     };
   } catch (error) {
-    console.error("Error registering user:", error);
+    logError("action/registerUser", error);
     return { success: false, error: "Failed to register user" };
   }
 }
@@ -223,7 +222,7 @@ export async function resendVerificationEmail(email: string) {
     
     return { success: true, message: "Verification email sent successfully" };
   } catch (error) {
-    console.error("Error resending verification email:", error);
+    logError("action/resendVerificationEmail", error);
     return { success: false, error: "Failed to send verification email" };
   }
 }
@@ -239,8 +238,10 @@ export interface UserProfile {
 }
 
 export async function getUserProfile(): Promise<UserProfile | null> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return null;
     }
@@ -267,15 +268,17 @@ export async function getUserProfile(): Promise<UserProfile | null> {
       image: user.image,
     };
   } catch (error) {
-    console.error("Error fetching user profile:", error);
+    logError("action/getUserProfile", error, { userId: logUserId });
     return null;
   }
 }
 
 // PROFILE - Update current user profile
 export async function updateUserProfile(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Not authenticated" };
     }
@@ -328,7 +331,7 @@ export async function updateUserProfile(formData: FormData) {
     revalidatePath("/profile");
     return { success: true };
   } catch (error) {
-    console.error("Error updating user profile:", error);
+    logError("action/updateUserProfile", error, { userId: logUserId });
     return { success: false, error: "Failed to update profile" };
   }
 }
@@ -342,8 +345,10 @@ export interface User {
 
 // Get all users (deprecated - use getFriends for friend-only operations)
 export async function getAllUsers(): Promise<User[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -362,7 +367,7 @@ export async function getAllUsers(): Promise<User[]> {
       name: user.name || user.email,
     }));
   } catch (error) {
-    console.error("Error fetching users:", error);
+    logError("action/getAllUsers", error, { userId: logUserId });
     return [];
   }
 }
@@ -377,15 +382,17 @@ export async function getFriendsForSharing(): Promise<User[]> {
       name: friend.name,
     }));
   } catch (error) {
-    console.error("Error fetching friends for sharing:", error);
+    logError("action/getFriendsForSharing", error);
     return [];
   }
 }
 
 // CREATE - Add a new task
 export async function createTask(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -471,7 +478,7 @@ export async function createTask(formData: FormData) {
           title.trim(),
           description?.trim()
         ).catch((error) => {
-          console.error("Failed to send task assignment email:", error);
+          logError("action/createTask", error, { userId: logUserId, operation: "sendEmail" });
         });
       }
     }
@@ -479,15 +486,17 @@ export async function createTask(formData: FormData) {
     revalidatePath("/crud");
     return { success: true, id: result.insertedId.toString() };
   } catch (error) {
-    console.error("Error creating task:", error);
+    logError("action/createTask", error, { userId: logUserId });
     return { success: false, error: "Failed to create task" };
   }
 }
 
 // READ - Get all tasks (tasks created by or assigned to current user)
 export async function getTasks(): Promise<Task[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -544,15 +553,17 @@ export async function getTasks(): Promise<Task[]> {
 
     return tasksWithNames;
   } catch (error) {
-    console.error("Error fetching tasks:", error);
+    logError("action/getTasks", error, { userId: logUserId });
     return [];
   }
 }
 
 // UPDATE - Update a task
 export async function updateTask(taskId: string, formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -669,7 +680,7 @@ export async function updateTask(taskId: string, formData: FormData) {
           title.trim(),
           description?.trim()
         ).catch((error) => {
-          console.error("Failed to send task assignment email:", error);
+          logError("action/updateTask", error, { userId: logUserId, operation: "sendEmail" });
         });
       }
     }
@@ -677,15 +688,17 @@ export async function updateTask(taskId: string, formData: FormData) {
     revalidatePath("/crud");
     return { success: true };
   } catch (error) {
-    console.error("Error updating task:", error);
+    logError("action/updateTask", error, { userId: logUserId });
     return { success: false, error: "Failed to update task" };
   }
 }
 
 // DELETE - Delete a task
 export async function deleteTask(taskId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -718,15 +731,17 @@ export async function deleteTask(taskId: string) {
     revalidatePath("/crud");
     return { success: true };
   } catch (error) {
-    console.error("Error deleting task:", error);
+    logError("action/deleteTask", error, { userId: logUserId });
     return { success: false, error: "Failed to delete task" };
   }
 }
 
 // TOGGLE - Toggle task completion status
 export async function toggleTask(taskId: string, completed: boolean) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -762,7 +777,7 @@ export async function toggleTask(taskId: string, completed: boolean) {
     revalidatePath("/crud");
     return { success: true };
   } catch (error) {
-    console.error("Error toggling task:", error);
+    logError("action/toggleTask", error, { userId: logUserId });
     return { success: false, error: "Failed to toggle task" };
   }
 }
@@ -770,8 +785,10 @@ export async function toggleTask(taskId: string, completed: boolean) {
 // ========== HOME INVENTORY CRUD OPERATIONS ==========
 
 export async function getInventoryItems(familyId?: string): Promise<InventoryItem[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return [];
 
     const mongoClient = await client.connect();
@@ -831,14 +848,16 @@ export async function getInventoryItems(familyId?: string): Promise<InventoryIte
       };
     });
   } catch (error) {
-    console.error("Error fetching inventory:", error);
+    logError("action/getInventoryItems", error, { userId: logUserId });
     return [];
   }
 }
 
 export async function createInventoryItem(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const name = (formData.get("name") as string)?.trim();
@@ -880,7 +899,7 @@ export async function createInventoryItem(formData: FormData) {
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error creating inventory item:", error);
+    logError("action/createInventoryItem", error, { userId: logUserId });
     return { success: false, error: "Failed to create item" };
   }
 }
@@ -903,8 +922,10 @@ async function canModifyInventoryItem(itemId: string, userId: string): Promise<b
 }
 
 export async function updateInventoryItem(itemId: string, formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const name = (formData.get("name") as string)?.trim();
@@ -932,14 +953,16 @@ export async function updateInventoryItem(itemId: string, formData: FormData) {
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error updating inventory item:", error);
+    logError("action/updateInventoryItem", error, { userId: logUserId });
     return { success: false, error: "Failed to update item" };
   }
 }
 
 export async function deleteInventoryItem(itemId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const canModify = await canModifyInventoryItem(itemId, userId);
@@ -956,14 +979,16 @@ export async function deleteInventoryItem(itemId: string) {
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error deleting inventory item:", error);
+    logError("action/deleteInventoryItem", error, { userId: logUserId });
     return { success: false, error: "Failed to delete item" };
   }
 }
 
 export async function markInventoryItemFinished(itemId: string, finished: boolean) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const canModify = await canModifyInventoryItem(itemId, userId);
@@ -987,7 +1012,7 @@ export async function markInventoryItemFinished(itemId: string, finished: boolea
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error marking item finished:", error);
+    logError("action/markInventoryItemFinished", error, { userId: logUserId });
     return { success: false, error: "Failed to update item" };
   }
 }
@@ -996,8 +1021,10 @@ export async function markInventoryItemFinished(itemId: string, finished: boolea
 
 // CREATE - Add a new topic
 export async function createTopic(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1037,15 +1064,17 @@ export async function createTopic(formData: FormData) {
     scheduleUserContentReindex(userId);
     return { success: true, id: result.insertedId.toString() };
   } catch (error) {
-    console.error("Error creating topic:", error);
+    logError("action/createTopic", error, { userId: logUserId });
     return { success: false, error: "Failed to create topic" };
   }
 }
 
 // READ - Get all topics with full details
 export async function getTopics(): Promise<Topic[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -1072,15 +1101,17 @@ export async function getTopics(): Promise<Topic[]> {
       updatedAt: topic.updatedAt,
     }));
   } catch (error) {
-    console.error("Error fetching topics:", error);
+    logError("action/getTopics", error, { userId: logUserId });
     return [];
   }
 }
 
 // READ - Get a single topic by ID
 export async function getTopic(topicId: string): Promise<Topic | null> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return null;
     }
@@ -1111,15 +1142,17 @@ export async function getTopic(topicId: string): Promise<Topic | null> {
       updatedAt: topic.updatedAt,
     };
   } catch (error) {
-    console.error("Error fetching topic:", error);
+    logError("action/getTopic", error, { userId: logUserId });
     return null;
   }
 }
 
 // UPDATE - Update a topic
 export async function updateTopic(topicId: string, formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1168,15 +1201,17 @@ export async function updateTopic(topicId: string, formData: FormData) {
     scheduleUserContentReindex(userId);
     return { success: true };
   } catch (error) {
-    console.error("Error updating topic:", error);
+    logError("action/updateTopic", error, { userId: logUserId });
     return { success: false, error: "Failed to update topic" };
   }
 }
 
 // DELETE - Delete a topic
 export async function deleteTopic(topicId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1216,15 +1251,17 @@ export async function deleteTopic(topicId: string) {
     scheduleUserContentReindex(userId);
     return { success: true };
   } catch (error) {
-    console.error("Error deleting topic:", error);
+    logError("action/deleteTopic", error, { userId: logUserId });
     return { success: false, error: "Failed to delete topic" };
   }
 }
 
 // LINK - Link a topic to another topic
 export async function linkTopics(topicId: string, linkedTopicId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1265,15 +1302,17 @@ export async function linkTopics(topicId: string, linkedTopicId: string) {
     revalidatePath("/topics");
     return { success: true };
   } catch (error) {
-    console.error("Error linking topics:", error);
+    logError("action/linkTopics", error, { userId: logUserId });
     return { success: false, error: "Failed to link topics" };
   }
 }
 
 // UNLINK - Unlink a topic from another topic
 export async function unlinkTopics(topicId: string, linkedTopicId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1296,7 +1335,7 @@ export async function unlinkTopics(topicId: string, linkedTopicId: string) {
     revalidatePath("/topics");
     return { success: true };
   } catch (error) {
-    console.error("Error unlinking topics:", error);
+    logError("action/unlinkTopics", error, { userId: logUserId });
     return { success: false, error: "Failed to unlink topics" };
   }
 }
@@ -1305,8 +1344,10 @@ export async function unlinkTopics(topicId: string, linkedTopicId: string) {
 
 // CREATE - Add a new subject
 export async function createSubject(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1336,15 +1377,17 @@ export async function createSubject(formData: FormData) {
     revalidatePath("/topics");
     return { success: true, id: result.insertedId.toString() };
   } catch (error) {
-    console.error("Error creating subject:", error);
+    logError("action/createSubject", error, { userId: logUserId });
     return { success: false, error: "Failed to create subject" };
   }
 }
 
 // READ - Get all subjects
 export async function getSubjects(): Promise<Subject[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -1367,15 +1410,17 @@ export async function getSubjects(): Promise<Subject[]> {
       updatedAt: subject.updatedAt,
     }));
   } catch (error) {
-    console.error("Error fetching subjects:", error);
+    logError("action/getSubjects", error, { userId: logUserId });
     return [];
   }
 }
 
 // READ - Get a single subject by ID
 export async function getSubject(subjectId: string): Promise<Subject | null> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return null;
     }
@@ -1402,15 +1447,17 @@ export async function getSubject(subjectId: string): Promise<Subject | null> {
       updatedAt: subject.updatedAt,
     };
   } catch (error) {
-    console.error("Error fetching subject:", error);
+    logError("action/getSubject", error, { userId: logUserId });
     return null;
   }
 }
 
 // UPDATE - Update a subject
 export async function updateSubject(subjectId: string, formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1446,15 +1493,17 @@ export async function updateSubject(subjectId: string, formData: FormData) {
     revalidatePath("/topics");
     return { success: true };
   } catch (error) {
-    console.error("Error updating subject:", error);
+    logError("action/updateSubject", error, { userId: logUserId });
     return { success: false, error: "Failed to update subject" };
   }
 }
 
 // DELETE - Delete a subject
 export async function deleteSubject(subjectId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1485,7 +1534,7 @@ export async function deleteSubject(subjectId: string) {
     revalidatePath("/topics");
     return { success: true };
   } catch (error) {
-    console.error("Error deleting subject:", error);
+    logError("action/deleteSubject", error, { userId: logUserId });
     return { success: false, error: "Failed to delete subject" };
   }
 }
@@ -1505,8 +1554,10 @@ export interface SharedTopic {
 
 // SHARE - Share topics with other users (only friends)
 export async function shareTopics(topicIds: string[], sharedWithUserIds: string[]) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1633,26 +1684,30 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
           topicTitles
         );
       } catch (error) {
-        console.error(`Failed to send topic share email to ${user.email}:`, error);
+        logError("action/shareTopics", error, { operation: "shareTopicsEmail", userId: logUserId });
       }
     });
     
     // Don't wait for emails to complete - send in background
-    Promise.all(emailPromises).catch(console.error);
+    Promise.all(emailPromises).catch((error) =>
+      logError("action/shareTopics", error, { operation: "shareTopicsEmails" })
+    );
 
     revalidatePath("/topics");
     revalidatePath("/shared-topics");
     return { success: true };
   } catch (error) {
-    console.error("Error sharing topics:", error);
+    logError("action/shareTopics", error, { userId: logUserId });
     return { success: false, error: "Failed to share topics" };
   }
 }
 
 // GET SHARED TOPICS - Get topics shared with current user (only from friends)
 export async function getSharedTopics(): Promise<SharedTopic[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -1726,15 +1781,17 @@ export async function getSharedTopics(): Promise<SharedTopic[]> {
 
     return populatedShares;
   } catch (error) {
-    console.error("Error fetching shared topics:", error);
+    logError("action/getSharedTopics", error, { userId: logUserId });
     return [];
   }
 }
 
 // GET SHARED TOPICS BY ME - Get topics I've shared
 export async function getSharedTopicsByMe(): Promise<SharedTopic[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -1792,7 +1849,7 @@ export async function getSharedTopicsByMe(): Promise<SharedTopic[]> {
 
     return populatedShares;
   } catch (error) {
-    console.error("Error fetching shared topics by me:", error);
+    logError("action/getSharedTopicsByMe", error, { userId: logUserId });
     return [];
   }
 }
@@ -1813,8 +1870,10 @@ export interface Note {
 
 // CREATE - Add a new note
 export async function createNote(formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1852,15 +1911,17 @@ export async function createNote(formData: FormData) {
     scheduleUserContentReindex(userId);
     return { success: true, id: result.insertedId.toString() };
   } catch (error) {
-    console.error("Error creating note:", error);
+    logError("action/createNote", error, { userId: logUserId });
     return { success: false, error: "Failed to create note" };
   }
 }
 
 // READ - Get all notes
 export async function getNotes(): Promise<Note[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -1885,15 +1946,17 @@ export async function getNotes(): Promise<Note[]> {
       updatedAt: note.updatedAt,
     }));
   } catch (error) {
-    console.error("Error fetching notes:", error);
+    logError("action/getNotes", error, { userId: logUserId });
     return [];
   }
 }
 
 // READ - Get a single note by ID
 export async function getNote(noteId: string): Promise<Note | null> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return null;
     }
@@ -1922,15 +1985,17 @@ export async function getNote(noteId: string): Promise<Note | null> {
       updatedAt: note.updatedAt,
     };
   } catch (error) {
-    console.error("Error fetching note:", error);
+    logError("action/getNote", error, { userId: logUserId });
     return null;
   }
 }
 
 // UPDATE - Update a note
 export async function updateNote(noteId: string, formData: FormData) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -1974,15 +2039,17 @@ export async function updateNote(noteId: string, formData: FormData) {
     scheduleUserContentReindex(userId);
     return { success: true };
   } catch (error) {
-    console.error("Error updating note:", error);
+    logError("action/updateNote", error, { userId: logUserId });
     return { success: false, error: "Failed to update note" };
   }
 }
 
 // DELETE - Delete a note
 export async function deleteNote(noteId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -2004,7 +2071,7 @@ export async function deleteNote(noteId: string) {
     scheduleUserContentReindex(userId);
     return { success: true };
   } catch (error) {
-    console.error("Error deleting note:", error);
+    logError("action/deleteNote", error, { userId: logUserId });
     return { success: false, error: "Failed to delete note" };
   }
 }
@@ -2031,8 +2098,10 @@ export interface Friend {
 
 // SEND FRIEND REQUEST - Send a friend request to another user
 export async function sendFriendRequest(toUserId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -2095,21 +2164,23 @@ export async function sendFriendRequest(toUserId: string) {
       toUser.name || toUser.email,
       fromUser.name || fromUser.email
     ).catch((error) => {
-      console.error("Failed to send friend request email:", error);
+      logError("action/sendFriendRequest", error, { userId: logUserId, operation: "sendEmail" });
     });
 
     revalidatePath("/friends");
     return { success: true };
   } catch (error) {
-    console.error("Error sending friend request:", error);
+    logError("action/sendFriendRequest", error, { userId: logUserId });
     return { success: false, error: "Failed to send friend request" };
   }
 }
 
 // ACCEPT FRIEND REQUEST - Accept a friend request
 export async function acceptFriendRequest(requestId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -2143,15 +2214,17 @@ export async function acceptFriendRequest(requestId: string) {
     revalidatePath("/friends");
     return { success: true };
   } catch (error) {
-    console.error("Error accepting friend request:", error);
+    logError("action/acceptFriendRequest", error, { userId: logUserId });
     return { success: false, error: "Failed to accept friend request" };
   }
 }
 
 // REJECT FRIEND REQUEST - Reject a friend request
 export async function rejectFriendRequest(requestId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -2185,15 +2258,17 @@ export async function rejectFriendRequest(requestId: string) {
     revalidatePath("/friends");
     return { success: true };
   } catch (error) {
-    console.error("Error rejecting friend request:", error);
+    logError("action/rejectFriendRequest", error, { userId: logUserId });
     return { success: false, error: "Failed to reject friend request" };
   }
 }
 
 // REMOVE FRIEND - Remove a friend (delete the friendship)
 export async function removeFriend(friendId: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -2230,15 +2305,17 @@ export async function removeFriend(friendId: string) {
     revalidatePath("/shared-topics");
     return { success: true };
   } catch (error) {
-    console.error("Error removing friend:", error);
+    logError("action/removeFriend", error, { userId: logUserId });
     return { success: false, error: "Failed to remove friend" };
   }
 }
 
 // GET FRIENDS - Get all friends of current user
 export async function getFriends(): Promise<Friend[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -2292,7 +2369,7 @@ export async function getFriends(): Promise<Friend[]> {
       };
     });
   } catch (error) {
-    console.error("Error fetching friends:", error);
+    logError("action/getFriends", error, { userId: logUserId });
     return [];
   }
 }
@@ -2302,8 +2379,10 @@ export async function getPendingFriendRequests(): Promise<{
   sent: FriendRequest[];
   received: FriendRequest[];
 }> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { sent: [], received: [] };
     }
@@ -2353,15 +2432,17 @@ export async function getPendingFriendRequests(): Promise<{
       })),
     };
   } catch (error) {
-    console.error("Error fetching pending friend requests:", error);
+    logError("action/getPendingFriendRequests", error, { userId: logUserId });
     return { sent: [], received: [] };
   }
 }
 
 // SEARCH USERS - Search for users by email or name (for sending friend requests)
 export async function searchUsers(query: string): Promise<User[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return [];
     }
@@ -2425,7 +2506,7 @@ export async function searchUsers(query: string): Promise<User[]> {
       name: user.name || user.email,
     }));
   } catch (error) {
-    console.error("Error searching users:", error);
+    logError("action/searchUsers", error, { userId: logUserId });
     return [];
   }
 }
@@ -2441,8 +2522,10 @@ export interface Family {
 }
 
 export async function createFamily(name: string) {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const trimmedName = name.trim();
@@ -2467,14 +2550,16 @@ export async function createFamily(name: string) {
     revalidatePath("/inventory");
     return { success: true, id: result.insertedId.toString() };
   } catch (error) {
-    console.error("Error creating family:", error);
+    logError("action/createFamily", error, { userId: logUserId });
     return { success: false, error: "Failed to create family" };
   }
 }
 
 export async function getFamilies(): Promise<Family[]> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return [];
 
     const mongoClient = await client.connect();
@@ -2508,7 +2593,7 @@ export async function getFamilies(): Promise<Family[]> {
     }
     return result;
   } catch (error) {
-    console.error("Error fetching families:", error);
+    logError("action/getFamilies", error, { userId: logUserId });
     return [];
   }
 }
@@ -2542,7 +2627,7 @@ export async function addMemberToFamily(familyId: string, userId: string) {
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error adding family member:", error);
+    logError("action/addMemberToFamily", error);
     return { success: false, error: "Failed to add member" };
   }
 }
@@ -2584,7 +2669,7 @@ export async function removeMemberFromFamily(familyId: string, userId: string) {
     revalidatePath("/inventory");
     return { success: true };
   } catch (error) {
-    console.error("Error removing family member:", error);
+    logError("action/removeMemberFromFamily", error);
     return { success: false, error: "Failed to remove member" };
   }
 }
@@ -2612,8 +2697,10 @@ const ADMIN_EMAILS = [
 
 // Check if current user is an admin
 export async function isCurrentUserAdmin(): Promise<boolean> {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return false;
     }
@@ -2630,7 +2717,7 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
     // Check if user is admin by email or isAdmin flag
     return ADMIN_EMAILS.includes(user.email) || user.isAdmin === true;
   } catch (error) {
-    console.error("Error checking admin status:", error);
+    logError("action/isCurrentUserAdmin", error, { userId: logUserId });
     return false;
   }
 }
@@ -2655,7 +2742,7 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
   try {
     const isAdmin = await isCurrentUserAdmin();
     if (!isAdmin) {
-      console.log("User is not an admin, returning empty array");
+      logger.info("action/getAllUsersForAdmin", "User is not an admin, returning empty array");
       return [];
     }
 
@@ -2703,7 +2790,7 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
 
     return usersWithStats;
   } catch (error) {
-    console.error("Error fetching users for admin:", error);
+    logError("action/getAllUsersForAdmin", error);
     return [];
   }
 }
@@ -2765,7 +2852,7 @@ export async function getAdminStats(): Promise<{
       recentUsers,
     };
   } catch (error) {
-    console.error("Error fetching admin stats:", error);
+    logError("action/getAdminStats", error);
     return {
       totalUsers: 0,
       verifiedUsers: 0,
@@ -2804,7 +2891,7 @@ export async function toggleUserAdmin(targetUserId: string): Promise<{ success: 
     revalidatePath("/admin");
     return { success: true };
   } catch (error) {
-    console.error("Error toggling user admin status:", error);
+    logError("action/toggleUserAdmin", error);
     return { success: false, error: "Failed to update admin status" };
   }
 }
@@ -2858,7 +2945,7 @@ export async function requestPasswordReset(email: string) {
       );
 
       if (!emailSent) {
-        console.error("Failed to send password reset email");
+        logger.error("action/requestPasswordReset", "Failed to send password reset email", { provider: "smtp" });
         // Still return success to prevent email enumeration
         return {
           success: true,
@@ -2866,7 +2953,7 @@ export async function requestPasswordReset(email: string) {
         };
       }
     } catch (error) {
-      console.error("Error sending password reset email:", error);
+      logError("action/requestPasswordReset", error);
       // Still return success to prevent email enumeration
       return {
         success: true,
@@ -2879,7 +2966,7 @@ export async function requestPasswordReset(email: string) {
       message: "Password reset link has been sent to your email address.",
     };
   } catch (error) {
-    console.error("Error requesting password reset:", error);
+    logError("action/requestPasswordReset", error);
     return { success: false, error: "Failed to process password reset request" };
   }
 }
@@ -2928,7 +3015,7 @@ export async function resetPassword(token: string, newPassword: string) {
 
     return { success: true, message: "Password reset successfully" };
   } catch (error) {
-    console.error("Error resetting password:", error);
+    logError("action/resetPassword", error);
     return { success: false, error: "Failed to reset password" };
   }
 }

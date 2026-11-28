@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ragConfig } from "@/lib/rag/config";
 import { ingestUrls } from "@/lib/rag/ingest";
+import { logError } from "@/lib/logger";
 
 // Node runtime (needs Mongo driver + fetch with full timeout control).
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest) {
     const summary = await ingestUrls(urls);
     return NextResponse.json(summary);
   } catch (error) {
-    console.error("[api/rag/ingest] Error:", error);
+    logError("api/rag/ingest", error, { status: 500 });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

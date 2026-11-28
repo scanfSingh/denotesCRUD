@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import client from "@/lib/mongodb";
+import { logError } from "@/lib/logger";
 
 export async function GET(request: NextRequest) {
   try {
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest) {
       new URL("/login?verified=true", request.url)
     );
   } catch (error) {
-    console.error("Error verifying email:", error);
+    logError("api/auth/verify-email", error, { status: 302, operation: "verify-email" });
     return NextResponse.redirect(
       new URL("/login?error=verification-failed", request.url)
     );

@@ -5,6 +5,7 @@ import { generateInterviewTurn } from "@/lib/interview/generator";
 import { createInterviewSession, type InterviewDurationMinutes } from "@/lib/interview/store";
 import { getUserResume, saveUserResume } from "@/lib/interview/resumeStore";
 import { interviewConfig } from "@/lib/interview/config";
+import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest) {
       resumeFileName,
     });
   } catch (error) {
-    console.error("[api/interview/start] Error:", error);
+    logError("api/interview/start", error, { status: 400 });
     const message = error instanceof Error ? error.message : "Failed to start the interview";
     return NextResponse.json({ error: message }, { status: 400 });
   }
