@@ -71,6 +71,10 @@ export default function TopicsWorkspace() {
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
 
+  const modeToggle = viewEnabled ? (
+    <TopicsModeToggle mode={mode ?? "edit"} onChange={(next) => changeMode(next)} />
+  ) : null;
+
   return (
     <ProtectedRoute>
       <Navigation />
@@ -80,13 +84,6 @@ export default function TopicsWorkspace() {
         </div>
       ) : (
         <>
-          {viewEnabled && (
-            <div className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2">
-                <TopicsModeToggle mode={mode} onChange={(next) => changeMode(next)} />
-              </div>
-            </div>
-          )}
           {mode === "view" ? (
             <TopicsReadView
               searchQuery={searchQuery}
@@ -96,6 +93,7 @@ export default function TopicsWorkspace() {
               selectedTopicId={selectedTopicId}
               onSelectedTopicIdChange={setSelectedTopicId}
               onRequestEdit={(id) => changeMode("edit", id)}
+              modeToggle={modeToggle}
             />
           ) : (
             <TopicsEditView
@@ -107,6 +105,7 @@ export default function TopicsWorkspace() {
               onSelectedTopicIdChange={setSelectedTopicId}
               initialAction={pendingAction}
               onActionConsumed={() => setPendingAction(null)}
+              modeToggle={modeToggle}
             />
           )}
         </>

@@ -25,6 +25,8 @@ Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `
 | `NEXT_PUBLIC_FF_TOPIC_SHARING` | `true` | Enable sharing topics with friends |
 | `NEXT_PUBLIC_FF_TOPICS_VIEW` | `true` | Read-only mode and the Edit / Read-only toggle on `/topics`. Set to `false` for an Edit-only page: no toggle, `?mode=view` is ignored and `/topics-view` redirects to `/topics` |
 
+The `/topics` UX redesign (single header, subject rail, inline editor, reading pane) added no flag: `NEXT_PUBLIC_FF_TOPICS_VIEW` still only gates Read-only mode and the toggle.
+
 `/topics` is a single page with Edit (default) and Read-only modes; `/topics-view` is only a redirect to `/topics?mode=view`. The old `NEXT_PUBLIC_FF_NAV_TOPICS_VIEW` flag (separate "View" nav link) was removed and setting it has no effect.
 
 ### Notes Features
