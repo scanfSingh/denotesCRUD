@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getMyInterviewProgress, getMyRevisionTip } from "../interview-progress-actions";
 import TrendChart from "./TrendChart";
 import type { ProgressView } from "@/lib/interview/progress";
+import { buildTopicsHref } from "@/lib/topics/mode";
 
 type TipState = { loading?: boolean; tip?: string; error?: string };
 
@@ -131,7 +132,7 @@ export default function ProgressPanel({ active = true }: { active?: boolean }) {
                     </div>
                     <div className="flex items-center gap-3">
                       {s.matchedTopic && (
-                        <Link href="/topics-view" className="text-xs font-medium text-purple-300 hover:text-purple-200">
+                        <Link href={buildTopicsHref({ mode: "view", topicId: s.matchedTopic.id })} className="text-xs font-medium text-purple-300 hover:text-purple-200">
                           Open topic: {s.matchedTopic.title}
                         </Link>
                       )}

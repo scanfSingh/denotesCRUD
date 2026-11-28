@@ -26,4 +26,15 @@ describe("Navigation", () => {
     render(<Navigation />);
     expect(screen.queryAllByRole("link", { name: /blog/i })).toHaveLength(0);
   });
+
+  it("has a single Topics entry to /topics and no View entry", () => {
+    render(<Navigation />);
+    const topicLinks = screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/topics");
+    expect(topicLinks.length).toBeGreaterThan(0);
+    topicLinks.forEach((l) => expect(l).toHaveTextContent(/topics/i));
+    expect(screen.queryAllByRole("link", { name: /^\W*view\W*$/i })).toHaveLength(0);
+    expect(
+      screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/topics-view")
+    ).toHaveLength(0);
+  });
 });

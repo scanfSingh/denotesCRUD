@@ -58,9 +58,6 @@ export default function Navigation() {
     if (navFlags.topics && featureFlags.topics.enabled) {
       links.push({ href: "/topics", label: "Topics", icon: "📝" });
     }
-    if (navFlags.topicsView && featureFlags.topics.viewPage) {
-      links.push({ href: "/topics-view", label: "View", icon: "👁️" });
-    }
     if (navFlags.sharedTopics && featureFlags.social.sharedTopics) {
       links.push({ href: "/shared-topics", label: "Shared", icon: "🔗" });
     }

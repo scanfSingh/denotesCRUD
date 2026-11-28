@@ -9,6 +9,7 @@ import { useFeatureFlags } from "./FeatureFlagsProvider";
 import { buildHomeSummary } from "@/lib/interview/homeSummary";
 import type { ProgressView } from "@/lib/interview/progress";
 import type { MyLearningPlan } from "../interview-learning-plan-actions";
+import { buildTopicsHref } from "@/lib/topics/mode";
 
 type Status = "loading" | "ready" | "error";
 
@@ -185,7 +186,7 @@ export default function InterviewProgressWidget() {
                   <li key={s.topic} className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
                     <span>{s.topic}</span>
                     {s.matchedTopic && (
-                      <Link href="/topics-view" className={linkCls}>
+                      <Link href={buildTopicsHref({ mode: "view", topicId: s.matchedTopic.id })} className={linkCls}>
                         Open topic: {s.matchedTopic.title}
                       </Link>
                     )}

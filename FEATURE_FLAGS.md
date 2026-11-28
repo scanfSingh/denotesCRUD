@@ -23,6 +23,9 @@ Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `
 |------|---------|-------------|
 | `NEXT_PUBLIC_FF_TOPICS` | `true` | Enable/disable topics feature |
 | `NEXT_PUBLIC_FF_TOPIC_SHARING` | `true` | Enable sharing topics with friends |
+| `NEXT_PUBLIC_FF_TOPICS_VIEW` | `true` | Read-only mode and the Edit / Read-only toggle on `/topics`. Set to `false` for an Edit-only page: no toggle, `?mode=view` is ignored and `/topics-view` redirects to `/topics` |
+
+`/topics` is a single page with Edit (default) and Read-only modes; `/topics-view` is only a redirect to `/topics?mode=view`. The old `NEXT_PUBLIC_FF_NAV_TOPICS_VIEW` flag (separate "View" nav link) was removed and setting it has no effect.
 
 ### Notes Features
 
@@ -67,7 +70,6 @@ Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `
 | `NEXT_PUBLIC_FF_NAV_HOME` | `true` | Show Home link in navigation |
 | `NEXT_PUBLIC_FF_NAV_TASKS` | `true` | Show Tasks link in navigation |
 | `NEXT_PUBLIC_FF_NAV_TOPICS` | `true` | Show Topics link in navigation |
-| `NEXT_PUBLIC_FF_NAV_TOPICS_VIEW` | `true` | Show Topics View link in navigation |
 | `NEXT_PUBLIC_FF_NAV_SHARED` | `true` | Show Shared Topics link in navigation |
 | `NEXT_PUBLIC_FF_NAV_AUDIO_NOTES` | `true` | Show Audio Notes link in navigation |
 | `NEXT_PUBLIC_FF_NAV_FRIENDS` | `true` | Show Friends link in navigation |

@@ -45,7 +45,7 @@ describe("ProgressPanel", () => {
     expect(screen.getByText(/3\.0\/10 avg · 2 answers/)).toBeInTheDocument();
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "/topics-view");
+    expect(links[0]).toHaveAttribute("href", "/topics?mode=view&topicId=t1");
   });
 
   it("shows a tip on success and an inline error on failure", async () => {

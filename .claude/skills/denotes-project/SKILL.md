@@ -23,12 +23,12 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run rag:ingest` (ingest public content into the vector index)
 
 ## Layout
-- `app/<route>/page.tsx` + `layout.tsx`: pages (topics, topics-view, shared-topics, friends, crud (tasks), audio-notes, mock-interview, profile, admin, inventory, login, forgot/reset-password)
+- `app/<route>/page.tsx` + `layout.tsx`: pages (topics (edit + read-only modes; /topics-view redirects), shared-topics, friends, crud (tasks), audio-notes, mock-interview, profile, admin, inventory, login, forgot/reset-password)
 - `app/actions.ts`: main server actions ("use server"): tasks, subjects, topics, notes, friends, sharing, auth helpers. `getCurrentUserId()` is the standard way to get the session user
 - `app/interview-actions.ts`, `app/rag-actions.ts`, `app/feature-flags-actions.ts`: feature-specific server actions
 - `app/api/*`: route handlers (auth, rag/chat|ingest|health, audio/transcribe|process|test, interview/start|resume)
 - `app/components/`: shared UI (Navigation, ProtectedRoute, RagChatWidget, AudioRecorder, ThemeProvider, FeatureFlagsProvider, ...)
-- `lib/`: `mongodb.ts`, `auth.ts`, `email.ts`, `featureFlags.ts`, `featureFlagOverrides.ts`, `whisper-fix.ts`, `rag/*`, `interview/*`
+- `lib/`: `mongodb.ts`, `auth.ts`, `email.ts`, `featureFlags.ts`, `featureFlagOverrides.ts`, `whisper-fix.ts`, `rag/*`, `interview/*`, `topics/` (view/edit mode helpers)
 - `types/`: ambient type declarations (whisper-node, resume parsers)
 - Setup docs at repo root: QUICK_START, FEATURE_FLAGS, GOOGLE_AUTH_SETUP, EMAIL_SETUP, RAG_CHAT_SETUP, MOCK_INTERVIEW_SETUP, SETUP_WHISPER, MODEL_DOWNLOAD. Read the matching doc before changing a feature's setup
 

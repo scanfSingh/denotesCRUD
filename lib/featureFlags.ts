@@ -29,7 +29,7 @@ export const featureFlags = {
     /** Enable sharing topics with friends */
     sharing: process.env.NEXT_PUBLIC_FF_TOPIC_SHARING !== "false",
     
-    /** Enable topics view page */
+    /** Read-only mode and mode toggle on /topics (off = Edit-only) */
     viewPage: process.env.NEXT_PUBLIC_FF_TOPICS_VIEW !== "false",
   },
 
@@ -130,9 +130,6 @@ export const featureFlags = {
     
     /** Show Topics link */
     topics: process.env.NEXT_PUBLIC_FF_NAV_TOPICS !== "false",
-    
-    /** Show Topics View link */
-    topicsView: process.env.NEXT_PUBLIC_FF_NAV_TOPICS_VIEW !== "false",
     
     /** Show Shared Topics link */
     sharedTopics: process.env.NEXT_PUBLIC_FF_NAV_SHARED !== "false",
