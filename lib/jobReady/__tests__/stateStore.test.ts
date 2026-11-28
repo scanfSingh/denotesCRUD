@@ -120,3 +120,24 @@ describe("tombstones", () => {
     expect(updateOne).not.toHaveBeenCalled();
   });
 });
+
+describe("interview feedback append preference", () => {
+  it("defaults to on when the field is absent or the doc is missing", async () => {
+    const { getFeedbackAppendEnabled } = await import("../stateStore");
+    findOne.mockResolvedValue(null);
+    expect(await getFeedbackAppendEnabled(UID)).toBe(true);
+    findOne.mockResolvedValue({});
+    expect(await getFeedbackAppendEnabled(UID)).toBe(true);
+    findOne.mockResolvedValue({ interviewFeedbackAppend: false });
+    expect(await getFeedbackAppendEnabled(UID)).toBe(false);
+  });
+
+  it("persists the choice scoped to the user", async () => {
+    const { setFeedbackAppendEnabled } = await import("../stateStore");
+    await setFeedbackAppendEnabled(UID, false);
+    const [filter, update, opts] = updateOne.mock.calls[0];
+    expect(filter._id.toString()).toBe(UID);
+    expect(update).toEqual({ $set: { interviewFeedbackAppend: false } });
+    expect(opts).toEqual({ upsert: true });
+  });
+});

@@ -5,11 +5,14 @@ import { generateInterviewTurn } from "@/lib/interview/generator";
 import { createInterviewSession, type InterviewDurationMinutes } from "@/lib/interview/store";
 import { getUserResume, saveUserResume } from "@/lib/interview/resumeStore";
 import { interviewConfig } from "@/lib/interview/config";
+import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
+import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
 import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+const MAX_CV_TOPIC_TITLES = 12;
 const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
 
 /**
@@ -26,6 +29,10 @@ const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
  * the user's current resume (replacing whatever was there before), so
  * the next interview can reuse it without asking again; when omitted,
  * the previously saved resume is used instead.
+ *
+ * With jobReady.interviewFeedback on, the user's CV topic titles (max 12)
+ * are stored on the session and used as the preferred topic labels; they
+ * also seed `skills` when the user typed none and chose no file.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -60,6 +67,7 @@ export async function POST(request: NextRequest) {
 
     let resumeText: string;
     let resumeFileName: string;
+    const resumeSource: "saved" | "upload" = resumeFile ? "upload" : "saved";
 
     if (resumeFile) {
       if (resumeFile.size > interviewConfig.maxResumeBytes) {
@@ -83,13 +91,31 @@ export async function POST(request: NextRequest) {
       resumeFileName = stored.resumeFileName;
     }
 
-    const skills = skillsRaw
+    const typedSkills = skillsRaw
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
 
+    const withCvTopics = isInterviewFeedbackEnabled();
+    const cvTopicTitles = withCvTopics
+      ? (await listCvTopicsForMatching(userId))
+          .map((t) => t.title)
+          .filter(Boolean)
+          .slice(0, MAX_CV_TOPIC_TITLES)
+      : [];
+    // Typed skills win; titles seed skills only with no typed skills and no file.
+    const skills =
+      typedSkills.length === 0 && !resumeFile && cvTopicTitles.length > 0 ? cvTopicTitles : typedSkills;
+
     const firstTurn = await generateInterviewTurn(
-      { resumeText, skills, role, difficulty, turns: [] },
+      {
+        resumeText,
+        skills,
+        role,
+        difficulty,
+        turns: [],
+        ...(cvTopicTitles.length > 0 ? { cvTopics: cvTopicTitles } : {}),
+      },
       false
     );
     const firstQuestion =
@@ -106,6 +132,7 @@ export async function POST(request: NextRequest) {
       difficulty,
       durationMinutes,
       firstQuestion,
+      ...(cvTopicTitles.length > 0 ? { cvTopicTitles } : {}),
     });
 
     return NextResponse.json({
@@ -114,6 +141,7 @@ export async function POST(request: NextRequest) {
       durationMinutes: doc.durationMinutes,
       startedAt: doc.createdAt.toISOString(),
       resumeFileName,
+      ...(withCvTopics ? { resumeSource, cvTopicCount: cvTopicTitles.length } : {}),
     });
   } catch (error) {
     logError("api/interview/start", error, { status: 400 });

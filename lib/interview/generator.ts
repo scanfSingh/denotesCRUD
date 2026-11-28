@@ -24,6 +24,8 @@ export interface InterviewSessionInput {
   role: string;
   difficulty: "easy" | "medium" | "hard";
   turns: InterviewTurn[];
+  /** The user's CV topic titles: preferred topic labels (jobReady.interviewFeedback). */
+  cvTopics?: string[];
 }
 
 export type InterviewResult =
@@ -37,6 +39,9 @@ export type InterviewResult =
       /** Raw, unvalidated per-answer scores; see sanitizeAnswerScores. */
       answerScores?: unknown;
     };
+
+/** Max answers asked to carry per-answer feedback/tip in the final evaluation. */
+const MAX_FEEDBACK_ANSWERS = 12;
 
 const SYSTEM_PROMPT = `You are an experienced technical interviewer conducting a mock \
 interview. You are given a candidate's resume, their target role, the skills \
@@ -76,10 +81,19 @@ function buildUserPrompt(input: InterviewSessionInput, isFinal: boolean): string
         .join("\n\n")
     : "(interview hasn't started yet)";
 
+  const cvTopics = (input.cvTopics ?? []).filter(Boolean);
+  const preferredLabels = cvTopics.length
+    ? `\nPreferred topic labels (the candidate's CV topics): ${cvTopics.join(" | ")}\n` +
+      (isFinal
+        ? `For each "answerScores" entry, use one of these labels verbatim as "topic" when the answer fits it; otherwise use a short label of your own.\n` +
+          `For at most the ${MAX_FEEDBACK_ANSWERS} lowest-scoring answers, also include "feedback" (one sentence on what was missing or wrong) and "tip" (one sentence on how to improve), each at most 160 characters, plain text, no markup. Omit them for the other answers.\n`
+        : `When it fits, ask about these topics.\n`)
+    : "";
+
   return `Target role: ${input.role || "Software Engineer"}
 Difficulty: ${input.difficulty}
 Skills to focus on: ${input.skills.join(", ") || "(none specified - infer from resume)"}
-
+${preferredLabels}
 Resume:
 ${input.resumeText}
 

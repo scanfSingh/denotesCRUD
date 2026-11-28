@@ -115,6 +115,18 @@ export const featureFlags = {
      * var to "false" to turn it off. Needs topics.enabled and
      * GEMINI_API_KEY and/or GROQ_API_KEY. */
     cvOnboarding: process.env.NEXT_PUBLIC_FF_JOB_READY_CV !== "false",
+
+    /** Interviews seeded from the saved CV topics, per-CV-topic scores on
+     * the Progress tab and interview feedback appended to CV topic pages.
+     * On by default; set the env var to "false" to turn it off. Needs
+     * interview.enabled, interview.progressTracking, jobReady.cvOnboarding
+     * and topics.enabled. */
+    interviewFeedback: process.env.NEXT_PUBLIC_FF_JOB_READY_INTERVIEW !== "false",
+
+    /** "How job-ready am I?" summary on home (replaces the "CV topics
+     * ready" state). On by default; set the env var to "false" to turn it
+     * off. Same dependencies as interviewFeedback. */
+    readinessSummary: process.env.NEXT_PUBLIC_FF_JOB_READY_SUMMARY !== "false",
   },
 
   // UI Features

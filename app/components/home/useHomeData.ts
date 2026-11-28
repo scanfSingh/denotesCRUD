@@ -13,6 +13,7 @@ import {
 } from "@/app/actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
 import { DISABLED_VIEW, type JobReadyView } from "@/lib/jobReady/types";
+import { DISABLED_READINESS, type ReadinessView } from "@/lib/jobReady/readiness";
 import type { ProgressView } from "@/lib/interview/progress";
 
 /** "idle" = source skipped because its feature flag is off (never fetched). */
@@ -31,6 +32,8 @@ export interface HomeSources {
     shared: boolean;
     interview: boolean;
     jobReady?: boolean;
+    /** "How job-ready am I?" summary; only fetched once the CV topics exist. */
+    readiness?: boolean;
   };
 }
 
@@ -103,10 +106,17 @@ export function useHomeData({ enabled }: HomeSources) {
     DISABLED_VIEW
   );
 
+  // Fetched only when the flags allow it and the CV topics are done.
+  const [readiness] = useSource<ReadinessView>(
+    Boolean(enabled.readiness) && jobReady.status === "ready" && jobReady.data.generation?.status === "done",
+    () => import("@/app/job-ready-actions").then((mod) => mod.getReadinessSummary()),
+    DISABLED_READINESS
+  );
+
   const reloadTopics = useCallback(() => {
     topics.reload();
     subjects.reload();
   }, [topics, subjects]);
 
-  return { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, reloadTopics };
+  return { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, readiness, reloadTopics };
 }

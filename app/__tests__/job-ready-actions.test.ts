@@ -12,11 +12,17 @@ jest.mock("@/lib/featureFlags", () => ({
 }));
 jest.mock("@/lib/interview/resumeStore", () => ({ deleteUserResume: jest.fn() }));
 jest.mock("@/lib/interview/store", () => ({ scrubSessionResumeCopies: jest.fn() }));
-jest.mock("@/lib/jobReady/cvTopicStore", () => ({ deleteUneditedCvTopics: jest.fn(), listCvTopics: jest.fn() }));
+jest.mock("@/lib/jobReady/cvTopicStore", () => ({
+  deleteUneditedCvTopics: jest.fn(),
+  listCvTopics: jest.fn(),
+  listCvTopicsForMatching: jest.fn(),
+}));
+jest.mock("@/lib/interview/answerScoreStore", () => ({ getAnswerScoresForUser: jest.fn() }));
 jest.mock("@/lib/jobReady/stateStore", () => ({
   clearDismissedCvKeys: jest.fn(),
   clearGeneration: jest.fn(),
   setDismissed: jest.fn(),
+  setFeedbackAppendEnabled: jest.fn(),
 }));
 jest.mock("@/lib/jobReady/view", () => ({
   isJobReadyEnabled: jest.fn(),

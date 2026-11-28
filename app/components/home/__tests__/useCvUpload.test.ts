@@ -9,6 +9,7 @@ const view = (generation: JobReadyView["generation"], over: Partial<JobReadyView
   dismissed: false,
   skippedCount: 0,
   generation,
+  feedbackAppend: true,
   ...over,
 });
 

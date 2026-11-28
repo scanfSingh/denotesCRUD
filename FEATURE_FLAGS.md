@@ -69,6 +69,9 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 
 - `NEXT_PUBLIC_FF_JOB_READY_CV` (`jobReady.cvOnboarding`, default **on**; set to `"false"` to turn off): shows a "Get job ready: upload your CV" card at the top of the home page for signed-in users, a "Career / CV" section on Profile, and a reminder banner on /mock-interview when the prompt was dismissed and no CV is stored. An uploaded CV (PDF or DOCX, up to 5 MB) becomes a "From my CV" subject with AI-written study topics. Requires `topics.enabled` and `GEMINI_API_KEY` and/or `GROQ_API_KEY` (no new env vars); does not require `interview.enabled`. When off, the card, section and banner are hidden and the `/api/job-ready/*` routes respond 404; the resume upload on /mock-interview keeps working. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
 
+- `NEXT_PUBLIC_FF_JOB_READY_INTERVIEW` (`jobReady.interviewFeedback`, default **on**; set to `"false"` to turn off): mock interviews start from your saved CV and CV topics, the Progress tab scores each CV skill ("Your CV skills"), and dated interview feedback and tips are added to your CV topic pages (per-user opt-out in Profile > Career / CV). Effective only when `interview.enabled`, `interview.progressTracking`, `jobReady.cvOnboarding` and `topics.enabled` are all on. No new env vars and no extra AI calls. See MOCK_INTERVIEW_SETUP.md.
+- `NEXT_PUBLIC_FF_JOB_READY_SUMMARY` (`jobReady.readinessSummary`, default **on**; set to `"false"` to turn off): the home card shows "How job-ready am I?" (CV topics covered, average score, topics below target, topics to revise next) instead of "CV topics ready". Same four dependencies as `jobReady.interviewFeedback`. Also toggleable from the admin flag dashboard.
+
 ### Navigation Features
 
 | Flag | Default | Description |

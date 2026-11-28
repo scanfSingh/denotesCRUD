@@ -38,6 +38,7 @@ export function buildView(
           failed: counted.filter((i) => i.status === "failed").length,
         }
       : null,
+    feedbackAppend: state?.interviewFeedbackAppend !== false,
     ...(gen?.subjectId ? { cvSubjectId: gen.subjectId } : {}),
   };
 }

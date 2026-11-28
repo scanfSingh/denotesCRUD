@@ -23,6 +23,7 @@ const base: JobReadyView = {
   dismissed: false,
   skippedCount: 0,
   generation: null,
+  feedbackAppend: true,
 };
 
 function hookState(over: Partial<{ phase: string; error: string | null; view: JobReadyView | null }> = {}) {
@@ -165,5 +166,90 @@ describe("visibility", () => {
   it("shows a skeleton while loading", () => {
     render(<Harness view={base} status="loading" />);
     expect(screen.getByTestId("job-ready-skeleton")).toHaveAttribute("aria-busy", "true");
+  });
+});
+
+describe("done state with the readiness summary", () => {
+  const doneView: JobReadyView = {
+    ...base,
+    hasCv: true,
+    generation: { status: "done", done: 5, total: 5, failed: 0 },
+  };
+  const readinessData = {
+    enabled: true,
+    totalCvTopics: 5,
+    coveredCount: 1,
+    weakCount: 1,
+    averageScore: 4,
+    topics: [],
+    nextToRevise: [{ topicId: "t1", title: "React", averageScore: 4, reason: "weak" as const }],
+    hasInterviewData: true,
+  };
+
+  function Card({ readiness }: { readiness?: { status: "ready" | "loading" | "error" | "idle"; data: typeof readinessData; reload: () => void } }) {
+    const [data, setData] = useState(doneView);
+    return <JobReadyCard source={{ status: "ready", data }} setView={setData} readiness={readiness} />;
+  }
+
+  beforeEach(() => {
+    flags = {
+      jobReady: { cvOnboarding: true, readinessSummary: true },
+      topics: { enabled: true },
+      interview: { enabled: true, progressTracking: true },
+    };
+  });
+
+  it("renders How job-ready am I? instead of CV topics ready", () => {
+    render(<Card readiness={{ status: "ready", data: readinessData, reload: jest.fn() }} />);
+    expect(screen.getByRole("heading", { name: "How job-ready am I?" })).toBeInTheDocument();
+    expect(screen.queryByText("CV topics ready")).toBeNull();
+    expect(screen.getByText("Replace CV")).toBeInTheDocument();
+  });
+
+  it("shows the skeleton while readiness loads and an inline retry on failure", () => {
+    const { unmount } = render(<Card readiness={{ status: "loading", data: readinessData, reload: jest.fn() }} />);
+    expect(screen.getByTestId("readiness-skeleton")).toBeInTheDocument();
+    unmount();
+    const reload = jest.fn();
+    render(<Card readiness={{ status: "error", data: readinessData, reload }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it("keeps the Phase 1 state when the flag is off, without readiness data, or with no CV topics", () => {
+    flags.jobReady.readinessSummary = false;
+    const { unmount } = render(<Card readiness={{ status: "ready", data: readinessData, reload: jest.fn() }} />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+    unmount();
+
+    flags.jobReady.readinessSummary = true;
+    const second = render(<Card />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+    second.unmount();
+
+    render(<Card readiness={{ status: "ready", data: { ...readinessData, totalCvTopics: 0 }, reload: jest.fn() }} />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+  });
+
+  it("keeps the Phase 1 state when interview or progress tracking is off", () => {
+    flags.interview.enabled = false;
+    render(<Card readiness={{ status: "ready", data: readinessData, reload: jest.fn() }} />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+  });
+
+  it("leaves non-done states untouched", () => {
+    function Partial() {
+      const [data, setData] = useState<JobReadyView>({ ...doneView, generation: { status: "partial", done: 2, total: 5, failed: 3 } });
+      return (
+        <JobReadyCard
+          source={{ status: "ready", data }}
+          setView={setData}
+          readiness={{ status: "ready", data: readinessData, reload: jest.fn() }}
+        />
+      );
+    }
+    render(<Partial />);
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(screen.queryByText("How job-ready am I?")).toBeNull();
   });
 });

@@ -156,3 +156,48 @@ describe("deleteUneditedCvTopics", () => {
     expect(reindex).not.toHaveBeenCalled();
   });
 });
+
+describe("deleteUneditedCvTopics with interview feedback", () => {
+  const ORIG = "<p>orig</p>";
+  const FEEDBACK = "<hr><h2>Interview feedback</h2><h3>Mock interview, 28 Nov 2026 (ref aaaaaaaaaaaa)</h3><p>Average score 4/10 across 1 answer.</p><ul><li><p>Feedback: x</p></li></ul>";
+  const doc = (id: string, description: string) => ({
+    _id: { toString: () => id },
+    title: id,
+    cvKey: id,
+    description,
+    cvDescriptionHash: sha256Hex(ORIG),
+  });
+
+  it("deletes a topic whose only change is the appended feedback and keeps one whose own text was edited", async () => {
+    store.topics.find.mockReturnValue({
+      toArray: async () => [
+        doc("onlyFeedback", ORIG + FEEDBACK),
+        doc("editedWithFeedback", "<p>mine</p>" + FEEDBACK),
+        doc("edited", "<p>mine</p>"),
+      ],
+    });
+    store.subjects.findOne.mockResolvedValue({ _id: "subj" });
+    store.topics.countDocuments.mockResolvedValue(2);
+    const res = await deleteUneditedCvTopics(UID);
+    expect(res).toMatchObject({ removed: 1, kept: 2 });
+    const del = store.topics.deleteMany.mock.calls[0][0];
+    expect(del._id.$in.map((i: { id: string }) => i.id)).toEqual(["onlyFeedback"]);
+  });
+});
+
+describe("listCvTopicsForMatching", () => {
+  it("is scoped by user and source, returns id, title and cvKey in order", async () => {
+    const toArray = async () => [
+      { _id: { toString: () => "a" }, title: "React", cvKey: "react" },
+      { _id: { toString: () => "b" }, title: "Legacy", cvKey: undefined },
+    ];
+    const sort = jest.fn(() => ({ toArray }));
+    store.topics.find.mockReturnValue({ sort });
+    const { listCvTopicsForMatching } = await import("../cvTopicStore");
+    expect(await listCvTopicsForMatching(UID)).toEqual([{ id: "a", title: "React", cvKey: "react" }]);
+    const [filter] = store.topics.find.mock.calls[0];
+    expect(filter.userId.toString()).toBe(UID);
+    expect(filter.source).toBe("cv");
+    expect(sort).toHaveBeenCalledWith({ _id: 1 });
+  });
+});
