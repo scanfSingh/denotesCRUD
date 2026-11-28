@@ -68,3 +68,11 @@ Stack: Jest + React Testing Library (`getByRole` > `getByLabelText` > `getByText
 - Navigator-collapse persistence uses jsdom `localStorage`; clear it in `beforeEach` to avoid cross-test bleed (the collapsed key would otherwise hide the tree).
 - Mock `HTMLElement.prototype.scrollIntoView` (jsdom lacks it) for Prev/Next and chip tests, as existing Read tests already do.
 - Reader focus tests need `jest.useFakeTimers()` or `waitFor`, because focus return uses `setTimeout(..., 0)`.
+
+## Developer notes (recorded gaps and deviations)
+- Not run by the developer (reviewer gates): full `npm test`, `npm run build`, and the manual browser check at 320/390/768/1024/1440 px in light and dark. No browser was available, so layout widths, the 80% outcome, the built-CSS check of `text-[17px]!`, `leading-[1.8]!` and `[&_.ProseMirror]:min-h-[55dvh]` beating `min-h-[150px]` remain unverified (class strings are asserted only).
+- Both the navigator select and the editor Subject field are labelled "Subject" (as specified), so with an editor open `getByLabelText("Subject")` is ambiguous; `TopicsEditView.test.tsx` scopes the navigator query with `within(complementary "Topic navigator")`.
+- "Expand editor" lives in the editor top bar, so it cannot appear in the empty (no topic open) state by construction; `TopicsEditView` also resets `navHidden` when no editor is open. Covered by `EditorPane.test.tsx` (visible only with the toggle prop and on desktop) and the view tests.
+- `useIsDesktop` starts `true` and corrects after mount, so phone tests use `waitFor` for the absence of desktop-only controls.
+- `LinkTopicSearch` now always `preventDefault`s Enter (it now sits inside the editor `<form>`); covered in `LinkTopicSearch.test.tsx` and `TopicsEditView.test.tsx`.
+- `htmlToExcerpt` and its tests were removed (grep: no other users). `text.test.ts` keeps the `formatTopicDate` cases.

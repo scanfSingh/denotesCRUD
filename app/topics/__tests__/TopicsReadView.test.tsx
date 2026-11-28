@@ -45,9 +45,18 @@ function Harness({ selectedTopicId = null }: { selectedTopicId?: string | null }
   );
 }
 
-const headings = () => screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
-const rail = () => within(screen.getByRole("navigation", { name: "Subjects" }));
-const card = (name: string) => screen.getByRole("heading", { name, level: 3 }).closest("button") as HTMLElement;
+const mockMatchMedia = (matches: boolean) =>
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({ matches, media: query, addEventListener: jest.fn(), removeEventListener: jest.fn() }),
+  });
+
+const rows = () => Array.from(document.querySelectorAll<HTMLElement>("button[data-topic-id]"));
+const titles = () => rows().map((el) => el.querySelector("span.block")?.textContent);
+const item = (id: string) => document.querySelector<HTMLElement>(`button[data-topic-id="${id}"]`)!;
+const navigator_ = () => within(screen.getByRole("complementary", { name: "Topic list" }));
+const reader = () => within(screen.getByRole("region", { name: "Selected topic" }));
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -55,11 +64,18 @@ beforeEach(() => {
   a.getSubjects.mockResolvedValue(subjects);
   a.getTopic.mockResolvedValue(null);
   Element.prototype.scrollIntoView = jest.fn();
+  // @ts-expect-error jsdom has no matchMedia: the hook defaults to desktop
+  delete window.matchMedia;
+  document.body.style.overflow = "";
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 async function renderLoaded(selectedTopicId: string | null = null) {
   render(<Harness selectedTopicId={selectedTopicId} />);
-  await screen.findByRole("heading", { name: "Root A", level: 3 });
+  await waitFor(() => expect(rows()).toHaveLength(3));
 }
 
 describe("TopicsReadView", () => {
@@ -67,6 +83,8 @@ describe("TopicsReadView", () => {
     await renderLoaded();
     const names = screen.getAllByRole("button").map((b) => (b.textContent || "") + (b.getAttribute("title") || "") + (b.getAttribute("aria-label") || ""));
     names.forEach((n) => expect(n).not.toMatch(/new topic|add topic|add subject|delete|unlink|link to|share|^edit$/i));
+    expect(screen.queryByRole("button", { name: "Subject options" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Collapse navigator" })).toBeNull();
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByText("New topic")).toBeNull();
@@ -75,34 +93,32 @@ describe("TopicsReadView", () => {
     );
   });
 
-  it("shows the header with the four stat chips and no max-w-7xl wrapper", async () => {
+  it("shows the header without chips, one stat line in the list column and a 300px list grid", async () => {
     const { container } = render(<Harness />);
-    await screen.findByRole("heading", { name: "Root A", level: 3 });
+    await waitFor(() => expect(rows()).toHaveLength(3));
     expect(screen.getByRole("heading", { name: "Topics", level: 1 })).toBeInTheDocument();
-    const chips = within(screen.getByRole("list", { name: "Topic statistics" }));
-    expect(chips.getByText("1 subject")).toBeInTheDocument();
-    expect(chips.getByText("3 topics")).toBeInTheDocument();
-    expect(chips.getByText("2 root")).toBeInTheDocument();
-    expect(chips.getByText("2 linked")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Topic statistics" })).toBeNull();
+    expect(screen.getAllByText("1 subject · 3 topics · 2 root · 2 linked")).toHaveLength(1);
+    expect(navigator_().getByText("1 subject · 3 topics · 2 root · 2 linked")).toBeInTheDocument();
     expect(container.querySelector(".max-w-7xl")).toBeNull();
-    expect(container.querySelector(".xl\\:grid-cols-\\[220px_minmax\\(0\\,1fr\\)_400px\\]")).not.toBeNull();
+    expect(container.innerHTML).toContain("lg:grid-cols-[300px_minmax(0,1fr)]");
   });
 
   it("filters by search, shows the results count, clears, and shows the empty state", async () => {
     await renderLoaded();
     const input = screen.getByLabelText("Search topics");
     fireEvent.change(input, { target: { value: "Loose" } });
-    expect(headings()).toEqual(["Loose C"]);
+    expect(titles()).toEqual(["Loose C"]);
     expect(screen.getByText("Showing 1 of 3 topics")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(headings()).toHaveLength(3);
+    expect(titles()).toHaveLength(3);
     expect(input).toHaveValue("");
     fireEvent.change(input, { target: { value: "alpha" } }); // description match, case-insensitive
-    expect(headings()).toEqual(["Root A"]);
+    expect(titles()).toEqual(["Root A"]);
     fireEvent.change(input, { target: { value: "zzz" } });
     expect(screen.getByText("No topics match your search.")).toBeInTheDocument();
-    fireEvent.click(screen.getByText("Clear search"));
-    expect(headings()).toHaveLength(3);
+    fireEvent.click(screen.getByText("Clear search", { selector: "button.mt-3" }));
+    expect(titles()).toHaveLength(3);
   });
 
   it("focuses the search on Cmd+K / Ctrl+K only", async () => {
@@ -117,97 +133,187 @@ describe("TopicsReadView", () => {
     expect(input).toHaveFocus();
   });
 
-  it("filters by subject rail using the inherited subject, and by Unassigned", async () => {
+  it("filters by the Subject select using inherited counts, and by Unassigned", async () => {
     await renderLoaded();
-    const mathTab = rail().getByRole("button", { name: /Math/ });
-    expect(mathTab).toHaveTextContent("2"); // t1 direct + t2 inherited
-    fireEvent.click(mathTab);
-    expect(mathTab).toHaveAttribute("aria-pressed", "true");
-    expect(headings().sort()).toEqual(["Child B", "Root A"]);
-    const unassigned = rail().getByRole("button", { name: /Unassigned/ });
-    expect(unassigned).toHaveTextContent("1");
-    fireEvent.click(unassigned);
-    expect(headings()).toEqual(["Loose C"]);
-    fireEvent.click(rail().getByRole("button", { name: /^All/ }));
-    expect(headings()).toHaveLength(3);
+    const select = screen.getByLabelText("Subject");
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "All topics (3)",
+      "Math (2)", // t1 direct + t2 inherited
+      "Unassigned (1)",
+    ]);
+    fireEvent.change(select, { target: { value: "s1" } });
+    expect(select).toHaveValue("s1");
+    expect(titles().sort()).toEqual(["Child B", "Root A"]);
+    fireEvent.change(select, { target: { value: "unassigned" } });
+    expect(titles()).toEqual(["Loose C"]);
+    fireEvent.change(select, { target: { value: "" } });
+    expect(titles()).toHaveLength(3);
   });
 
-  it("sorts the cards: Title A-Z by default, then recently updated with missing timestamps last", async () => {
+  it("sorts the list: Title A-Z by default, then recently updated and created with missing timestamps last", async () => {
     await renderLoaded();
-    expect(headings()).toEqual(["Child B", "Loose C", "Root A"]);
+    expect(titles()).toEqual(["Child B", "Loose C", "Root A"]);
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "updated" } });
-    expect(headings()).toEqual(["Child B", "Root A", "Loose C"]);
+    expect(titles()).toEqual(["Child B", "Root A", "Loose C"]);
     fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "created" } });
-    expect(headings()).toEqual(["Root A", "Child B", "Loose C"]);
+    expect(titles()).toEqual(["Root A", "Child B", "Loose C"]);
   });
 
-  it("toggles Grid and Tree layouts with aria-pressed; tree has Expand all / Collapse all", async () => {
+  it("toggles List view and Tree view with aria-pressed; tree has Expand all / Collapse all and disables sort", async () => {
     await renderLoaded();
-    expect(screen.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true");
+    const layout = within(screen.getByRole("group", { name: "Layout" }));
+    expect(layout.getByRole("button", { name: "List view" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("tree")).toBeNull();
     expect(screen.queryByRole("button", { name: /Expand all/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Tree" }));
-    expect(screen.getByRole("button", { name: "Tree" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("heading", { level: 3 })).toBeNull(); // cards gone
+    fireEvent.click(layout.getByRole("button", { name: "Tree view" }));
+    expect(layout.getByRole("button", { name: "Tree view" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Sort by")).toBeDisabled();
     expect(screen.getAllByRole("treeitem")).toHaveLength(3);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: /Collapse all/i }));
     expect(screen.getAllByRole("treeitem")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: /Expand all/i }));
     expect(screen.getAllByRole("treeitem")).toHaveLength(3);
   });
 
-  it("cards are single buttons with breadcrumb, plain-text excerpt, subject badge and counts", async () => {
+  it("list items are single buttons with title and meta, no cards or excerpts", async () => {
     await renderLoaded();
-    const child = card("Child B");
-    expect(within(child).getByText("Root A")).toBeInTheDocument(); // breadcrumb
-    expect(within(child).getByText("Math")).toBeInTheDocument(); // inherited badge
-    expect(within(child).getByText("1 link · 0 sub-topics")).toBeInTheDocument();
-    const root = card("Root A");
-    expect(within(root).getByText("Alpha bold & more")).toBeInTheDocument(); // no markup
-    expect(root.querySelector("b")).toBeNull();
-    expect(within(root).getByText("1 link · 1 sub-topic")).toBeInTheDocument();
-    expect(root).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+    expect(item("t1")).toHaveTextContent("Math · 1 link · 1 sub-topic");
+    expect(item("t2")).toHaveTextContent("Root A · 1 link");
+    expect(item("t3")).not.toHaveTextContent("·");
+    expect(screen.queryByText(/Alpha/)).toBeNull();
+    expect(item("t1")).not.toHaveAttribute("aria-current");
   });
 
-  it("opens the reading pane for a card with full HTML, linked chips and Edit; Close and Escape dismiss it", async () => {
+  it("shows a placeholder, then the desktop reader with full HTML, linked chips and Edit; no Close or dialog", async () => {
     await renderLoaded();
     expect(screen.queryByRole("region", { name: "Selected topic" })).toBeNull();
-    expect(screen.queryByText("Linked Topics")).toBeNull();
-    fireEvent.click(card("Root A"));
-    const pane = within(screen.getByRole("region", { name: "Selected topic" }));
-    expect(card("Root A")).toHaveAttribute("aria-pressed", "true");
-    expect(pane.getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
-    expect(pane.getByText("bold").tagName).toBe("B"); // full HTML
-    expect(pane.getByText("Linked Topics")).toBeInTheDocument();
-    fireEvent.click(pane.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText("Select a topic to read it here.")).toBeInTheDocument();
+    fireEvent.click(item("t1"));
+    expect(item("t1")).toHaveAttribute("aria-current", "true");
+    expect(reader().getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+    expect(reader().getByText("bold").tagName).toBe("B");
+    expect(reader().getByRole("heading", { name: "Linked topics" })).toBeInTheDocument();
+    expect(reader().getByText(/^Updated /)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to topics" })).toBeNull();
+    // selecting from the list does not steal focus; selecting again keeps the topic open
+    fireEvent.click(item("t1"));
+    expect(reader().getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+    fireEvent.click(reader().getByRole("button", { name: "Edit" }));
     expect(onRequestEdit).toHaveBeenCalledWith("t1");
+  });
 
-    fireEvent.click(pane.getByRole("button", { name: "Close" }));
-    expect(screen.queryByRole("region", { name: "Selected topic" })).toBeNull();
-
-    fireEvent.click(card("Loose C"));
-    expect(screen.getByRole("region", { name: "Selected topic" })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("region", { name: "Selected topic" })).toBeNull();
+  it("announces the shown topic in a live region", async () => {
+    await renderLoaded();
+    fireEvent.click(item("t2"));
+    expect(screen.getAllByRole("status").some((el) => el.textContent === "Showing Child B")).toBe(true);
   });
 
   it("a linked chip selects the target topic and scrolls to and highlights it", async () => {
     await renderLoaded();
-    fireEvent.click(card("Root A"));
-    const pane = within(screen.getByRole("region", { name: "Selected topic" }));
-    fireEvent.click(pane.getByRole("button", { name: "Child B" }));
+    fireEvent.click(item("t1"));
+    fireEvent.click(reader().getByRole("button", { name: "Child B" }));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(pane.getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
-    expect(card("Child B")).toHaveClass("ring-2");
+    expect(reader().getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+    expect(item("t2")).toHaveClass("ring-2");
   });
 
-  it("the parent breadcrumb in the pane navigates to the parent", async () => {
+  it("the parent breadcrumb in the reader navigates to the parent", async () => {
     await renderLoaded();
-    fireEvent.click(card("Child B"));
-    const pane = within(screen.getByRole("region", { name: "Selected topic" }));
+    fireEvent.click(item("t2"));
     fireEvent.click(within(screen.getByRole("navigation", { name: "Parent topics" })).getByRole("button", { name: "Root A" }));
-    expect(pane.getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+    expect(reader().getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+  });
+
+  it("the subject breadcrumb sets the subject filter", async () => {
+    await renderLoaded();
+    fireEvent.click(item("t1"));
+    fireEvent.click(reader().getByRole("button", { name: "Math" }));
+    expect(screen.getByLabelText("Subject")).toHaveValue("s1");
+    expect(titles().sort()).toEqual(["Child B", "Root A"]);
+  });
+
+  describe("Previous / Next", () => {
+    it("follows the filtered and sorted list, disables at the ends, and keeps focus on the pressed button", async () => {
+      await renderLoaded();
+      fireEvent.change(screen.getByLabelText("Search topics"), { target: { value: "a" } }); // Root A, Child B
+      fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "updated" } }); // Child B, Root A
+      expect(titles()).toEqual(["Child B", "Root A"]);
+      fireEvent.click(item("t2"));
+      expect(screen.getByRole("button", { name: "Previous topic" })).toBeDisabled();
+      const next = screen.getByRole("button", { name: "Next topic" });
+      next.focus();
+      fireEvent.click(next);
+      expect(reader().getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next topic" })).toHaveFocus();
+      expect(screen.getByRole("button", { name: "Next topic" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Previous topic" })).toBeEnabled();
+      fireEvent.click(screen.getByRole("button", { name: "Previous topic" }));
+      expect(reader().getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+    });
+
+    it("uses depth-first order in Tree view", async () => {
+      await renderLoaded();
+      fireEvent.click(screen.getByRole("button", { name: "Tree view" }));
+      fireEvent.click(document.querySelector('[data-topic-id="t3"]')!); // Loose C, then Root A, then its child B
+      fireEvent.click(screen.getByRole("button", { name: "Next topic" }));
+      expect(reader().getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Next topic" }));
+      expect(reader().getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Next topic" })).toBeDisabled();
+    });
+
+    it("disables both when the selected topic is filtered out", async () => {
+      await renderLoaded();
+      fireEvent.click(item("t3"));
+      fireEvent.change(screen.getByLabelText("Search topics"), { target: { value: "alpha" } });
+      expect(reader().getByRole("heading", { name: "Loose C", level: 2 })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Previous topic" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Next topic" })).toBeDisabled();
+    });
+  });
+
+  describe("phone full-screen reader", () => {
+    beforeEach(() => mockMatchMedia(false));
+
+    it("opens a modal dialog from a list item, focuses the heading, locks scroll, and Back closes it and refocuses the item", async () => {
+      await renderLoaded();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.click(item("t1"));
+      const dialog = await screen.findByRole("dialog", { name: "Topic reader" });
+      expect(dialog).toHaveAttribute("aria-modal", "true");
+      expect(screen.queryByRole("region", { name: "Selected topic" })).toBeNull();
+      expect(within(dialog).getByRole("heading", { name: "Root A", level: 2 })).toHaveFocus();
+      expect(document.body.style.overflow).toBe("hidden");
+      expect(within(dialog).getByRole("button", { name: "Child B" })).toBeInTheDocument();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Back to topics" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.body.style.overflow).toBe("");
+      await waitFor(() => expect(item("t1")).toHaveFocus());
+    });
+
+    it("Escape closes it and Edit requests edit mode", async () => {
+      await renderLoaded();
+      fireEvent.click(item("t3"));
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      fireEvent.click(item("t3"));
+      fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Edit" }));
+      expect(onRequestEdit).toHaveBeenCalledWith("t3");
+    });
+
+    it("Previous/Next move through the list inside the dialog", async () => {
+      await renderLoaded();
+      fireEvent.click(item("t3"));
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.click(within(dialog).getByRole("button", { name: "Next topic" }));
+      expect(within(screen.getByRole("dialog")).getByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
+    });
   });
 
   it("shows the empty state when there are no topics", async () => {
@@ -216,10 +322,11 @@ describe("TopicsReadView", () => {
     expect(await screen.findByText("No topics yet")).toBeInTheDocument();
   });
 
-  it("applies a topicId deep link: selects the topic in the pane and scrolls to it", async () => {
+  it("applies a topicId deep link: selects the topic, scrolls to it and highlights its list item", async () => {
     await renderLoaded("t2");
     await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
-    expect(screen.getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+    expect(reader().getByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+    await waitFor(() => expect(item("t2")).toHaveClass("ring-2"));
     await waitFor(() => expect(onSelected).toHaveBeenLastCalledWith("t2"));
   });
 
@@ -237,7 +344,7 @@ describe("TopicsReadView", () => {
     render(<Harness />);
     expect(await screen.findByText("Loading your knowledge base...")).toBeInTheDocument();
     resolve(topics);
-    await screen.findByRole("heading", { name: "Root A", level: 3 });
+    await waitFor(() => expect(rows()).toHaveLength(3));
   });
 
   it("keeps rendering when loading fails", async () => {

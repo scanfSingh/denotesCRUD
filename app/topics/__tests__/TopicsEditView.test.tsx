@@ -69,6 +69,19 @@ async function renderLoaded(props: Parameters<typeof Harness>[0] = {}) {
   await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
 }
 
+const mockMatchMedia = (matches: boolean) =>
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({ matches, media: query, addEventListener: jest.fn(), removeEventListener: jest.fn() }),
+  });
+
+// The navigator's sr-only "Subject" select; the editor has its own "Subject" field once a topic is open.
+const subjectSelect = () =>
+  within(screen.getByRole("complementary", { name: "Topic navigator" })).getByLabelText("Subject");
+const openMenu = () => fireEvent.click(screen.getByRole("button", { name: "Subject options" }));
+const openInfo = () => fireEvent.click(screen.getByRole("button", { name: "Info" }));
+const drawer = () => within(screen.getByRole("complementary", { name: "Topic info" }));
 const tree = () => screen.getByRole("tree");
 const openTopic = (name: string) => fireEvent.click(within(tree()).getByText(name));
 
@@ -80,30 +93,36 @@ beforeEach(() => {
   a.getSubjects.mockResolvedValue(subjects);
   a.getTopic.mockImplementation(async (id: string) => topics.find((t) => t._id === id) ?? null);
   window.confirm = jest.fn(() => true);
+  window.localStorage.clear();
+  // @ts-expect-error jsdom has no matchMedia: the hook defaults to desktop
+  delete window.matchMedia;
 });
 
 describe("TopicsEditView", () => {
-  it("shows the header with stat chips and subject rail with direct-subject counts and Unassigned", async () => {
+  it("shows the header without chips, the navigator with direct counts and one stat line", async () => {
     await renderLoaded();
     expect(screen.getByRole("heading", { name: "Topics", level: 1 })).toBeInTheDocument();
-    const chips = within(screen.getByRole("list", { name: "Topic statistics" }));
-    expect(chips.getByText("1 subject")).toBeInTheDocument();
-    expect(chips.getByText("3 topics")).toBeInTheDocument();
-    expect(chips.getByText("2 root")).toBeInTheDocument();
-    expect(chips.getByText("2 linked")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Math/ })).toHaveTextContent("1"); // direct only
-    expect(screen.getByRole("button", { name: /Unassigned/ })).toHaveTextContent("2");
-    expect(screen.getByRole("button", { name: /^All/ })).toHaveTextContent("3");
-    expect(screen.getByRole("button", { name: /Add Subject/ })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Topic statistics" })).toBeNull();
+    expect(screen.getAllByText("1 subject · 3 topics · 2 root · 2 linked")).toHaveLength(1);
+    const select = subjectSelect();
+    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "All topics (3)",
+      "Math (1)", // direct only
+      "Unassigned (2)",
+    ]);
+    expect(screen.queryByRole("button", { name: "Add Subject" })).toBeNull(); // inside the closed menu
   });
 
-  it("has no hero, no max-w-7xl wrapper and the responsive column grid", async () => {
+  it("is two columns (no context aside) with a 264px navigator, no hero and no max-w-7xl", async () => {
     const { container } = render(<Harness />);
     await screen.findByRole("button", { name: "New topic" });
     expect(container.querySelector(".max-w-7xl")).toBeNull();
     expect(screen.queryByText("Topic Manager")).toBeNull();
-    expect(container.querySelector(".xl\\:grid-cols-\\[300px_minmax\\(0\\,1fr\\)_320px\\]")).not.toBeNull();
-    expect(container.querySelector(".lg\\:grid-cols-\\[300px_minmax\\(0\\,1fr\\)\\]")).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Topic context" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Topic navigator" })).toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeInTheDocument();
+    expect(container.querySelector(".lg\\:grid-cols-\\[264px_minmax\\(0\\,1fr\\)\\]")).not.toBeNull();
+    expect(container.innerHTML).toContain("lg:h-[calc(100dvh-7.25rem)]");
   });
 
   it("creates a topic through the inline editor (no dialog)", async () => {
@@ -112,7 +131,7 @@ describe("TopicsEditView", () => {
     fireEvent.click(screen.getByRole("button", { name: "New topic" }));
     expect(screen.getByRole("heading", { name: "New topic" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByLabelText("Subject")).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Subject")).toHaveLength(2); // navigator filter + editor field
     expect(screen.getByLabelText("Parent topic")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fresh" } });
     fireEvent.change(screen.getByTestId("rte"), { target: { value: "<p>d</p>" } });
@@ -181,11 +200,12 @@ describe("TopicsEditView", () => {
     expect(window.confirm).not.toHaveBeenCalled();
   });
 
-  it("shows Last updated in the footer and Created/Updated in Details, never Shared with", async () => {
+  it("shows Last updated in the footer and Created/Updated in the Info drawer, never Shared with", async () => {
     await renderLoaded();
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
     expect(screen.getByText(/^Last updated /)).toBeInTheDocument();
+    openInfo();
     const details = within(screen.getByRole("heading", { name: "Details" }).closest("section")!);
     expect(details.getByText("Created")).toBeInTheDocument();
     expect(details.getByText("Updated")).toBeInTheDocument();
@@ -202,6 +222,7 @@ describe("TopicsEditView", () => {
     await renderLoaded();
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    openInfo();
     fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
     await screen.findByText("Topic deleted successfully!");
     expect(window.confirm).toHaveBeenCalledWith("Are you sure you want to delete this topic?");
@@ -213,6 +234,7 @@ describe("TopicsEditView", () => {
     await renderLoaded();
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    openInfo();
     fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
     expect(a.deleteTopic).not.toHaveBeenCalled();
   });
@@ -223,18 +245,23 @@ describe("TopicsEditView", () => {
     await renderLoaded();
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
-    const linked = within(screen.getByRole("heading", { name: /Linked topics/ }).closest("section")!);
-    expect(linked.getByText("Child B")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unlink Child B" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Link another topic" })).toBeNull(); // behind "+ Link"
 
+    fireEvent.click(screen.getByRole("button", { name: "+ Link" }));
     const combo = screen.getByRole("combobox", { name: "Link another topic" });
+    expect(combo).toHaveFocus();
     fireEvent.focus(combo);
     const options = within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.textContent);
     expect(options).toEqual(["Loose C"]); // not Root A (self) and not Child B (already linked)
     fireEvent.mouseDown(screen.getByRole("option", { name: "Loose C" }));
     await waitFor(() => expect(a.linkTopics).toHaveBeenCalledWith("t1", "t3"));
+    await screen.findByText("Topics linked successfully!");
+    expect(screen.queryByRole("combobox", { name: "Link another topic" })).toBeNull(); // closed after the pick
 
     fireEvent.click(await screen.findByRole("button", { name: "Unlink Child B" }));
     await waitFor(() => expect(a.unlinkTopics).toHaveBeenCalledWith("t1", "t2"));
+    await screen.findByText("Topics unlinked successfully!");
   });
 
   it("keeps unsaved edits when a link action refreshes the topic", async () => {
@@ -243,6 +270,7 @@ describe("TopicsEditView", () => {
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Draft" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Link" }));
     fireEvent.focus(screen.getByRole("combobox", { name: "Link another topic" }));
     fireEvent.mouseDown(screen.getByRole("option", { name: "Loose C" }));
     await screen.findByText("Topics linked successfully!");
@@ -254,6 +282,7 @@ describe("TopicsEditView", () => {
     await renderLoaded();
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    openInfo();
     const sub = within(screen.getByRole("heading", { name: /Sub-topics/ }).closest("section")!);
     expect(sub.getByText("Child B")).toBeInTheDocument();
     fireEvent.click(sub.getByRole("button", { name: "Add sub-topic" }));
@@ -277,13 +306,15 @@ describe("TopicsEditView", () => {
     expect(dropdown.queryByText("Child B")).toBeNull();
   });
 
-  it("creates, edits and deletes a subject", async () => {
+  it("creates a subject through the Subject options menu", async () => {
     a.createSubject.mockResolvedValue({ success: true });
-    a.updateSubject.mockResolvedValue({ success: true });
-    a.deleteSubject.mockResolvedValue({ success: true });
     await renderLoaded();
-
-    fireEvent.click(screen.getByRole("button", { name: /Add Subject/ }));
+    const trigger = screen.getByRole("button", { name: "Subject options" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    openMenu();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.queryByRole("menuitem", { name: "Edit subject" })).toBeNull(); // no real subject selected
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add Subject" }));
     expect(screen.getByRole("dialog", { name: "Create New Subject" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Subject Title/), { target: { value: "Physics" } });
     fireEvent.click(screen.getByRole("button", { name: "Color Red" }));
@@ -292,8 +323,14 @@ describe("TopicsEditView", () => {
     await screen.findByText("Subject created successfully!");
     expect(field(a.createSubject.mock.calls[0][0], "title")).toBe("Physics");
     expect(field(a.createSubject.mock.calls[0][0], "color")).toBe("#ef4444");
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /Math/ }));
+  it("edits and deletes a subject from the menu and from the subject panel", async () => {
+    a.updateSubject.mockResolvedValue({ success: true });
+    a.deleteSubject.mockResolvedValue({ success: true });
+    await renderLoaded();
+
+    fireEvent.change(subjectSelect(), { target: { value: "s1" } });
     await screen.findByText("Topics in this Subject");
     fireEvent.click(screen.getByTitle("Edit"));
     expect(screen.getByText("Edit Subject")).toBeInTheDocument();
@@ -301,14 +338,36 @@ describe("TopicsEditView", () => {
     await screen.findByText("Subject updated successfully!");
     expect(a.updateSubject.mock.calls[0][0]).toBe("s1");
 
-    fireEvent.click(screen.getByTitle("Delete"));
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit subject" }));
+    expect(screen.getByText("Edit Subject")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete subject" }));
     await screen.findByText("Subject deleted successfully!");
+    expect(window.confirm).toHaveBeenCalledWith(
+      "Are you sure you want to delete this subject? Topics under this subject will become unassigned."
+    );
     expect(a.deleteSubject).toHaveBeenCalledWith("s1");
+
+    fireEvent.change(subjectSelect(), { target: { value: "s1" } });
+    fireEvent.click(screen.getByTitle("Delete"));
+    await waitFor(() => expect(a.deleteSubject).toHaveBeenCalledTimes(2));
+  });
+
+  it("closes the Subject options menu with Escape and returns focus to its button", async () => {
+    await renderLoaded();
+    openMenu();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Add Subject" }), { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "Subject options" })).toHaveFocus();
   });
 
   it("closes the subject dialog with Escape", async () => {
     await renderLoaded();
-    fireEvent.click(screen.getByRole("button", { name: /Add Subject/ }));
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add Subject" }));
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -335,14 +394,14 @@ describe("TopicsEditView", () => {
     expect(screen.queryByRole("button", { name: /^Share/ })).toBeNull();
   });
 
-  it("filters the tree by search and the subject rail", async () => {
+  it("filters the tree by search and the subject select", async () => {
     await renderLoaded();
     fireEvent.change(screen.getByLabelText("Search topics"), { target: { value: "loose" } });
     expect(within(tree()).getAllByRole("treeitem")).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(within(tree()).getAllByRole("treeitem")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: /Unassigned/ }));
-    expect(screen.getByRole("button", { name: /Unassigned/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(subjectSelect(), { target: { value: "unassigned" } });
+    expect(subjectSelect()).toHaveValue("unassigned");
     expect(within(tree()).getAllByRole("treeitem")).toHaveLength(1); // Loose C only (Child B inherits Math)
   });
 
@@ -395,5 +454,180 @@ describe("TopicsEditView", () => {
     render(<Harness />);
     expect(await screen.findByText("No topics in this view")).toBeInTheDocument();
     expect(screen.getByText("Select a Topic")).toBeInTheDocument();
+  });
+
+  describe("subject selection", () => {
+    it("only filters: the open topic stays, no confirm even when dirty", async () => {
+      await renderLoaded();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Dirty" } });
+      fireEvent.change(subjectSelect(), { target: { value: "s1" } });
+      expect(window.confirm).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Title")).toHaveValue("Dirty");
+      expect(screen.queryByText("Topics in this Subject")).toBeNull();
+      expect(within(tree()).getAllByRole("treeitem")).toHaveLength(2); // Root A + Child B inherit Math
+    });
+
+    it("shows the subject panel only with a real subject and nothing open, else Select a Topic", async () => {
+      await renderLoaded();
+      expect(screen.getByText("Select a Topic")).toBeInTheDocument();
+      fireEvent.change(subjectSelect(), { target: { value: "unassigned" } });
+      expect(screen.getByText("Select a Topic")).toBeInTheDocument();
+      fireEvent.change(subjectSelect(), { target: { value: "s1" } });
+      expect(screen.getByText("Topics in this Subject")).toBeInTheDocument();
+      expect(screen.queryByText("Select a Topic")).toBeNull();
+    });
+
+    it("the breadcrumb subject button leaves the topic and shows that subject's panel", async () => {
+      await renderLoaded();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      fireEvent.click(within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("button", { name: "Math" }));
+      await screen.findByText("Topics in this Subject");
+      expect(subjectSelect()).toHaveValue("s1");
+    });
+  });
+
+  describe("navigator collapse and expand editor", () => {
+    it("collapses, remembers it, and a remount starts collapsed", async () => {
+      const { unmount } = render(<Harness />);
+      await screen.findByRole("button", { name: "New topic" });
+      await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Collapse navigator" }));
+      expect(screen.queryByRole("tree")).toBeNull();
+      const expand = screen.getByRole("button", { name: "Expand navigator" });
+      expect(expand).toHaveAttribute("aria-expanded", "false");
+      expect(expand).toHaveFocus();
+      expect(window.localStorage.getItem("denotes.topics.navCollapsed")).toBe("1");
+      const { container } = { container: document.body };
+      expect(container.innerHTML).toContain("lg:grid-cols-[56px_minmax(0,1fr)]");
+      unmount();
+
+      render(<Harness />);
+      expect(await screen.findByRole("button", { name: "Expand navigator" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Expand navigator" }));
+      expect(window.localStorage.getItem("denotes.topics.navCollapsed")).toBe("0");
+    });
+
+    it("does not crash when localStorage throws", async () => {
+      jest.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("denied");
+      });
+      jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("denied");
+      });
+      await renderLoaded();
+      fireEvent.click(screen.getByRole("button", { name: "Collapse navigator" }));
+      expect(screen.getByRole("button", { name: "Expand navigator" })).toBeInTheDocument();
+      jest.restoreAllMocks();
+    });
+
+    it("has no collapse control and no Expand editor on phone widths", async () => {
+      mockMatchMedia(false);
+      await renderLoaded();
+      expect(screen.queryByRole("button", { name: "Collapse navigator" })).toBeNull();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      await waitFor(() => expect(screen.queryByRole("button", { name: "Expand editor" })).toBeNull());
+      expect(screen.getByRole("button", { name: "Hide tree" })).toHaveAttribute("aria-expanded", "true");
+    });
+
+    it("Expand editor removes the navigator and Show navigator restores it", async () => {
+      await renderLoaded();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      const toggle = screen.getByRole("button", { name: "Expand editor" });
+      expect(toggle).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(toggle);
+      expect(screen.queryByRole("complementary", { name: "Topic navigator" })).toBeNull();
+      expect(document.body.innerHTML).toContain("lg:grid-cols-[minmax(0,1fr)]");
+      const back = screen.getByRole("button", { name: "Show navigator" });
+      expect(back).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(back);
+      expect(screen.getByRole("complementary", { name: "Topic navigator" })).toBeInTheDocument();
+    });
+  });
+
+  describe("Info drawer", () => {
+    it("opens on Info, focuses its heading, shows sub-topics and returns focus on Escape and Close", async () => {
+      await renderLoaded();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      const info = screen.getByRole("button", { name: "Info" });
+      expect(info).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByRole("complementary", { name: "Topic info" })).toBeNull();
+      fireEvent.click(info);
+      expect(info).toHaveAttribute("aria-expanded", "true");
+      expect(drawer().getByRole("heading", { name: "Topic info" })).toHaveFocus();
+      expect(drawer().getByRole("button", { name: "Child B" })).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+      expect(screen.queryByRole("complementary", { name: "Topic info" })).toBeNull();
+      expect(info).toHaveFocus();
+      fireEvent.click(info);
+      fireEvent.click(drawer().getByRole("button", { name: "Close" }));
+      expect(info).toHaveFocus();
+    });
+
+    it("opening a sub-topic from the drawer asks to discard unsaved changes", async () => {
+      await renderLoaded();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Dirty" } });
+      openInfo();
+      (window.confirm as jest.Mock).mockReturnValueOnce(false);
+      fireEvent.click(drawer().getByRole("button", { name: "Child B" }));
+      expect(window.confirm).toHaveBeenCalledWith("Discard unsaved changes?");
+      expect(screen.getByLabelText("Title")).toHaveValue("Dirty");
+    });
+
+    it("has no Info button while creating, and Add sub-topic closes the drawer", async () => {
+      await renderLoaded();
+      fireEvent.click(screen.getByRole("button", { name: "New topic" }));
+      expect(screen.queryByRole("button", { name: "Info" })).toBeNull();
+      openTopic("Root A");
+      await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+      openInfo();
+      fireEvent.click(drawer().getByRole("button", { name: "Add sub-topic" }));
+      expect(screen.getByRole("heading", { name: "New topic" })).toBeInTheDocument();
+      expect(screen.queryByRole("complementary", { name: "Topic info" })).toBeNull();
+    });
+  });
+
+  it("top bar: Discard, Save and the unsaved tag; Cancel and Create topic while creating", async () => {
+    await renderLoaded();
+    fireEvent.click(screen.getByRole("button", { name: "New topic" }));
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create topic" })).toHaveAttribute("type", "submit");
+  });
+
+  it("pressing Enter in the link search does not submit the editor form", async () => {
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    fireEvent.click(screen.getByRole("button", { name: "+ Link" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Link another topic" }), { target: { value: "zzz" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Link another topic" }), { key: "Enter" });
+    expect(a.updateTopic).not.toHaveBeenCalled();
+  });
+
+  it("Escape in the link search closes it and returns focus to + Link", async () => {
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    const trigger = screen.getByRole("button", { name: "+ Link" });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Link another topic" }), { key: "Escape" });
+    expect(screen.queryByRole("combobox", { name: "Link another topic" })).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+
+  it("a chip opens the linked topic", async () => {
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    fireEvent.click(screen.getByRole("button", { name: "Child B" }));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Child B"));
   });
 });

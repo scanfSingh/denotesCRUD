@@ -24,6 +24,35 @@ describe("topics UI guards", () => {
     expect(files.length).toBeGreaterThan(10);
   });
 
+  it("covers the v2 components and none of the deleted ones", () => {
+    const names = files.map((f) => path.basename(f));
+    ["TopicNavigator.tsx", "TopicReader.tsx", "InfoDrawer.tsx", "TopicList.tsx", "LinkedChips.tsx", "ListControls.tsx"].forEach((n) =>
+      expect(names).toContain(n)
+    );
+    ["ContextColumn.tsx", "CardGrid.tsx", "TopicCard.tsx", "ReadToolbar.tsx", "SubjectRail.tsx", "ReadingPane.tsx"].forEach((n) =>
+      expect(names).not.toContain(n)
+    );
+  });
+
+  it("removed components are gone from disk and nothing under app/topics imports them", () => {
+    const removed = ["ContextColumn", "CardGrid", "TopicCard", "ReadToolbar", "SubjectRail", "ReadingPane"];
+    removed.forEach((n) => expect(fs.existsSync(path.join(root, "components", `${n}.tsx`))).toBe(false));
+    const all: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(tsx?|ts)$/.test(entry.name) && entry.name !== "darkMode.guard.test.ts") all.push(full);
+      }
+    };
+    walk(root);
+    const offenders = all.filter((f) => {
+      const src = fs.readFileSync(f, "utf8");
+      return removed.some((n) => new RegExp(`from\\s+["'][^"']*/${n}["']`).test(src) || new RegExp(`import\\(["'][^"']*/${n}["']\\)`).test(src));
+    });
+    expect(offenders).toEqual([]);
+  });
+
   it.each(files.map((f) => [path.relative(root, f), f]))("%s: light classes have a dark: pair", (_name, file) => {
     const offenders: string[] = [];
     for (const lit of literals(fs.readFileSync(file, "utf8"))) {

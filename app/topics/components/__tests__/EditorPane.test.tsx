@@ -2,6 +2,19 @@ import { useState } from "react";
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import EditorPane, { type TopicFormData } from "@/app/topics/components/EditorPane";
 
+const mockMatchMedia = (matches: boolean) => {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches,
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }),
+  });
+};
+
 jest.mock("@/app/components/RichTextEditor", () => ({
   __esModule: true,
   default: ({ content, onChange }: { content: string; onChange: (h: string) => void }) => (
@@ -26,6 +39,9 @@ function Harness({
   onDiscard = jest.fn(),
   onSelectTopic = jest.fn(),
   onSelectSubject = jest.fn(),
+  onLink = jest.fn(),
+  onUnlink = jest.fn(),
+  withNavToggle = false,
 }: {
   mode?: "create" | "edit";
   topic?: (typeof topics)[number] | null;
@@ -35,7 +51,12 @@ function Harness({
   onDiscard?: () => void;
   onSelectTopic?: (id: string) => void;
   onSelectSubject?: (id: string) => void;
+  onLink?: (id: string) => void;
+  onUnlink?: (id: string) => void;
+  withNavToggle?: boolean;
 }) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
   const [form, setForm] = useState<TopicFormData>(
     initial ?? { title: topic?.title ?? "", description: topic?.description ?? "", parentTopicId: "", subjectId: "s1" }
   );
@@ -52,11 +73,23 @@ function Harness({
       onDiscard={onDiscard}
       onSelectTopic={onSelectTopic}
       onSelectSubject={onSelectSubject}
+      onLink={onLink}
+      onUnlink={onUnlink}
+      drawerOpen={drawerOpen}
+      drawerId="drawer-1"
+      onToggleDrawer={() => setDrawerOpen((o) => !o)}
+      navHidden={navHidden}
+      onToggleNavHidden={withNavToggle ? () => setNavHidden((h) => !h) : undefined}
     />
   );
 }
 
 describe("EditorPane", () => {
+  afterEach(() => {
+    // @ts-expect-error restore the jsdom default (no matchMedia)
+    delete window.matchMedia;
+  });
+
   it("labels the title, subject, parent topic and description controls", () => {
     render(<Harness />);
     expect(screen.getByLabelText("Title")).toHaveValue("Root A");
@@ -119,9 +152,71 @@ describe("EditorPane", () => {
     expect(screen.queryByText(/Last updated/)).toBeNull();
   });
 
-  it("the footer is sticky", () => {
+  it("has a slim, non-sticky footer and a centred 980px content wrapper", () => {
+    const { container } = render(<Harness />);
+    expect(container.innerHTML).not.toContain("sticky bottom-0");
+    expect(container.querySelector("footer")).toHaveTextContent(/^Last updated/);
+    expect(container.querySelector('[class*="max-w-[980px]"]')).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Description" }).className).toContain("[&_.ProseMirror]:min-h-[55dvh]");
+  });
+
+  it("puts Save (a submit button), Discard and the tag in the top bar", () => {
+    const { container } = render(<Harness isDirty />);
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save).toHaveAttribute("type", "submit");
+    const topBar = container.querySelector("form > div") as HTMLElement;
+    expect(within(topBar).getByRole("button", { name: "Discard" })).toBeInTheDocument();
+    expect(within(topBar).getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+    expect(within(topBar).getByText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("Info toggles aria-expanded, points at the drawer id, and is absent in create mode", () => {
+    const { unmount } = render(<Harness />);
+    const info = screen.getByRole("button", { name: "Info" });
+    expect(info).toHaveAttribute("aria-controls", "drawer-1");
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(info);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    unmount();
+    render(<Harness mode="create" topic={null} initial={{ title: "", description: "", parentTopicId: "", subjectId: "" }} />);
+    expect(screen.queryByRole("button", { name: "Info" })).toBeNull();
+  });
+
+  it("returns focus to Info when the drawer closes", () => {
     render(<Harness />);
-    expect(screen.getByRole("button", { name: "Save changes" }).parentElement!.parentElement!.className).toContain("sticky bottom-0");
+    const info = screen.getByRole("button", { name: "Info" });
+    fireEvent.click(info);
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.click(info);
+    expect(info).toHaveFocus();
+  });
+
+  it("renders linked chips and + Link only for an existing topic", () => {
+    const linkedTopic = { ...topics[0], linkedTopics: ["c"] };
+    const { unmount } = render(<Harness topic={linkedTopic} />);
+    expect(screen.getByRole("button", { name: "Unlink Other C" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Link" })).toBeInTheDocument();
+    unmount();
+    render(<Harness mode="create" topic={null} initial={{ title: "", description: "", parentTopicId: "", subjectId: "" }} />);
+    expect(screen.queryByRole("button", { name: "+ Link" })).toBeNull();
+  });
+
+  it("Expand editor toggles aria-pressed and its name on desktop", () => {
+    mockMatchMedia(true);
+    render(<Harness withNavToggle />);
+    const toggle = screen.getByRole("button", { name: "Expand editor" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    const pressed = screen.getByRole("button", { name: "Show navigator" });
+    expect(pressed).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(pressed);
+    expect(screen.getByRole("button", { name: "Expand editor" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("hides Expand editor on phone widths", () => {
+    mockMatchMedia(false);
+    render(<Harness withNavToggle />);
+    expect(screen.queryByRole("button", { name: /Expand editor|Show navigator/ })).toBeNull();
   });
 
   it("submits the form through the Save button", () => {

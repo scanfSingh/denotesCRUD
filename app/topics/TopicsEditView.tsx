@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, type FormEvent, type ReactNode } from "react";
+import { useState, useEffect, useId, useRef, type FormEvent, type ReactNode } from "react";
 import {
   createTopic,
   getTopics,
@@ -19,11 +19,13 @@ import {
 import ShareTopicsModal from "../components/ShareTopicsModal";
 import { buildTree, countBySubject, filterTopics, getTopicSubject } from "@/lib/topics/tree";
 import { computeTopicStats } from "@/lib/topics/stats";
+import { readNavCollapsed, writeNavCollapsed } from "@/lib/topics/prefs";
 import TopicsHeader from "./components/TopicsHeader";
-import SubjectRail from "./components/SubjectRail";
+import TopicNavigator from "./components/TopicNavigator";
 import TopicTree from "./components/TopicTree";
 import EditorPane, { type TopicFormData } from "./components/EditorPane";
-import ContextColumn from "./components/ContextColumn";
+import InfoDrawer from "./components/InfoDrawer";
+import useIsDesktop from "./components/useIsDesktop";
 import SubjectPanel from "./components/SubjectPanel";
 import SubjectFormModal, { type SubjectFormData } from "./components/SubjectFormModal";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FOCUS_RING } from "./components/styles";
@@ -73,7 +75,6 @@ export default function TopicsEditView({
   const [topics, setTopics] = useState<Topic[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
-  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createBaseline, setCreateBaseline] = useState<TopicFormData>(EMPTY_FORM);
@@ -86,7 +87,11 @@ export default function TopicsEditView({
   const [selectedTopicIds, setSelectedTopicIds] = useState<Set<string>>(new Set());
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [showSubjectForm, setShowSubjectForm] = useState(false);
-  const [treeOpen, setTreeOpen] = useState(true);
+  const [navCollapsed, setNavCollapsed] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerId = useId();
+  const isDesktop = useIsDesktop();
   const [ready, setReady] = useState(false);
   const [formKey, setFormKey] = useState(0);
 
@@ -97,6 +102,21 @@ export default function TopicsEditView({
     : false;
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
+
+  // The collapsed preference is browser-local; read it after mount to avoid a hydration mismatch.
+  useEffect(() => {
+    setNavCollapsed(readNavCollapsed());
+  }, []);
+
+  const handleCollapsedChange = (value: boolean) => {
+    setNavCollapsed(value);
+    writeNavCollapsed(value);
+  };
+
+  // The Info drawer only exists for a saved topic; close it whenever that editor goes away.
+  useEffect(() => {
+    if (!selectedTopic || creating) setDrawerOpen(false);
+  }, [selectedTopic, creating]);
 
   useEffect(() => {
     const init = async () => {
@@ -155,7 +175,6 @@ export default function TopicsEditView({
 
   const openTopic = (topic: Topic) => {
     setSelectedTopic(topic);
-    setSelectedSubject(null);
     setCreating(false);
     setFormData(toForm(topic));
     setFormKey((k) => k + 1);
@@ -163,7 +182,6 @@ export default function TopicsEditView({
 
   const startCreate = (initial: TopicFormData) => {
     setSelectedTopic(null);
-    setSelectedSubject(null);
     setCreating(true);
     setCreateBaseline(initial);
     setFormData(initial);
@@ -265,7 +283,7 @@ export default function TopicsEditView({
     const result = await deleteSubject(subjectId);
     if (result.success) {
       setSuccess("Subject deleted successfully!");
-      if (selectedSubject?._id === subjectId) setSelectedSubject(null);
+      if (activeSubjectFilter === subjectId) setActiveSubjectFilter(null);
       await loadTopicsAndSubjects();
     } else setError(result.error || "Failed to delete subject");
   };
@@ -297,23 +315,17 @@ export default function TopicsEditView({
     } else setError(result.error || "Failed to unlink topics");
   };
 
-  const handleRailSelect = (value: string | null) => {
-    if (!confirmDiscard()) return;
-    setActiveSubjectFilter(value);
-    if (value !== null && value !== "unassigned") {
-      const subject = subjects.find((s) => s._id === value);
-      if (subject) {
-        setSelectedSubject(subject);
-        setSelectedTopic(null);
-        setCreating(false);
-        setFormData(EMPTY_FORM);
-      }
-    } else {
-      setSelectedSubject(null);
-    }
-  };
+  // Choosing a subject only filters; the open topic and unsaved edits are left alone.
+  const handleSubjectFilterChange = (value: string | null) => setActiveSubjectFilter(value);
 
-  const handleBreadcrumbSubject = (subjectId: string) => handleRailSelect(subjectId);
+  // Breadcrumb subject: leave the open topic and show that subject's panel.
+  const handleBreadcrumbSubject = (subjectId: string) => {
+    if (!confirmDiscard()) return;
+    setActiveSubjectFilter(subjectId);
+    setSelectedTopic(null);
+    setCreating(false);
+    setFormData(EMPTY_FORM);
+  };
 
   const handleNewTopic = () => {
     if (!confirmDiscard()) return;
@@ -381,12 +393,16 @@ export default function TopicsEditView({
   const topicTree = buildTree(filteredTopics);
   const counts = countBySubject(topics, subjects, "direct");
   const stats = computeTopicStats(topics, subjects);
-  const activeLabel =
-    activeSubjectFilter === null
-      ? "All topics"
-      : activeSubjectFilter === "unassigned"
-      ? "Unassigned"
-      : subjects.find((s) => s._id === activeSubjectFilter)?.title || "Topics";
+  const activeSubject =
+    activeSubjectFilter && activeSubjectFilter !== "unassigned"
+      ? subjects.find((s) => s._id === activeSubjectFilter) ?? null
+      : null;
+  const hideNavigator = navHidden && isDesktop;
+  const gridCols = hideNavigator
+    ? "lg:grid-cols-[minmax(0,1fr)]"
+    : navCollapsed
+    ? "lg:grid-cols-[56px_minmax(0,1fr)]"
+    : "lg:grid-cols-[264px_minmax(0,1fr)]";
 
   const actions = (
     <>
@@ -425,157 +441,147 @@ export default function TopicsEditView({
     </div>
   );
 
-  const showEditor = creating || (selectedTopic && !selectedSubject);
+  const showEditor = creating || !!selectedTopic;
+  const showSubjectPanel = !!activeSubject && !showEditor;
+  const showDrawer = !!selectedTopic && !creating;
+
+  // The Expand editor toggle lives in the editor; without one open, bring the navigator back.
+  useEffect(() => {
+    if (!showEditor) setNavHidden(false);
+  }, [showEditor]);
 
   return (
     <div className="min-h-[calc(100dvh-4rem)] bg-gray-50 dark:bg-gray-900">
       <TopicsHeader
-        stats={stats}
         searchQuery={searchQuery}
         onSearchQueryChange={setSearchQuery}
         modeToggle={modeToggle}
         actions={actions}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] xl:h-[calc(100dvh-8rem)] xl:grid-cols-[300px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
-        {/* Left: subjects and topic tree */}
-        <aside
-          aria-label="Subjects and topic tree"
-          className="flex min-w-0 flex-col gap-4 border-b border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:border-b-0 lg:border-r xl:row-span-1 xl:overflow-y-auto"
-        >
-          <SubjectRail
+      <div className={`grid grid-cols-1 lg:h-[calc(100dvh-7.25rem)] lg:grid-rows-[minmax(0,1fr)] ${gridCols}`}>
+        {!hideNavigator && (
+          <TopicNavigator
             subjects={subjects}
             counts={counts}
             active={activeSubjectFilter}
-            onSelect={handleRailSelect}
+            onSelect={handleSubjectFilterChange}
+            showUnassigned={topics.some((t) => !t.subjectId)}
             onAddSubject={() => {
               setEditingSubject(null);
               setSubjectFormData(EMPTY_SUBJECT_FORM);
               setShowSubjectForm(true);
             }}
-            showUnassigned={topics.some((t) => !t.subjectId)}
-          />
-
-          <section className="border-t border-gray-100 dark:border-gray-700 pt-3">
-            <div className="mb-2 flex items-center justify-between gap-2 px-1">
-              <h2 className="min-w-0 truncate text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">
-                {`${activeLabel} · ${filteredTopics.length}`}
-              </h2>
-              <div className="flex shrink-0 items-center gap-1">
-                {filteredTopics.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleSelectAll}
-                    className={`min-h-11 rounded px-1.5 text-xs font-medium text-indigo-700 dark:text-indigo-300 hover:underline md:min-h-8 ${FOCUS_RING}`}
-                  >
-                    {allFilteredSelected ? "Deselect all" : "Select all"}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-expanded={treeOpen}
-                  aria-controls="topic-tree-panel"
-                  onClick={() => setTreeOpen((o) => !o)}
-                  className={`min-h-11 rounded px-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:underline lg:hidden ${FOCUS_RING}`}
-                >
-                  {treeOpen ? "Hide tree" : "Show tree"}
+            onEditSubject={handleEditSubject}
+            onDeleteSubject={handleDeleteSubject}
+            collapsed={navCollapsed}
+            onCollapsedChange={handleCollapsedChange}
+            stats={stats}
+            topicsHeading={{ count: filteredTopics.length }}
+            selectAll={{
+              label: allFilteredSelected ? "Deselect all" : "Select all",
+              onClick: handleSelectAll,
+              visible: filteredTopics.length > 0,
+            }}
+          >
+            {loading ? (
+              <div className="flex flex-col items-center justify-center py-10">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-200 dark:border-indigo-900 border-t-indigo-600" />
+                <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Loading...</p>
+              </div>
+            ) : topicTree.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-sm text-gray-600 dark:text-gray-400">{searchQuery ? "No topics found" : "No topics in this view"}</p>
+                <button type="button" onClick={handleNewTopic} className={`${BTN_PRIMARY} mt-4`}>
+                  Add Topic
                 </button>
               </div>
-            </div>
+            ) : (
+              <TopicTree
+                nodes={topicTree}
+                expanded={expandedNodes}
+                onToggle={toggleExpand}
+                selectedId={selectedTopic?._id ?? null}
+                onSelect={handleTopicClick}
+                selectable
+                checkedIds={selectedTopicIds}
+                onCheck={toggleTopicSelection}
+              />
+            )}
+          </TopicNavigator>
+        )}
 
-            <div id="topic-tree-panel" className={treeOpen ? "block" : "hidden lg:block"}>
-              {loading ? (
-                <div className="flex flex-col items-center justify-center py-10">
-                  <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-200 dark:border-indigo-900 border-t-indigo-600" />
-                  <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Loading...</p>
-                </div>
-              ) : topicTree.length === 0 ? (
-                <div className="py-10 text-center">
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{searchQuery ? "No topics found" : "No topics in this view"}</p>
-                  <button type="button" onClick={handleNewTopic} className={`${BTN_PRIMARY} mt-4`}>
-                    Add Topic
-                  </button>
-                </div>
-              ) : (
-                <TopicTree
-                  nodes={topicTree}
-                  expanded={expandedNodes}
-                  onToggle={toggleExpand}
-                  selectedId={selectedTopic?._id ?? null}
-                  onSelect={handleTopicClick}
-                  selectable
-                  checkedIds={selectedTopicIds}
-                  onCheck={toggleTopicSelection}
-                />
-              )}
-            </div>
-          </section>
-        </aside>
-
-        {/* Centre: editor, subject panel or empty state */}
-        <main className="min-w-0 p-3 md:p-5 lg:col-start-2 lg:row-start-1 xl:overflow-y-auto">
-          {success && banner("success", success, () => setSuccess(null))}
-          {error && banner("error", error, () => setError(null))}
-
-          {selectedSubject && !creating ? (
-            <SubjectPanel
-              subject={selectedSubject}
-              topics={topics}
-              onEdit={() => handleEditSubject(selectedSubject)}
-              onDelete={() => handleDeleteSubject(selectedSubject._id!)}
-              onSelectTopic={handleTopicClick}
-              onAddTopic={() => startCreate({ ...EMPTY_FORM, subjectId: selectedSubject._id! })}
-            />
-          ) : showEditor ? (
-            <EditorPane
-              key={formKey}
-              mode={creating ? "create" : "edit"}
-              topic={creating ? null : selectedTopic}
-              topics={topics}
-              subjects={subjects}
-              formData={formData}
-              onChange={setFormData}
-              isDirty={isDirty}
-              onSubmit={handleSubmit}
-              onDiscard={handleDiscard}
-              onSelectTopic={handleTopicClick}
-              onSelectSubject={handleBreadcrumbSubject}
-            />
-          ) : (
-            <div className={`${CARD} flex flex-col items-center justify-center px-6 py-20 text-center`}>
-              <h2 className="mb-2 text-xl font-bold text-gray-900 dark:text-white">Select a Topic</h2>
-              <p className="mb-6 max-w-md text-gray-600 dark:text-gray-400">
-                Choose a topic from the sidebar to view and edit it, or create a new one to get started.
-              </p>
-              <button type="button" onClick={handleNewTopic} className={BTN_PRIMARY}>
-                Create a topic
-              </button>
-            </div>
-          )}
-        </main>
-
-        {/* Right: links, sub-topics, details */}
-        <aside
-          aria-label="Topic context"
-          className="min-w-0 p-3 pt-0 md:p-5 md:pt-0 lg:col-start-2 lg:row-start-2 xl:col-start-3 xl:row-start-1 xl:overflow-y-auto xl:pt-5"
-        >
-          {selectedTopic && !creating && !selectedSubject ? (
-            <ContextColumn
+        {/* Main column: editor, subject panel or empty state; the Info drawer overlays its right edge */}
+        <div className="relative min-h-0 min-w-0">
+          {showDrawer && selectedTopic && (
+            <InfoDrawer
+              id={drawerId}
+              open={drawerOpen}
+              onClose={() => setDrawerOpen(false)}
               topic={selectedTopic}
               topics={topics}
               subjects={subjects}
               onSelectTopic={handleTopicClick}
-              onLink={handleLinkTopic}
-              onUnlink={handleUnlinkTopic}
               onAddSubTopic={handleAddSubTopic}
               onDelete={() => handleDelete(selectedTopic._id!)}
             />
-          ) : (
-            <p className="hidden text-sm text-gray-600 dark:text-gray-400 xl:block">
-              Links, sub-topics and details appear here when a topic is open.
-            </p>
           )}
-        </aside>
+          <main className="min-w-0 lg:h-full lg:overflow-y-auto">
+            {(success || error) && (
+              <div className="px-3 pt-3 md:px-8">
+                {success && banner("success", success, () => setSuccess(null))}
+                {error && banner("error", error, () => setError(null))}
+              </div>
+            )}
+
+            {showSubjectPanel && activeSubject ? (
+              <div className="p-3 md:p-5">
+                <SubjectPanel
+                  subject={activeSubject}
+                  topics={topics}
+                  onEdit={() => handleEditSubject(activeSubject)}
+                  onDelete={() => handleDeleteSubject(activeSubject._id!)}
+                  onSelectTopic={handleTopicClick}
+                  onAddTopic={() => startCreate({ ...EMPTY_FORM, subjectId: activeSubject._id! })}
+                />
+              </div>
+            ) : showEditor ? (
+              <EditorPane
+                key={formKey}
+                mode={creating ? "create" : "edit"}
+                topic={creating ? null : selectedTopic}
+                topics={topics}
+                subjects={subjects}
+                formData={formData}
+                onChange={setFormData}
+                isDirty={isDirty}
+                onSubmit={handleSubmit}
+                onDiscard={handleDiscard}
+                onSelectTopic={handleTopicClick}
+                onSelectSubject={handleBreadcrumbSubject}
+                onLink={handleLinkTopic}
+                onUnlink={handleUnlinkTopic}
+                drawerOpen={drawerOpen}
+                drawerId={drawerId}
+                onToggleDrawer={() => setDrawerOpen((o) => !o)}
+                navHidden={navHidden}
+                onToggleNavHidden={() => setNavHidden((h) => !h)}
+              />
+            ) : (
+              <div className="p-3 md:p-5">
+                <div className={`${CARD} flex flex-col items-center justify-center px-6 py-20 text-center`}>
+                  <h2 className="mb-2 text-xl font-bold text-gray-900 dark:text-white">Select a Topic</h2>
+                  <p className="mb-6 max-w-md text-gray-600 dark:text-gray-400">
+                    Choose a topic from the navigator to view and edit it, or create a new one to get started.
+                  </p>
+                  <button type="button" onClick={handleNewTopic} className={BTN_PRIMARY}>
+                    Create a topic
+                  </button>
+                </div>
+              </div>
+            )}
+          </main>
+        </div>
       </div>
 
       <ShareTopicsModal

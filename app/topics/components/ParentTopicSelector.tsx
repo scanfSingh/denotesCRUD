@@ -14,9 +14,11 @@ interface ParentTopicSelectorProps {
   /** Id for the trigger button so an external <label htmlFor> can name it. */
   id?: string;
   labelId?: string;
+  /** Smaller trigger for the inline meta row (styling only). */
+  compact?: boolean;
 }
 
-export default function ParentTopicSelector({ topics, selectedId, onChange, excludeId, id, labelId }: ParentTopicSelectorProps) {
+export default function ParentTopicSelector({ topics, selectedId, onChange, excludeId, id, labelId, compact = false }: ParentTopicSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
@@ -146,7 +148,7 @@ export default function ParentTopicSelector({ topics, selectedId, onChange, excl
         aria-expanded={isOpen}
         aria-labelledby={labelId ? `${labelId} ${valueId}` : undefined}
         onClick={() => setIsOpen(!isOpen)}
-        className={`flex min-h-11 md:min-h-9 w-full items-center justify-between gap-2 rounded-lg border bg-white dark:bg-gray-900 px-3 py-1.5 text-left text-sm ${FOCUS_RING} ${
+        className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border bg-white dark:bg-gray-900 px-3 text-left text-sm ${compact ? "md:min-h-8 md:py-0.5" : "md:min-h-9 py-1.5"} ${FOCUS_RING} ${
           isOpen
             ? "border-indigo-500"
             : "border-gray-300 dark:border-gray-600 hover:border-gray-400 dark:hover:border-gray-500"
