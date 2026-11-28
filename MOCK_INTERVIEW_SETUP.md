@@ -110,6 +110,37 @@ buried in one session's notes.
 - Both panels stay mounted, so you can check the Report tab mid-interview
   without losing your typed answer or the countdown.
 
+### Progress tracking (`interview.progressTracking`, on by default)
+
+When an interview finishes (natural end, time up, or ended early with at least
+one answer), the final evaluation also scores every answered question (1-10)
+and tags it with a short topic label. These are stored per user in the
+`interviewAnswerScores` collection (user ID, session ID, turn index, question,
+answer, topic, score). Interviews completed before this feature have no
+per-answer data, so they appear in the score trend only.
+
+The **Progress** tab on /mock-interview shows:
+
+- **Score trend** - overall score of each completed session, oldest to newest.
+  Sessions with a score of 0 (ended early without an evaluation) are excluded.
+- **By topic** - average score and answer count per topic, weakest first.
+- **Revise next** - topics whose average is below the weak threshold and that
+  have at least one weak answer (max 8). A topic whose label matches the title
+  of one of your own topics links to your topics page. "Get a tip" asks Gemini
+  (Groq fallback) for a short revision tip based on your weak answers; tips are
+  generated on demand and not saved.
+
+Optional env var:
+
+```bash
+INTERVIEW_WEAK_SCORE_THRESHOLD=6   # topics averaging below this are "weak" (default 6)
+```
+
+Set `NEXT_PUBLIC_FF_INTERVIEW_PROGRESS=false` to turn the feature off: no
+per-answer scores are stored and the tab is hidden. Suggested (optional) indexes
+on `interviewAnswerScores`: `{ userId: 1, createdAt: -1 }`,
+`{ userId: 1, topicKey: 1 }`, and unique `{ sessionId: 1, turnIndex: 1 }`.
+
 ## Step 1: Install the new dependencies
 
 This feature adds two packages for parsing uploaded resumes - run this

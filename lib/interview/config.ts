@@ -19,6 +19,10 @@ export const interviewConfig = {
   // 30/60/90-minute interview, just a backstop against a runaway loop.
   maxTurns: Number(process.env.INTERVIEW_MAX_TURNS ?? "40"),
 
+  // A topic is "weak" (shows up under Revise next) when its average
+  // per-answer score is below this value (1-10 scale).
+  weakScoreThreshold: Number(process.env.INTERVIEW_WEAK_SCORE_THRESHOLD ?? "6"),
+
   // Largest resume file accepted, in bytes (5 MB).
   maxResumeBytes: Number(process.env.INTERVIEW_MAX_RESUME_BYTES ?? String(5 * 1024 * 1024)),
 };

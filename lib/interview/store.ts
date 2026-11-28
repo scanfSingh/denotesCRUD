@@ -190,3 +190,38 @@ export async function getCompletedInterviewFeedbacks(
   }
   return summaries;
 }
+
+export interface CompletedSessionScore {
+  id: string;
+  role: string;
+  difficulty: string;
+  score: number;
+  completedAt: Date;
+}
+
+/** Score-only view of a user's completed sessions with feedback, most
+ * recent first - the source for the progress trend. */
+export async function getCompletedSessionScores(
+  userId: string,
+  limit = 50
+): Promise<CompletedSessionScore[]> {
+  const collection = await getCollection();
+  const docs = await collection
+    .find({ userId: new ObjectId(userId), status: "completed", feedback: { $exists: true } })
+    .sort({ completedAt: -1 })
+    .limit(limit)
+    .toArray();
+
+  const out: CompletedSessionScore[] = [];
+  for (const d of docs) {
+    if (!d.feedback) continue;
+    out.push({
+      id: d._id.toString(),
+      role: d.role,
+      difficulty: d.difficulty,
+      score: d.feedback.score,
+      completedAt: d.completedAt ?? d.updatedAt,
+    });
+  }
+  return out;
+}

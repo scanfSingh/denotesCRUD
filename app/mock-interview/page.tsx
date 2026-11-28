@@ -5,6 +5,7 @@ import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
 import AudioRecorder from "../components/AudioRecorder";
 import Tabs from "../components/Tabs";
+import ProgressPanel from "./ProgressPanel";
 import InterviewVideoPanel from "./InterviewVideoPanel";
 import * as tts from "@/lib/interview/tts";
 import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
@@ -36,7 +37,7 @@ interface Feedback {
 
 type Phase = "setup" | "interview" | "feedback" | "detail";
 type Duration = 30 | 60 | 90;
-type TabId = "interview" | "report";
+type TabId = "interview" | "report" | "progress";
 
 const DIFFICULTY_DESCRIPTIONS = {
   easy: "Fundamentals and warm-up questions",
@@ -117,6 +118,8 @@ export default function MockInterviewPage() {
   const { interview } = useFeatureFlags();
   const [phase, setPhase] = useState<Phase>("setup");
   const [activeTab, setActiveTab] = useState<TabId>("interview");
+  // Treated as off when the flag is missing (e.g. older flag payloads).
+  const showProgress = Boolean(interview.progressTracking);
 
   // Setup form
   const [role, setRole] = useState("");
@@ -474,6 +477,7 @@ export default function MockInterviewPage() {
             tabs={[
               { id: "interview", label: "Interview" },
               { id: "report", label: "Report" },
+              ...(showProgress ? [{ id: "progress", label: "Progress" }] : []),
             ]}
             value={activeTab}
             onValueChange={(id) => setActiveTab(id as TabId)}
@@ -1035,6 +1039,9 @@ export default function MockInterviewPage() {
           )}
                 </>
               ),
+              ...(showProgress
+                ? { progress: <ProgressPanel active={activeTab === "progress"} /> }
+                : {}),
             }}
           />
         </div>

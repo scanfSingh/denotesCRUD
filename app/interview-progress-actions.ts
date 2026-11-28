@@ -1,0 +1,86 @@
+"use server";
+
+import { getCurrentUserId, getTopics } from "./actions";
+import { featureFlags } from "@/lib/featureFlags";
+import { getCompletedSessionScores } from "@/lib/interview/store";
+import { getAnswerScoresForUser, getAnswerScoresForTopic } from "@/lib/interview/answerScoreStore";
+import {
+  aggregateProgress,
+  matchUserTopics,
+  normalizeTopicKey,
+  getWeakThreshold,
+  EMPTY_PROGRESS,
+  MAX_TOPIC_LENGTH,
+  type ProgressView,
+} from "@/lib/interview/progress";
+import { generateRevisionTip } from "@/lib/interview/revisionTipGenerator";
+
+/**
+ * Server actions behind the Progress tab on /mock-interview. Everything
+ * is scoped to the signed-in user and gated by the static
+ * `interview.progressTracking` flag (server-side checks use the env
+ * flag, like the other interview actions).
+ */
+
+export type { ProgressView };
+
+export async function getMyInterviewProgress(): Promise<ProgressView> {
+  try {
+    if (!featureFlags.interview.progressTracking) return EMPTY_PROGRESS;
+    const userId = await getCurrentUserId();
+    if (!userId) return EMPTY_PROGRESS;
+
+    const [sessions, answers, userTopics] = await Promise.all([
+      getCompletedSessionScores(userId),
+      getAnswerScoresForUser(userId),
+      getTopics(),
+    ]);
+
+    const view = aggregateProgress(sessions, answers, getWeakThreshold());
+    const suggestions = matchUserTopics(
+      view.suggestions,
+      userTopics.map((t) => ({ id: String(t._id), title: t.title }))
+    );
+    return { ...view, suggestions };
+  } catch (error) {
+    console.error("[interview-progress-actions] getMyInterviewProgress failed:", error);
+    return EMPTY_PROGRESS;
+  }
+}
+
+export type RevisionTipResult =
+  | { success: true; tip: string }
+  | { success: false; error: string };
+
+export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult> {
+  try {
+    if (!featureFlags.interview.progressTracking) {
+      return { success: false, error: "Progress tracking is disabled" };
+    }
+    const userId = await getCurrentUserId();
+    if (!userId) return { success: false, error: "Unauthorized" };
+
+    const label = String(topic ?? "").trim().slice(0, MAX_TOPIC_LENGTH);
+    const key = normalizeTopicKey(label);
+    if (!key) return { success: false, error: "Choose a topic first" };
+
+    const answers = await getAnswerScoresForTopic(userId, key);
+    if (answers.length === 0) return { success: false, error: "No answers found for that topic" };
+
+    const threshold = getWeakThreshold();
+    const weak = answers.filter((a) => a.score < threshold);
+    const used = (weak.length > 0 ? weak : answers).slice(0, 5);
+
+    const tip = await generateRevisionTip({
+      topic: answers[0].topic,
+      weakAnswers: used.map((a) => ({ question: a.question, answer: a.answer, score: a.score })),
+    });
+    return { success: true, tip };
+  } catch (error) {
+    console.error("[interview-progress-actions] getMyRevisionTip failed:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Failed to generate a tip",
+    };
+  }
+}
