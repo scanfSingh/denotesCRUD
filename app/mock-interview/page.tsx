@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
 import AudioRecorder from "../components/AudioRecorder";
+import Tabs from "../components/Tabs";
 import InterviewVideoPanel from "./InterviewVideoPanel";
 import * as tts from "@/lib/interview/tts";
 import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
@@ -35,6 +36,7 @@ interface Feedback {
 
 type Phase = "setup" | "interview" | "feedback" | "detail";
 type Duration = 30 | 60 | 90;
+type TabId = "interview" | "report";
 
 const DIFFICULTY_DESCRIPTIONS = {
   easy: "Fundamentals and warm-up questions",
@@ -114,6 +116,7 @@ function validateResumeFile(file: File): string | null {
 export default function MockInterviewPage() {
   const { interview } = useFeatureFlags();
   const [phase, setPhase] = useState<Phase>("setup");
+  const [activeTab, setActiveTab] = useState<TabId>("interview");
 
   // Setup form
   const [role, setRole] = useState("");
@@ -333,6 +336,7 @@ export default function MockInterviewPage() {
       if (result.done) {
         setFeedback(result.feedback);
         setPhase("feedback");
+        setActiveTab("report");
       } else {
         setTurns((prev) => {
           const next = [...prev];
@@ -376,7 +380,7 @@ export default function MockInterviewPage() {
         return;
       }
       if (result.noAnswers) {
-        resetToSetup();
+        resetToSetup("interview");
         setNotice("The interview ended without any answers, so no score or feedback was saved.");
         setTimeUp(auto);
         return;
@@ -384,6 +388,7 @@ export default function MockInterviewPage() {
       setFeedback(result.feedback);
       setTimeUp(auto);
       setPhase("feedback");
+      setActiveTab("report");
     } catch (err) {
       setInterviewError(err instanceof Error ? err.message : "Failed to end the interview");
     } finally {
@@ -402,6 +407,7 @@ export default function MockInterviewPage() {
       }
       setDetail(result);
       setPhase("detail");
+      setActiveTab("report");
     } catch {
       setPastError("Couldn't load that interview.");
     }
@@ -424,8 +430,9 @@ export default function MockInterviewPage() {
     }
   }
 
-  function resetToSetup() {
+  function resetToSetup(targetTab: TabId = "interview") {
     setPhase("setup");
+    setActiveTab(targetTab);
     setSessionId(null);
     setTurns([]);
     setFeedback(null);
@@ -462,9 +469,20 @@ export default function MockInterviewPage() {
             </p>
           </div>
 
-          {phase === "setup" && (
+          <Tabs
+            aria-label="Mock interview sections"
+            tabs={[
+              { id: "interview", label: "Interview" },
+              { id: "report", label: "Report" },
+            ]}
+            value={activeTab}
+            onValueChange={(id) => setActiveTab(id as TabId)}
+            panels={{
+              interview: (
+                <>
+          {phase !== "interview" && (
             <>
-              {(timeUp || notice) && (
+              {phase === "setup" && (timeUp || notice) && (
                 <div role="status" className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
                   {timeUp && <p className="font-medium">Time&apos;s up</p>}
                   {notice && <p>{notice}</p>}
@@ -627,125 +645,6 @@ export default function MockInterviewPage() {
                 </button>
               </form>
 
-              {pastLoaded && pastSessions.length === 0 && (
-                <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5">
-                  <p className="text-sm font-medium text-white mb-1">Your first mock interview</p>
-                  <p className="text-sm text-slate-400">
-                    Upload your resume and the AI interviewer asks questions tailored to it, one at a
-                    time, within the time you choose. When it wraps up you get a score, strengths, and
-                    areas to improve, and you can reopen it here later.
-                  </p>
-                </div>
-              )}
-
-              {pastSessions.length > 0 && (
-                <div className="mt-8">
-                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Past interviews</p>
-                  {pastError && (
-                    <p role="alert" className="mb-2 text-xs text-red-400">
-                      {pastError}
-                    </p>
-                  )}
-                  <div className="flex flex-col gap-2">
-                    {pastSessions.map((s) => {
-                      const rowClass =
-                        "flex w-full items-center justify-between px-4 py-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-left";
-                      const info = (
-                        <div>
-                          <p className="text-sm text-white">{s.role}</p>
-                          <p className="text-xs text-slate-500 capitalize">
-                            {s.difficulty} · {s.durationMinutes} min · {new Date(s.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                      );
-                      if (s.status === "completed" && typeof s.score === "number" && !s.endedWithoutAnswers) {
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => openDetail(s.id)}
-                            className={`${rowClass} hover:bg-white/[0.07] focus:outline-none focus:border-purple-500`}
-                          >
-                            {info}
-                            <span className="text-sm font-bold text-purple-300 tabular-nums">{s.score}/10</span>
-                          </button>
-                        );
-                      }
-                      return (
-                        <div key={s.id} className={rowClass}>
-                          {info}
-                          <span className="text-xs text-slate-500">
-                            {s.endedWithoutAnswers
-                              ? "Ended - no answers"
-                              : s.status === "completed"
-                              ? "Completed"
-                              : "In progress"}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {(insights || pastSessions.some((s) => s.status === "completed")) && (
-                <div className="mt-8">
-                  <div className="flex items-center justify-between mb-3">
-                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Your learning plan</p>
-                    <button
-                      type="button"
-                      onClick={handleGenerateInsights}
-                      disabled={insightsLoading}
-                      className="text-xs font-medium text-purple-300 hover:text-purple-200 disabled:opacity-50"
-                    >
-                      {insightsLoading ? "Analyzing…" : insights ? "Refresh" : "Generate"}
-                    </button>
-                  </div>
-
-                  {insightsError && <p className="mb-2 text-xs text-red-400">{insightsError}</p>}
-
-                  {insights ? (
-                    <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.07] via-white/[0.03] to-transparent p-5">
-                      <p className="text-sm text-slate-200 leading-relaxed mb-4">{insights.overallSummary}</p>
-                      <div className="space-y-2.5">
-                        {insights.topics.map((t, i) => (
-                          <div
-                            key={i}
-                            className="flex items-start gap-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2.5"
-                          >
-                            <span
-                              className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                                t.priority === "high"
-                                  ? "bg-red-500/20 text-red-300"
-                                  : t.priority === "medium"
-                                  ? "bg-amber-500/20 text-amber-300"
-                                  : "bg-slate-500/20 text-slate-300"
-                              }`}
-                            >
-                              {t.priority}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-white">{t.topic}</p>
-                              <p className="text-xs text-slate-400 mt-0.5">{t.reason}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <p className="mt-4 text-xs text-slate-500">
-                        Based on {insights.basedOnSessionCount} interview{insights.basedOnSessionCount === 1 ? "" : "s"} · updated{" "}
-                        {new Date(insights.generatedAt).toLocaleDateString()}
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 text-center">
-                      <p className="text-sm text-slate-400">
-                        See a cumulative view of the topics you keep needing to work on, based on all your
-                        past interview feedback.
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
 
@@ -933,6 +832,134 @@ export default function MockInterviewPage() {
             </div>
           )}
 
+                </>
+              ),
+              report: (
+                <>
+          {phase !== "feedback" && phase !== "detail" && (
+            <>
+              {pastLoaded && pastSessions.length === 0 && (
+                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5">
+                  <p className="text-sm font-medium text-white mb-1">Your first mock interview</p>
+                  <p className="text-sm text-slate-400">
+                    Upload your resume and the AI interviewer asks questions tailored to it, one at a
+                    time, within the time you choose. When it wraps up you get a score, strengths, and
+                    areas to improve, and you can reopen it here later.
+                  </p>
+                </div>
+              )}
+
+              {pastSessions.length > 0 && (
+                <div>
+                  <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Past interviews</p>
+                  {pastError && (
+                    <p role="alert" className="mb-2 text-xs text-red-400">
+                      {pastError}
+                    </p>
+                  )}
+                  <div className="flex flex-col gap-2">
+                    {pastSessions.map((s) => {
+                      const rowClass =
+                        "flex w-full items-center justify-between px-4 py-3 rounded-lg bg-white/[0.04] border border-white/[0.08] text-left";
+                      const info = (
+                        <div>
+                          <p className="text-sm text-white">{s.role}</p>
+                          <p className="text-xs text-slate-500 capitalize">
+                            {s.difficulty} · {s.durationMinutes} min · {new Date(s.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      );
+                      if (s.status === "completed" && typeof s.score === "number" && !s.endedWithoutAnswers) {
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => openDetail(s.id)}
+                            className={`${rowClass} hover:bg-white/[0.07] focus:outline-none focus:border-purple-500`}
+                          >
+                            {info}
+                            <span className="text-sm font-bold text-purple-300 tabular-nums">{s.score}/10</span>
+                          </button>
+                        );
+                      }
+                      return (
+                        <div key={s.id} className={rowClass}>
+                          {info}
+                          <span className="text-xs text-slate-500">
+                            {s.endedWithoutAnswers
+                              ? "Ended - no answers"
+                              : s.status === "completed"
+                              ? "Completed"
+                              : "In progress"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {(insights || pastSessions.some((s) => s.status === "completed")) && (
+                <div className="mt-8">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Your learning plan</p>
+                    <button
+                      type="button"
+                      onClick={handleGenerateInsights}
+                      disabled={insightsLoading}
+                      className="text-xs font-medium text-purple-300 hover:text-purple-200 disabled:opacity-50"
+                    >
+                      {insightsLoading ? "Analyzing…" : insights ? "Refresh" : "Generate"}
+                    </button>
+                  </div>
+
+                  {insightsError && <p className="mb-2 text-xs text-red-400">{insightsError}</p>}
+
+                  {insights ? (
+                    <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.07] via-white/[0.03] to-transparent p-5">
+                      <p className="text-sm text-slate-200 leading-relaxed mb-4">{insights.overallSummary}</p>
+                      <div className="space-y-2.5">
+                        {insights.topics.map((t, i) => (
+                          <div
+                            key={i}
+                            className="flex items-start gap-2.5 rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2.5"
+                          >
+                            <span
+                              className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                                t.priority === "high"
+                                  ? "bg-red-500/20 text-red-300"
+                                  : t.priority === "medium"
+                                  ? "bg-amber-500/20 text-amber-300"
+                                  : "bg-slate-500/20 text-slate-300"
+                              }`}
+                            >
+                              {t.priority}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-white">{t.topic}</p>
+                              <p className="text-xs text-slate-400 mt-0.5">{t.reason}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="mt-4 text-xs text-slate-500">
+                        Based on {insights.basedOnSessionCount} interview{insights.basedOnSessionCount === 1 ? "" : "s"} · updated{" "}
+                        {new Date(insights.generatedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 text-center">
+                      <p className="text-sm text-slate-400">
+                        See a cumulative view of the topics you keep needing to work on, based on all your
+                        past interview feedback.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
           {phase === "feedback" && feedback && (
             <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent p-6">
               {timeUp && (
@@ -957,7 +984,7 @@ export default function MockInterviewPage() {
               </button>
 
               <button
-                onClick={resetToSetup}
+                onClick={() => resetToSetup("interview")}
                 className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors"
               >
                 Start another interview
@@ -969,7 +996,7 @@ export default function MockInterviewPage() {
             <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent p-6">
               <button
                 type="button"
-                onClick={resetToSetup}
+                onClick={() => resetToSetup("report")}
                 className="mb-4 text-xs font-medium text-purple-300 hover:text-purple-200"
               >
                 Back
@@ -1006,6 +1033,10 @@ export default function MockInterviewPage() {
               </div>
             </div>
           )}
+                </>
+              ),
+            }}
+          />
         </div>
       </div>
     </ProtectedRoute>

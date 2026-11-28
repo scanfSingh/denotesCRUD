@@ -100,6 +100,16 @@ buried in one session's notes.
 - Needs at least one completed interview - `generateMyLearningInsights()`
   returns a friendly error otherwise rather than calling the LLM.
 
+### Interview and Report tabs
+- The page has two tabs. **Interview** holds the setup form and the live
+  interview. **Report** holds the feedback, past interviews (and their
+  transcripts) and the learning plan.
+- Finishing an interview (final answer, "End interview" or the timer)
+  switches to the Report tab automatically; "Start another interview"
+  returns to the Interview tab.
+- Both panels stay mounted, so you can check the Report tab mid-interview
+  without losing your typed answer or the countdown.
+
 ## Step 1: Install the new dependencies
 
 This feature adds two packages for parsing uploaded resumes - run this

@@ -240,6 +240,7 @@ describe("past interviews", () => {
     });
     const user = userEvent.setup();
     render(<MockInterviewPage />);
+    await user.click(screen.getByRole("tab", { name: "Report" }));
     const completed = await screen.findByRole("button", { name: /backend/i });
     expect(screen.queryByRole("button", { name: /frontend/i })).not.toBeInTheDocument();
     expect(screen.getByText("In progress")).toBeInTheDocument();
@@ -253,6 +254,117 @@ describe("past interviews", () => {
       expect(screen.getByText(t)).toBeInTheDocument();
     }
     await user.click(screen.getByRole("button", { name: /back/i }));
-    expect(await screen.findByRole("button", { name: /start interview/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /backend/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("button", { name: /start interview/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("interview and report tabs", () => {
+  const sessions = [
+    { id: "1", role: "Backend", difficulty: "easy", durationMinutes: 30, status: "completed", score: 7, createdAt: "2025-01-01T00:00:00Z" },
+  ];
+  const insights = {
+    overallSummary: "Work on databases",
+    topics: [{ topic: "Indexes", priority: "high", reason: "Missed twice" }],
+    basedOnSessionCount: 1,
+    generatedAt: "2025-01-05T00:00:00Z",
+  };
+  const feedback = { summary: "Nice job", strengths: ["Clear"], improvements: ["Depth"], score: 8 };
+
+  async function endNow(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole("button", { name: /end interview/i }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /end interview/i }));
+  }
+
+  it("renders two tabs with one accessible panel, Interview selected by default", async () => {
+    a.getMyInterviewSessions.mockResolvedValue(sessions);
+    a.getLearningInsights.mockResolvedValue(insights);
+    render(<MockInterviewPage />);
+    const tabs = within(screen.getByRole("tablist")).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Interview", "Report"]);
+    expect(screen.getByRole("tab", { name: "Interview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /start interview/i })).toBeInTheDocument();
+    await screen.findByText("Past interviews");
+    expect(screen.getByText("Past interviews")).not.toBeVisible();
+    expect(screen.getByText("Your learning plan")).not.toBeVisible();
+  });
+
+  it("shows past interviews and the learning plan on the Report tab", async () => {
+    a.getMyInterviewSessions.mockResolvedValue(sessions);
+    a.getLearningInsights.mockResolvedValue(insights);
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await screen.findByText("Past interviews");
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    expect(screen.getByText("Past interviews")).toBeVisible();
+    expect(screen.getByText("Your learning plan")).toBeVisible();
+    expect(screen.getByRole("button", { name: /backend/i })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /start interview/i })).not.toBeInTheDocument();
+  });
+
+  it("shows the empty state on the Report tab without sessions", async () => {
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await screen.findByText(/your first mock interview/i);
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    expect(screen.getByText(/your first mock interview/i)).toBeVisible();
+  });
+
+  it("switches to Report with feedback after ending, then back to Interview", async () => {
+    a.endInterviewEarly.mockResolvedValue({ success: true, feedback });
+    const user = await startInterview();
+    await endNow(user);
+    expect(await screen.findByText("Nice job")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("8/10")).toBeVisible();
+    expect(screen.getByText("Clear")).toBeVisible();
+    expect(screen.getByText("Depth")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /start another interview/i }));
+    expect(screen.getByRole("tab", { name: "Interview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: /start interview/i })).toBeInTheDocument();
+  });
+
+  it("switches to Report when the final answer completes the interview", async () => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: true, feedback });
+    const user = await startInterview();
+    await user.type(screen.getByRole("textbox"), "answer");
+    await user.click(screen.getByRole("button", { name: /submit answer/i }));
+    expect(await screen.findByText("Nice job")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows the notice on the Interview tab after a no-answer end", async () => {
+    a.endInterviewEarly.mockResolvedValue({ success: true, noAnswers: true });
+    const user = await startInterview();
+    await endNow(user);
+    expect(await screen.findByText(/ended without any answers/i)).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Interview" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("keeps the live interview state while the Report tab is shown", async () => {
+    const user = await startInterview();
+    await user.type(screen.getByRole("textbox"), "draft text");
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Interview" }));
+    expect(screen.getByRole("textbox")).toHaveValue("draft text");
+    expect(within(screen.getByRole("log")).getByText("Tell me about yourself")).toBeInTheDocument();
+    expect(screen.getByRole("timer", { name: /time remaining/i })).toBeInTheDocument();
+  });
+
+  it("auto-ends and switches to Report when time runs out on the Report tab", async () => {
+    a.endInterviewEarly.mockResolvedValue({ success: true, feedback });
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/interview/start"
+        ? startResponse({ startedAt: new Date(Date.now() - 30 * 60_000 + 1500).toISOString() })
+        : { ok: false, json: async () => null }
+    );
+    const user = await startInterview();
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    expect(await screen.findByText("Time's up")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
   });
 });
