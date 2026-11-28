@@ -95,6 +95,11 @@ export const featureFlags = {
     /** Per-answer scores, the Progress tab and revision suggestions.
      * On by default; set the env var to "false" to turn it off. */
     progressTracking: process.env.NEXT_PUBLIC_FF_INTERVIEW_PROGRESS !== "false",
+
+    /** Dedicated "Learning Plan" tab: an actionable plan built from weak
+     * topics and interview feedback. On by default; set the env var to
+     * "false" to turn it off (the plan card stays on the Report tab). */
+    learningPlan: process.env.NEXT_PUBLIC_FF_INTERVIEW_LEARNING_PLAN !== "false",
   },
 
   // UI Features

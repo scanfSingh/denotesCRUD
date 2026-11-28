@@ -6,6 +6,7 @@ import Navigation from "../components/Navigation";
 import AudioRecorder from "../components/AudioRecorder";
 import Tabs from "../components/Tabs";
 import ProgressPanel from "./ProgressPanel";
+import LearningPlanPanel from "./LearningPlanPanel";
 import InterviewVideoPanel from "./InterviewVideoPanel";
 import * as tts from "@/lib/interview/tts";
 import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
@@ -37,7 +38,7 @@ interface Feedback {
 
 type Phase = "setup" | "interview" | "feedback" | "detail";
 type Duration = 30 | 60 | 90;
-type TabId = "interview" | "report" | "progress";
+type TabId = "interview" | "report" | "progress" | "learningPlan";
 
 const DIFFICULTY_DESCRIPTIONS = {
   easy: "Fundamentals and warm-up questions",
@@ -120,6 +121,7 @@ export default function MockInterviewPage() {
   const [activeTab, setActiveTab] = useState<TabId>("interview");
   // Treated as off when the flag is missing (e.g. older flag payloads).
   const showProgress = Boolean(interview.progressTracking);
+  const showLearningPlan = Boolean(interview.learningPlan);
 
   // Setup form
   const [role, setRole] = useState("");
@@ -478,6 +480,7 @@ export default function MockInterviewPage() {
               { id: "interview", label: "Interview" },
               { id: "report", label: "Report" },
               ...(showProgress ? [{ id: "progress", label: "Progress" }] : []),
+              ...(showLearningPlan ? [{ id: "learningPlan", label: "Learning Plan" }] : []),
             ]}
             value={activeTab}
             onValueChange={(id) => setActiveTab(id as TabId)}
@@ -903,7 +906,7 @@ export default function MockInterviewPage() {
                 </div>
               )}
 
-              {(insights || pastSessions.some((s) => s.status === "completed")) && (
+              {!showLearningPlan && (insights || pastSessions.some((s) => s.status === "completed")) && (
                 <div className="mt-8">
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">Your learning plan</p>
@@ -977,15 +980,26 @@ export default function MockInterviewPage() {
               </div>
               <FeedbackBody feedback={feedback} />
 
-              {insightsError && <p className="mb-2 text-xs text-red-400">{insightsError}</p>}
+              {showLearningPlan ? (
+                <button
+                  onClick={() => setActiveTab("learningPlan")}
+                  className="w-full py-2.5 mb-3 rounded-lg border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 text-sm font-medium transition-colors"
+                >
+                  View my learning plan
+                </button>
+              ) : (
+                <>
+                {insightsError && <p className="mb-2 text-xs text-red-400">{insightsError}</p>}
 
-              <button
-                onClick={handleGenerateInsights}
-                disabled={insightsLoading}
-                className="w-full py-2.5 mb-3 rounded-lg border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 text-sm font-medium transition-colors disabled:opacity-50"
-              >
-                {insightsLoading ? "Updating your learning plan…" : "Update my learning plan"}
-              </button>
+                <button
+                  onClick={handleGenerateInsights}
+                  disabled={insightsLoading}
+                  className="w-full py-2.5 mb-3 rounded-lg border border-purple-500/30 text-purple-300 hover:bg-purple-500/10 text-sm font-medium transition-colors disabled:opacity-50"
+                >
+                  {insightsLoading ? "Updating your learning plan…" : "Update my learning plan"}
+                </button>
+                </>
+              )}
 
               <button
                 onClick={() => resetToSetup("interview")}
@@ -1041,6 +1055,9 @@ export default function MockInterviewPage() {
               ),
               ...(showProgress
                 ? { progress: <ProgressPanel active={activeTab === "progress"} /> }
+                : {}),
+              ...(showLearningPlan
+                ? { learningPlan: <LearningPlanPanel active={activeTab === "learningPlan"} /> }
                 : {}),
             }}
           />
