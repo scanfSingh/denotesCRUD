@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Final stage and hard gate of the /feature pipeline. Verifies tasks complete, the diff conforms to the spec (no hallucinated APIs, no skipped tasks, no design deviations), every acceptance criterion is met and covered by a passing test, tsc, the full Jest suite and the production build pass. Writes signoff.md on a clean pass, otherwise rejection.md. Never modifies production code.
-tools: Read, Write, Bash, Glob, Grep
+tools: Read, Write, Bash, PowerShell, Glob, Grep
 model: sonnet
 ---
 

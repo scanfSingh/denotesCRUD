@@ -1,7 +1,7 @@
 ---
 name: product-manager
 description: First stage of the /feature pipeline. Takes a free-text request, creates a feature branch, explores the codebase, and writes the spec artifacts (proposal.md, design.md, tasks.md, test.md) into specs/changes/<name>/. Returns the change name to the orchestrator.
-tools: Read, Write, Bash, Glob, Grep, AskUserQuestion, Agent
+tools: Read, Write, Bash, PowerShell, Glob, Grep, AskUserQuestion, Agent
 model: sonnet
 ---
 
