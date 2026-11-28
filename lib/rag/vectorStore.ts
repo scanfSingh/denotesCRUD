@@ -23,6 +23,17 @@
 import { Index } from "@upstash/vector";
 import { ragConfig } from "./config";
 import type { RagChunk } from "./chunker";
+import { logError } from "@/lib/logger";
+
+/** Log an Upstash failure with provider + operation, then re-throw. */
+async function withUpstashLogging<T>(operation: string, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    logError("provider/upstash-vector", err, { provider: "upstash-vector", operation });
+    throw err;
+  }
+}
 
 export interface RagMetadata {
   sourceUrl: string;
@@ -85,7 +96,7 @@ export async function storeChunks(chunks: RagChunk[], namespace?: string): Promi
 
   for (let i = 0; i < records.length; i += UPSERT_BATCH_SIZE) {
     const batch = records.slice(i, i + UPSERT_BATCH_SIZE);
-    await index.upsert(batch);
+    await withUpstashLogging("upsert", () => index.upsert(batch));
   }
 
   return records.length;
@@ -104,12 +115,14 @@ export async function retrieve(
   namespace?: string
 ): Promise<RetrievedChunk[]> {
   const index = scopedIndex(namespace);
-  const results = await index.query({
-    data: query,
-    topK,
-    includeMetadata: true,
-    includeData: true,
-  });
+  const results = await withUpstashLogging("query", () =>
+    index.query({
+      data: query,
+      topK,
+      includeMetadata: true,
+      includeData: true,
+    })
+  );
 
   return results.map((r) => ({
     text: (r.data as string) || "",
@@ -146,7 +159,7 @@ export async function vectorStoreStats(namespace?: string) {
   // info()/describe() - only the base index does, returning a
   // `namespaces` breakdown alongside the index-wide totals. So we
   // always call info() on the base index and pick out the right slice.
-  const info = await getVectorIndex().info();
+  const info = await withUpstashLogging("info", () => getVectorIndex().info());
 
   if (!namespace) {
     return { vectorCount: info.vectorCount, pendingVectorCount: info.pendingVectorCount };
@@ -166,5 +179,5 @@ export async function vectorStoreStats(namespace?: string) {
  */
 export async function resetVectorStore(namespace?: string): Promise<void> {
   const index = scopedIndex(namespace);
-  await index.reset();
+  await withUpstashLogging("reset", () => index.reset());
 }

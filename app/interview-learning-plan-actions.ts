@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUserId, getTopics } from "./actions";
+import { logError } from "@/lib/logger";
 import { featureFlags } from "@/lib/featureFlags";
 import {
   getCompletedInterviewFeedbacks,
@@ -61,15 +62,17 @@ async function attachUserTopics(items: PlanItem[]): Promise<LearningPlanItemView
       return m ? { ...i, matchedTopic: m } : i;
     });
   } catch (error) {
-    console.error("[interview-learning-plan-actions] topic matching failed:", error);
+    logError("action/attachUserTopics", error);
     return items;
   }
 }
 
 export async function getMyLearningPlan(): Promise<MyLearningPlan> {
+  let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.learningPlan) return EMPTY_PLAN;
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return EMPTY_PLAN;
 
     const [doc, completedSessionCount] = await Promise.all([
@@ -90,7 +93,7 @@ export async function getMyLearningPlan(): Promise<MyLearningPlan> {
       stale: isPlanStale(completedSessionCount, doc.basedOnSessionCount),
     };
   } catch (error) {
-    console.error("[interview-learning-plan-actions] getMyLearningPlan failed:", error);
+    logError("action/getMyLearningPlan", error, { userId: logUserId });
     return EMPTY_PLAN;
   }
 }
@@ -100,11 +103,13 @@ export type GenerateLearningPlanResult =
   | { success: false; error: string };
 
 export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResult> {
+  let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.learningPlan) {
       return { success: false, error: "The learning plan is disabled" };
     }
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const sessions = await getCompletedInterviewFeedbacks(userId);
@@ -144,7 +149,7 @@ export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResu
       stale: false,
     };
   } catch (error) {
-    console.error("[interview-learning-plan-actions] generateMyLearningPlan failed:", error);
+    logError("action/generateMyLearningPlan", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to generate your learning plan",
@@ -156,11 +161,13 @@ export async function setLearningPlanItemDone(
   topicKey: string,
   done: boolean
 ): Promise<{ success: boolean; error?: string }> {
+  let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.learningPlan) {
       return { success: false, error: "The learning plan is disabled" };
     }
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const key = normalizeTopicKey(topicKey);
@@ -169,7 +176,7 @@ export async function setLearningPlanItemDone(
     const matched = await setInsightItemDone(userId, key, Boolean(done));
     return matched ? { success: true } : { success: false, error: "Plan item not found" };
   } catch (error) {
-    console.error("[interview-learning-plan-actions] setLearningPlanItemDone failed:", error);
+    logError("action/setLearningPlanItemDone", error, { userId: logUserId });
     return { success: false, error: "Failed to update the plan item" };
   }
 }

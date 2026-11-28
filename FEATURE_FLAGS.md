@@ -106,3 +106,6 @@ if (isFeatureEnabled("audioNotes", "aiProcessing")) {
 }
 ```
 
+## Logging
+
+Server logging is controlled by the server-only `LOG_LEVEL` env var rather than a feature flag. See [LOGGING.md](./LOGGING.md).

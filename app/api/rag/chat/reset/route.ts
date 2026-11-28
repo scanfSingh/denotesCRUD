@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { clearSession } from "@/lib/rag/history";
+import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
 
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
     await clearSession(userId, sessionId);
     return NextResponse.json({ status: "ok" });
   } catch (error) {
-    console.error("[api/rag/chat/reset] Error:", error);
+    logError("api/rag/chat/reset", error, { status: 500 });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

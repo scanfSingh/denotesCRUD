@@ -1,6 +1,7 @@
 "use server";
 
 import { isCurrentUserAdmin, getCurrentUserId } from "./actions";
+import { logError } from "@/lib/logger";
 import { ingestUrls, ingestUserContent, type IngestSummary } from "@/lib/rag/ingest";
 import { resetVectorStore, vectorStoreStats, userNamespace } from "@/lib/rag/vectorStore";
 import { ragConfig } from "@/lib/rag/config";
@@ -54,7 +55,7 @@ export async function adminIngestRagUrls(
     const summary = await ingestUrls(cleaned);
     return { success: true, summary };
   } catch (error) {
-    console.error("[rag-actions] adminIngestRagUrls failed:", error);
+    logError("action/adminIngestRagUrls", error);
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to ingest URLs",
@@ -74,7 +75,7 @@ export async function adminResetRagKnowledgeBase(): Promise<
     await resetVectorStore();
     return { success: true };
   } catch (error) {
-    console.error("[rag-actions] adminResetRagKnowledgeBase failed:", error);
+    logError("action/adminResetRagKnowledgeBase", error);
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to reset knowledge base",
@@ -119,8 +120,10 @@ export async function getMyRagStats(): Promise<MyRagStats> {
 export async function syncMyNotesToRag(): Promise<
   { success: true; summary: IngestSummary } | { success: false; error: string }
 > {
+  let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
@@ -128,7 +131,7 @@ export async function syncMyNotesToRag(): Promise<
     const summary = await ingestUserContent(userId);
     return { success: true, summary };
   } catch (error) {
-    console.error("[rag-actions] syncMyNotesToRag failed:", error);
+    logError("action/syncMyNotesToRag", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to sync your notes",

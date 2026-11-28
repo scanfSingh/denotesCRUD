@@ -1,6 +1,7 @@
 "use server";
 
 import { getCurrentUserId, getTopics } from "./actions";
+import { logError } from "@/lib/logger";
 import { featureFlags } from "@/lib/featureFlags";
 import { getCompletedSessionScores } from "@/lib/interview/store";
 import { getAnswerScoresForUser, getAnswerScoresForTopic } from "@/lib/interview/answerScoreStore";
@@ -25,9 +26,11 @@ import { generateRevisionTip } from "@/lib/interview/revisionTipGenerator";
 export type { ProgressView };
 
 export async function getMyInterviewProgress(): Promise<ProgressView> {
+  let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.progressTracking) return EMPTY_PROGRESS;
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return EMPTY_PROGRESS;
 
     const [sessions, answers, userTopics] = await Promise.all([
@@ -43,7 +46,7 @@ export async function getMyInterviewProgress(): Promise<ProgressView> {
     );
     return { ...view, suggestions };
   } catch (error) {
-    console.error("[interview-progress-actions] getMyInterviewProgress failed:", error);
+    logError("action/getMyInterviewProgress", error, { userId: logUserId });
     return EMPTY_PROGRESS;
   }
 }
@@ -53,11 +56,13 @@ export type RevisionTipResult =
   | { success: false; error: string };
 
 export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult> {
+  let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.progressTracking) {
       return { success: false, error: "Progress tracking is disabled" };
     }
     const userId = await getCurrentUserId();
+    logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
 
     const label = String(topic ?? "").trim().slice(0, MAX_TOPIC_LENGTH);
@@ -77,7 +82,7 @@ export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult
     });
     return { success: true, tip };
   } catch (error) {
-    console.error("[interview-progress-actions] getMyRevisionTip failed:", error);
+    logError("action/getMyRevisionTip", error, { userId: logUserId });
     return {
       success: false,
       error: error instanceof Error ? error.message : "Failed to generate a tip",

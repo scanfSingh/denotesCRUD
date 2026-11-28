@@ -11,6 +11,7 @@
  */
 import OpenAI from "openai";
 import { interviewConfig } from "./config";
+import { logError, logWarn } from "@/lib/logger";
 
 export interface InterviewTurn {
   question: string;
@@ -190,9 +191,9 @@ export async function generateInterviewTurn(
       if (raw) return parseResult(raw);
     } catch (err) {
       if (err instanceof GeminiQuotaError) {
-        console.warn("[interview/generator] Gemini quota/rate-limit hit, falling back to Groq:", err.message);
+        logWarn("lib/interview/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       } else {
-        console.error("[interview/generator] Gemini generation failed, falling back to Groq:", err);
+        logError("lib/interview/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       }
     }
   }
@@ -203,7 +204,7 @@ export async function generateInterviewTurn(
       if (raw) return parseResult(raw);
       throw new Error("Empty response from Groq");
     } catch (err) {
-      console.error("[interview/generator] Groq generation failed:", err);
+      logError("lib/interview/generator", err, { provider: "groq", operation: "generate" });
       throw new Error(
         "Could not reach Gemini or Groq to continue the interview. Check GEMINI_API_KEY/GROQ_API_KEY and try again."
       );

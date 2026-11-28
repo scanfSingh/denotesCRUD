@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isCurrentUserAdmin } from "@/app/actions";
 import { vectorStoreStats } from "@/lib/rag/vectorStore";
 import { ragConfig } from "@/lib/rag/config";
+import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
 
@@ -30,7 +31,7 @@ export async function GET() {
     const stats = await vectorStoreStats();
     return NextResponse.json({ status: "ok", configured, ...stats });
   } catch (error) {
-    console.error("[api/rag/health] Error:", error);
+    logError("api/rag/health", error, { status: 500 });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

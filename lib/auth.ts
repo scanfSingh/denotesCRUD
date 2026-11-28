@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import client from "./mongodb";
 import bcrypt from "bcryptjs";
+import { logError } from "@/lib/logger";
 
 export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET || "your-secret-key-change-in-production",
@@ -56,7 +57,7 @@ export const authOptions = {
             emailVerified: user.emailVerified || false,
           };
         } catch (error) {
-          console.error("Auth error:", error);
+          logError("lib/auth/authorize", error, { operation: "credentials-authorize" });
           return null;
         }
       },
@@ -121,7 +122,7 @@ export const authOptions = {
             user.id = existingUser._id.toString();
           }
         } catch (error) {
-          console.error("Error handling Google sign in:", error);
+          logError("lib/auth/signIn", error, { operation: "google-signin" });
           return false;
         }
       }

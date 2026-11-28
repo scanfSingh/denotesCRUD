@@ -11,6 +11,7 @@
 import OpenAI from "openai";
 import { ragConfig } from "./config";
 import type { RetrievedChunk } from "./vectorStore";
+import { logError, logWarn } from "@/lib/logger";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -130,9 +131,9 @@ export async function generateAnswer(
       if (answer) return answer;
     } catch (err) {
       if (err instanceof GeminiQuotaError) {
-        console.warn("[rag/generator] Gemini quota/rate-limit hit, falling back to Groq:", err.message);
+        logWarn("lib/rag/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       } else {
-        console.error("[rag/generator] Gemini generation failed, falling back to Groq:", err);
+        logError("lib/rag/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       }
     }
   }
@@ -142,7 +143,7 @@ export async function generateAnswer(
       const answer = await generateWithGroq(question, contextBlock, history);
       return answer || "I couldn't generate a response.";
     } catch (err) {
-      console.error("[rag/generator] Groq generation failed:", err);
+      logError("lib/rag/generator", err, { provider: "groq", operation: "generate" });
       throw new Error(
         "Could not reach Gemini or Groq to generate an answer. Check GEMINI_API_KEY/GROQ_API_KEY and try again."
       );

@@ -8,6 +8,7 @@ import { fetchUrls } from "./loader";
 import { loadUserContent } from "./notesLoader";
 import { chunkDocuments } from "./chunker";
 import { storeChunks, resetVectorStore, userNamespace } from "./vectorStore";
+import { logError } from "@/lib/logger";
 
 export interface IngestSummary {
   requested: number;
@@ -82,7 +83,7 @@ export function scheduleUserContentReindex(userId: string): void {
     try {
       await ingestUserContent(userId);
     } catch (err) {
-      console.error(`[rag/ingest] Background re-index failed for user ${userId}:`, err);
+      logError("lib/rag/ingest", err, { userId, operation: "background-reindex" });
     }
   });
 }
