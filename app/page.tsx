@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
-import { testDatabaseConnection, getSharedTopics, getPublishedBlogPosts, type SharedTopic, type Topic, type BlogPost } from "./actions";
+import { testDatabaseConnection, getSharedTopics, type SharedTopic, type Topic } from "./actions";
 import Navigation from "./components/Navigation";
 import { useFeatureFlags } from "./components/FeatureFlagsProvider";
 import RagChatMainStage from "./components/RagChatMainStage";
@@ -15,8 +15,6 @@ export default function Home() {
   const [sharedTopics, setSharedTopics] = useState<SharedTopic[]>([]);
   const [loadingShared, setLoadingShared] = useState(false);
   const [selectedTopic, setSelectedTopic] = useState<Topic | null>(null);
-  const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
-  const [loadingBlogs, setLoadingBlogs] = useState(false);
   // Fed from MongoDB via the root layout + FeatureFlagsProvider - see
   // app/components/FeatureFlagsProvider.tsx.
   const flags = useFeatureFlags();
@@ -30,20 +28,7 @@ export default function Home() {
       setLoading(false);
     }
     checkConnection();
-    loadBlogPosts();
   }, []);
-
-  const loadBlogPosts = async () => {
-    setLoadingBlogs(true);
-    try {
-      const posts = await getPublishedBlogPosts();
-      setBlogPosts(posts);
-    } catch (err) {
-      console.error("Failed to load blog posts:", err);
-    } finally {
-      setLoadingBlogs(false);
-    }
-  };
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -112,7 +97,7 @@ export default function Home() {
     return acc;
   }, {} as { [key: string]: { name: string; shares: SharedTopic[]; topics: Topic[] } });
 
-  const renderTopicCard = (topic: Topic, index: number) => {
+  const renderTopicCard = (topic: Topic) => {
     const sharer = sharedTopics.find((st) =>
       st.topics?.some((t) => t._id === topic._id)
     );
@@ -121,8 +106,17 @@ export default function Home() {
     return (
       <div
         key={topic._id}
+        role="button"
+        tabIndex={0}
+        aria-expanded={isSelected}
         onClick={() => setSelectedTopic(isSelected ? null : topic)}
-        className={`group rounded-xl border transition-all duration-200 cursor-pointer overflow-hidden ${
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setSelectedTopic(isSelected ? null : topic);
+          }
+        }}
+        className={`group rounded-xl border transition-all duration-200 cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
           isSelected
             ? "border-blue-500/60 bg-white/[0.06] shadow-lg shadow-blue-500/10"
             : "border-white/[0.08] bg-white/[0.04] hover:border-blue-500/30 hover:bg-white/[0.06] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
@@ -150,7 +144,7 @@ export default function Home() {
             <span className="text-xs text-slate-500">
               {topic.createdAt && new Date(topic.createdAt).toLocaleDateString()}
             </span>
-            <span className="text-xs font-medium text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity">
+            <span className="text-xs font-medium text-blue-400 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity">
               {isSelected ? "Collapse" : "Expand"}
             </span>
           </div>
@@ -199,7 +193,7 @@ export default function Home() {
       description: "Build a hierarchical knowledge base with nested topics and rich descriptions. Your ideas, structured.",
       color: "from-violet-500 to-purple-500",
       bg: "bg-violet-500/10",
-      text: "text-blue-400",
+      text: "text-violet-400",
     },
     {
       icon: (
@@ -211,7 +205,7 @@ export default function Home() {
       description: "Share your knowledge with friends and colleagues. Learn from shared insights and grow together.",
       color: "from-fuchsia-500 to-pink-500",
       bg: "bg-fuchsia-500/10",
-      text: "text-blue-400",
+      text: "text-fuchsia-400",
     },
     {
       icon: (
@@ -223,7 +217,7 @@ export default function Home() {
       description: "Connect related topics and tasks. Create a web of knowledge that grows with your ideas.",
       color: "from-amber-500 to-orange-500",
       bg: "bg-amber-500/10",
-      text: "text-blue-400",
+      text: "text-amber-400",
     },
     {
       icon: (
@@ -247,7 +241,7 @@ export default function Home() {
       description: "Your data is protected with enterprise-grade security. Your notes stay private, always.",
       color: "from-rose-500 to-red-500",
       bg: "bg-rose-500/10",
-      text: "text-blue-400",
+      text: "text-rose-400",
     },
   ];
 
@@ -276,17 +270,17 @@ export default function Home() {
               <div className="flex flex-col items-center text-center">
                 <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
                   {loading ? (
-                    <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] text-slate-400 text-xs font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse" />
+                    <span role="status" aria-live="polite" className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] text-slate-400 text-xs font-medium">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-500 animate-pulse motion-reduce:animate-none" />
                       Connecting…
                     </span>
                   ) : isConnected ? (
-                    <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 text-blue-400 text-xs font-medium border border-blue-500/20">
+                    <span role="status" aria-live="polite" className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 text-blue-400 text-xs font-medium border border-blue-500/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
                       Connected
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20">
+                    <span role="status" aria-live="polite" className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/10 text-red-400 text-xs font-medium border border-red-500/20">
                       <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
                       Connection failed
                     </span>
@@ -461,7 +455,7 @@ export default function Home() {
                     <Link
                       key={action.href}
                       href={action.href}
-                      className="group flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] transition-all duration-200 hover:border-blue-500/30 hover:bg-white/[0.06] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
+                      className="group flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 motion-reduce:transition-none motion-reduce:hover:translate-y-0 transition-all duration-200 hover:border-blue-500/30 hover:bg-white/[0.06] hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20"
                     >
                       <span className="w-9 h-9 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center group-hover:bg-blue-500/20 transition-colors shrink-0">
                         {action.icon}
@@ -484,7 +478,7 @@ export default function Home() {
                 {loadingShared ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {[0, 1, 2, 3].map((i) => (
-                      <div key={i} className="p-4 rounded-xl border border-white/[0.08] bg-white/[0.04] animate-pulse">
+                      <div key={i} data-testid="shared-skeleton" className="p-4 rounded-xl border border-white/[0.08] bg-white/[0.04] animate-pulse motion-reduce:animate-none">
                         <div className="h-5 w-24 rounded bg-white/[0.06] mb-3" />
                         <div className="h-4 w-full rounded bg-white/[0.06] mb-2" />
                         <div className="h-4 w-2/3 rounded bg-white/[0.06] mb-4" />
@@ -524,7 +518,7 @@ export default function Home() {
                       )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {allSharedTopics.slice(0, 6).map((topic, index) => renderTopicCard(topic, index))}
+                      {allSharedTopics.slice(0, 6).map((topic) => renderTopicCard(topic))}
                     </div>
                   </>
                 )}
@@ -623,12 +617,12 @@ export default function Home() {
             </div>
 
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {features.map((feature, index) => (
+              {features.map((feature) => (
                 <div
-                  key={index}
+                  key={feature.title}
                   className="group p-6 rounded-xl bg-white/[0.04] border border-white/[0.08] hover:border-blue-500/20 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20 transition-all duration-200"
                 >
-                  <div className={`w-12 h-12 rounded-lg ${feature.bg} flex items-center justify-center mb-4 ${feature.text || "text-blue-400"}`}>
+                  <div className={`w-12 h-12 rounded-lg ${feature.bg} flex items-center justify-center mb-4 ${feature.text}`}>
                     {feature.icon}
                   </div>
                   <h3 className="font-semibold text-white mb-2">{feature.title}</h3>
@@ -652,82 +646,24 @@ export default function Home() {
           </section>
         )}
 
-        {/* Blog */}
-        {loadingBlogs ? (
-          <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-            <div className="text-center mb-10">
-              <p className="text-blue-400 font-medium text-xs uppercase tracking-wider mb-2">Blog</p>
-              <h2 className="text-2xl font-bold text-white">Latest posts</h2>
+        {/* Closing CTA - guests only */}
+        {status !== "authenticated" && (
+          <section className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+            <div className="rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-500/[0.08] via-white/[0.03] to-transparent p-8 sm:p-10 text-center">
+              <h2 className="text-2xl sm:text-3xl font-bold text-white mb-3">Ready to bring your notes together?</h2>
+              <p className="text-slate-400 text-sm sm:text-base max-w-md mx-auto mb-6">
+                Create your free account and start capturing notes, tasks and ideas in minutes.
+              </p>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2.5 px-7 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
+              >
+                Get started
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </Link>
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="rounded-xl border border-white/[0.08] bg-white/[0.03] overflow-hidden animate-pulse">
-                  <div className="aspect-[16/10] bg-white/[0.05]" />
-                  <div className="p-4">
-                    <div className="h-4 w-3/4 rounded bg-white/[0.06] mb-3" />
-                    <div className="h-3 w-full rounded bg-white/[0.06] mb-2" />
-                    <div className="h-3 w-1/2 rounded bg-white/[0.06]" />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : blogPosts.length > 0 && (
-          <section className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
-            <div className="text-center mb-10">
-              <p className="text-blue-400 font-medium text-xs uppercase tracking-wider mb-2">Blog</p>
-              <h2 className="text-2xl font-bold text-white">Latest posts</h2>
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {blogPosts.slice(0, 6).map((post) => (
-                <Link
-                  key={post._id}
-                  href={`/blog/${post._id}`}
-                  className="group block rounded-xl border border-white/[0.08] bg-white/[0.03] overflow-hidden hover:border-blue-500/30 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20 transition-all duration-200"
-                >
-                  {post.coverImage ? (
-                    <div className="aspect-[16/10] overflow-hidden">
-                      <img src={post.coverImage} alt={post.title} className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform" />
-                    </div>
-                  ) : (
-                    <div className="aspect-[16/10] bg-white/[0.04] flex items-center justify-center">
-                      <svg className="w-12 h-12 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
-                      </svg>
-                    </div>
-                  )}
-                  <div className="p-4">
-                    {post.tags && post.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mb-2">
-                        {post.tags.slice(0, 2).map((tag, i) => (
-                          <span key={i} className="px-2 py-0.5 text-xs bg-blue-500/10 text-blue-400 rounded">
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <h3 className="font-semibold text-white line-clamp-2 mb-2 group-hover:text-blue-400 transition-colors">{post.title}</h3>
-                    <p className="text-sm text-slate-500 line-clamp-2 mb-3">{post.excerpt}</p>
-                    <div className="flex items-center justify-between text-xs text-slate-500">
-                      <span>{post.authorName}</span>
-                      <span>
-                        {post.publishedAt && new Date(post.publishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
-            </div>
-            {blogPosts.length > 6 && (
-              <div className="text-center mt-8">
-                <Link href="/blog" className="inline-flex items-center gap-2 text-sm font-medium text-blue-400 hover:text-blue-300 transition-colors">
-                  View all posts
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                  </svg>
-                </Link>
-              </div>
-            )}
           </section>
         )}
 
@@ -743,14 +679,12 @@ export default function Home() {
                   <>
                     <Link href="/crud" className="text-slate-400 hover:text-blue-400 transition-colors">Tasks</Link>
                     <Link href="/topics" className="text-slate-400 hover:text-blue-400 transition-colors">Topics</Link>
-                    <Link href="/blog" className="text-slate-400 hover:text-blue-400 transition-colors">Blog</Link>
                     <Link href="/friends" className="text-slate-400 hover:text-blue-400 transition-colors">Friends</Link>
                     <Link href="/shared-topics" className="text-slate-400 hover:text-blue-400 transition-colors">Shared</Link>
                   </>
                 ) : (
                   <>
                     <Link href="/login" className="text-slate-400 hover:text-blue-400 transition-colors">Sign in</Link>
-                    <Link href="/blog" className="text-slate-400 hover:text-blue-400 transition-colors">Blog</Link>
                     <Link href="/app-demo" className="text-slate-400 hover:text-blue-400 transition-colors">Demo</Link>
                   </>
                 )}

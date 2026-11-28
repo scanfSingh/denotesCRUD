@@ -15,4 +15,9 @@ describe("featureFlags", () => {
     expect(typeof merged.interview.video).toBe("boolean");
     expect(flags.mergeWithDefaults({}).interview).toHaveProperty("video");
   });
+
+  it("no longer defines blog flags", () => {
+    expect(flags.featureFlags).not.toHaveProperty("blog");
+    expect(flags.featureFlags.navigation).not.toHaveProperty("blog");
+  });
 });

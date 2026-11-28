@@ -48,12 +48,6 @@ export const featureFlags = {
     tasks: process.env.NEXT_PUBLIC_FF_TASKS !== "false",
   },
 
-  // Blog Features
-  blog: {
-    /** Enable/disable blog feature */
-    enabled: process.env.NEXT_PUBLIC_FF_BLOG !== "false",
-  },
-
   // Social Features
   social: {
     /** Enable friends feature */
@@ -78,7 +72,7 @@ export const featureFlags = {
     forgotPassword: process.env.NEXT_PUBLIC_FF_FORGOT_PASSWORD !== "false",
   },
 
-  // RAG Chat Feature (AI assistant grounded on ingested docs/blog content)
+  // RAG Chat Feature (AI assistant grounded on ingested docs content)
   ragChat: {
     /** Enable the floating chat widget. Off by default since it needs
      * Upstash Vector + OpenAI configured (see RAG_CHAT_SETUP.md). */
@@ -131,9 +125,6 @@ export const featureFlags = {
     /** Show Audio Notes link */
     audioNotes: process.env.NEXT_PUBLIC_FF_NAV_AUDIO_NOTES !== "false",
     
-    /** Show Blog link */
-    blog: process.env.NEXT_PUBLIC_FF_NAV_BLOG !== "false",
-
     /** Show Mock Interview link */
     interview: process.env.NEXT_PUBLIC_FF_NAV_INTERVIEW !== "false",
 

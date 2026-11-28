@@ -5,7 +5,7 @@
  * /api/rag/ingest endpoint.
  *
  * Usage:
- *   node scripts/ingest-rag-content.js https://denotes.co.in/blog https://denotes.co.in/topics-view
+ *   node scripts/ingest-rag-content.js https://denotes.co.in/friends https://denotes.co.in/topics-view
  *   node scripts/ingest-rag-content.js --file urls.txt
  *
  * Env vars (put these in .env.local for local dev, or export them

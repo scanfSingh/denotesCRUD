@@ -13,7 +13,7 @@
  * Upstash Vector supports namespaces - fully isolated partitions within
  * one index. We use this for per-user personal content:
  *   - the default (unnamed) namespace holds the shared/public knowledge
- *     base (docs/blog pages ingested by an admin via /api/rag/ingest)
+ *     base (docs pages ingested by an admin via /api/rag/ingest)
  *   - each user's own notes/topics live in their own namespace, named
  *     via userNamespace(userId), and are never visible to other users
  * Chat retrieval (retrieveForUser) queries both and merges the results,
