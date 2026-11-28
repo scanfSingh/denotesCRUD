@@ -94,7 +94,7 @@ describe("InterviewProgressWidget", () => {
     expect(items[2]).toHaveTextContent("CSS");
     const revise = screen.getByText("Revise next").parentElement!.querySelectorAll("li");
     expect(revise).toHaveLength(3);
-    expect(screen.getByRole("link", { name: /open topic: my sql notes/i })).toHaveAttribute("href", "/topics-view");
+    expect(screen.getByRole("link", { name: /open topic: my sql notes/i })).toHaveAttribute("href", "/topics?mode=view&topicId=t1");
   });
 
   it("shows plan completion with a progressbar", async () => {

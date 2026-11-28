@@ -8,6 +8,7 @@ import {
   setLearningPlanItemDone,
   type MyLearningPlan,
 } from "../interview-learning-plan-actions";
+import { buildTopicsHref } from "@/lib/topics/mode";
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 } as const;
 
@@ -193,7 +194,7 @@ export default function LearningPlanPanel({ active = true }: { active?: boolean 
                       </span>
                     )}
                     {t.matchedTopic && (
-                      <Link href="/topics-view" className="text-xs font-medium text-purple-300 hover:text-purple-200">
+                      <Link href={buildTopicsHref({ mode: "view", topicId: t.matchedTopic.id })} className="text-xs font-medium text-purple-300 hover:text-purple-200">
                         Open topic: {t.matchedTopic.title}
                       </Link>
                     )}

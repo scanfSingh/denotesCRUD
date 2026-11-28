@@ -102,7 +102,7 @@ With the dev server running (`npm run dev`) or against production:
 
 ```bash
 # local
-npm run rag:ingest -- https://denotes.co.in/friends https://denotes.co.in/topics-view
+npm run rag:ingest -- https://denotes.co.in/friends https://denotes.co.in/topics
 
 # or from a file, one URL per line
 npm run rag:ingest -- --file urls.txt

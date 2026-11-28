@@ -21,6 +21,14 @@ describe("featureFlags", () => {
     expect(flags.mergeWithDefaults({}).interview).toHaveProperty("video");
   });
 
+  it("removes navigation.topicsView and keeps topics.viewPage toggleable", () => {
+    expect(flags.featureFlags.navigation).not.toHaveProperty("topicsView");
+    expect(typeof flags.featureFlags.topics.viewPage).toBe("boolean");
+    const paths = flags.listToggleableFlags().map((f) => f.path);
+    expect(paths).toContain("topics.viewPage");
+    expect(paths).not.toContain("navigation.topicsView");
+  });
+
   it("no longer defines blog flags", () => {
     expect(flags.featureFlags).not.toHaveProperty("blog");
     expect(flags.featureFlags.navigation).not.toHaveProperty("blog");

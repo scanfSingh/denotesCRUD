@@ -80,7 +80,7 @@ describe("LearningPlanPanel", () => {
     expect(boxes).toEqual(["Mark done: Docker", "Mark done: Med one", "Mark done: Low one"]);
     expect(screen.getByText("Read docs")).toBeInTheDocument();
     expect(screen.getByText(/3\.5\/10 avg · 4 answers/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Docker notes/ })).toHaveAttribute("href", "/topics-view");
+    expect(screen.getByRole("link", { name: /Docker notes/ })).toHaveAttribute("href", "/topics?mode=view&topicId=t1");
     expect(screen.getByText("0 of 3 done")).toBeInTheDocument();
   });
 

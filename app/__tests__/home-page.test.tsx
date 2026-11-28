@@ -86,6 +86,12 @@ describe("Home page (signed in)", () => {
     mockStatus = "authenticated";
   });
 
+  it("has a Topics tile and no link to the removed /topics-view page", () => {
+    const { container } = render(<Home />);
+    expect(container.querySelector('a[href="/topics-view"]')).toBeNull();
+    expect(container.querySelector('a[href="/topics"]')).not.toBeNull();
+  });
+
   it("toggles topic cards with Enter and Space and exposes aria-expanded", async () => {
     mockGetShared.mockResolvedValue(sharedFixture);
     render(<Home />);
