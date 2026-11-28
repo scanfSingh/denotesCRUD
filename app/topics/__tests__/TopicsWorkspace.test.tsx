@@ -51,7 +51,11 @@ const topics = [
 const subjects = [{ _id: "s1", title: "Math", description: "", color: "#6366f1" }];
 
 const pressed = (name: string) =>
-  screen.getByRole("button", { name }).getAttribute("aria-pressed");
+  within(screen.getByRole("group", { name: "Topics mode" })).getByRole("button", { name }).getAttribute("aria-pressed");
+const newTopicButton = () => screen.findByRole("button", { name: "New topic" });
+const card = (name: string) => screen.getByRole("heading", { name, level: 3 }).closest("button") as HTMLElement;
+const paneEdit = () =>
+  within(screen.getByRole("region", { name: "Selected topic" })).getByRole("button", { name: "Edit" });
 
 beforeEach(() => {
   jest.restoreAllMocks();
@@ -59,7 +63,7 @@ beforeEach(() => {
   mockSearch = "";
   mockViewPage = true;
   window.localStorage.clear();
-  window.scrollTo = jest.fn();
+  Element.prototype.scrollIntoView = jest.fn();
   a.getTopics.mockResolvedValue(topics);
   a.getSubjects.mockResolvedValue(subjects);
   a.getTopic.mockImplementation(async (id: string) => topics.find((t) => t._id === id) ?? null);
@@ -68,7 +72,7 @@ beforeEach(() => {
 describe("TopicsWorkspace mode resolution", () => {
   it("shows a two-option toggle with aria-pressed and defaults to Edit", async () => {
     render(<TopicsWorkspace />);
-    expect(await screen.findByText("New Topic")).toBeInTheDocument();
+    expect(await newTopicButton()).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Topics mode" })).toBeInTheDocument();
     expect(pressed("Edit")).toBe("true");
     expect(pressed("Read-only")).toBe("false");
@@ -77,14 +81,14 @@ describe("TopicsWorkspace mode resolution", () => {
   it("mode=edit opens Edit and mode=view opens Read-only without edit controls", async () => {
     mockSearch = "mode=edit";
     const { unmount } = render(<TopicsWorkspace />);
-    expect(await screen.findByText("New Topic")).toBeInTheDocument();
+    expect(await newTopicButton()).toBeInTheDocument();
     unmount();
 
     mockSearch = "mode=view";
     render(<TopicsWorkspace />);
     await screen.findByRole("heading", { name: "Root A", level: 3 });
     expect(pressed("Read-only")).toBe("true");
-    expect(screen.queryByText("New Topic")).toBeNull();
+    expect(screen.queryByRole("button", { name: "New topic" })).toBeNull();
     expect(screen.queryByRole("button", { name: /add subject/i })).toBeNull();
   });
 
@@ -98,7 +102,7 @@ describe("TopicsWorkspace mode resolution", () => {
 
     window.localStorage.clear();
     render(<TopicsWorkspace />);
-    expect(await screen.findByText("New Topic")).toBeInTheDocument();
+    expect(await newTopicButton()).toBeInTheDocument();
   });
 
   it("URL mode beats the stored preference", async () => {
@@ -125,11 +129,51 @@ describe("TopicsWorkspace mode resolution", () => {
   });
 });
 
+describe("TopicsWorkspace layout", () => {
+  it("renders one header (h1, toggle, search) with no hero, strip or max-w-7xl wrapper in Edit and Read", async () => {
+    const check = (container: HTMLElement) => {
+      expect(container.querySelector(".max-w-7xl")).toBeNull();
+      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Topics");
+      const header = screen.getByRole("banner");
+      expect(within(header).getByRole("group", { name: "Topics mode" })).toBeInTheDocument();
+      expect(within(header).getByLabelText("Search topics")).toBeInTheDocument();
+      expect(header.className).toContain("sticky");
+      expect(screen.queryByText("Topic Manager")).toBeNull();
+      expect(screen.queryByText("Knowledge Base")).toBeNull();
+      expect(screen.queryByText(/Browse only/)).toBeNull();
+    };
+    const first = render(<TopicsWorkspace />);
+    await newTopicButton();
+    check(first.container);
+    first.unmount();
+
+    mockSearch = "mode=view";
+    const second = render(<TopicsWorkspace />);
+    await screen.findByRole("heading", { name: "Root A", level: 3 });
+    check(second.container);
+  });
+
+  it("the toggle shows 'Read' and 'Edit' while 'Read-only' stays the accessible name", async () => {
+    render(<TopicsWorkspace />);
+    await newTopicButton();
+    const group = within(screen.getByRole("group", { name: "Topics mode" }));
+    expect(group.getByRole("button", { name: "Read-only" })).toHaveTextContent(/^Read$/);
+    expect(group.getByRole("button", { name: "Edit" })).toHaveTextContent(/^Edit$/);
+  });
+
+  it("does not leave the loading placeholder behind once the mode is resolved", async () => {
+    render(<TopicsWorkspace />);
+    await newTopicButton();
+    expect(screen.queryByTestId("topics-mode-loading")).toBeNull();
+  });
+});
+
 describe("TopicsWorkspace toggle", () => {
   it("replaces the URL (not push), keeps other params, and stores the choice", async () => {
     mockSearch = "foo=bar";
     render(<TopicsWorkspace />);
-    await screen.findByText("New Topic");
+    await newTopicButton();
     fireEvent.click(screen.getByRole("button", { name: "Read-only" }));
     expect(mockReplace).toHaveBeenCalledWith("/topics?foo=bar&mode=view", { scroll: false });
     expect(mockPush).not.toHaveBeenCalled();
@@ -146,7 +190,7 @@ describe("TopicsWorkspace toggle", () => {
       throw new Error("denied");
     });
     render(<TopicsWorkspace />);
-    await screen.findByText("New Topic");
+    await newTopicButton();
     fireEvent.click(screen.getByRole("button", { name: "Read-only" }));
     await screen.findByRole("heading", { name: "Root A", level: 3 });
     expect(mockReplace).toHaveBeenCalled();
@@ -154,11 +198,11 @@ describe("TopicsWorkspace toggle", () => {
 
   it("keeps the search text across a toggle", async () => {
     render(<TopicsWorkspace />);
-    await screen.findByText("New Topic");
-    fireEvent.change(screen.getByPlaceholderText("Search topics..."), { target: { value: "Loose" } });
+    await newTopicButton();
+    fireEvent.change(screen.getByLabelText("Search topics"), { target: { value: "Loose" } });
     fireEvent.click(screen.getByRole("button", { name: "Read-only" }));
     await screen.findByRole("heading", { name: "Loose C", level: 3 });
-    expect(screen.getByPlaceholderText("Search topics...")).toHaveValue("Loose");
+    expect(screen.getByLabelText("Search topics")).toHaveValue("Loose");
     expect(screen.queryByRole("heading", { name: "Root A", level: 3 })).toBeNull();
   });
 
@@ -174,10 +218,10 @@ describe("TopicsWorkspace toggle", () => {
   it("keeps the selected topic across a toggle", async () => {
     mockSearch = "mode=view";
     render(<TopicsWorkspace />);
-    const heading = await screen.findByRole("heading", { name: "Loose C", level: 3 });
-    fireEvent.click(heading);
-    fireEvent.click(within(heading.closest("div.group") as HTMLElement).getByRole("button", { name: "Edit" }));
-    expect(await screen.findByRole("heading", { name: "Loose C", level: 2 })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Loose C", level: 3 });
+    fireEvent.click(card("Loose C"));
+    fireEvent.click(paneEdit());
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Loose C"));
   });
 });
 
@@ -185,26 +229,26 @@ describe("TopicsWorkspace Edit action and deep links", () => {
   it("the Read-only card Edit action replaces the URL with mode=edit&topicId and shows Edit mode", async () => {
     mockSearch = "mode=view";
     render(<TopicsWorkspace />);
-    const heading = await screen.findByRole("heading", { name: "Root A", level: 3 });
-    fireEvent.click(heading);
-    fireEvent.click(within(heading.closest("div.group") as HTMLElement).getByRole("button", { name: "Edit" }));
+    await screen.findByRole("heading", { name: "Root A", level: 3 });
+    fireEvent.click(card("Root A"));
+    fireEvent.click(paneEdit());
     expect(mockReplace).toHaveBeenCalledWith("/topics?mode=edit&topicId=t1", { scroll: false });
-    expect(await screen.findByRole("heading", { name: "Root A", level: 2 })).toBeInTheDocument();
-    const group = screen.getByRole("group", { name: "Topics mode" });
-    expect(within(group).getByRole("button", { name: "Edit" })).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    expect(pressed("Edit")).toBe("true");
   });
 
   it("topicId deep link selects the topic in Edit mode", async () => {
     mockSearch = "topicId=t2";
     render(<TopicsWorkspace />);
-    expect(await screen.findByRole("heading", { name: "Child B", level: 2 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Child B"));
   });
 
   it("topicId deep link selects and scrolls in Read-only mode", async () => {
     mockSearch = "mode=view&topicId=t2";
     render(<TopicsWorkspace />);
     await screen.findByRole("heading", { name: "Child B", level: 3 });
-    await waitFor(() => expect(window.scrollTo).toHaveBeenCalled());
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
+    expect(screen.getByRole("region", { name: "Selected topic" })).toBeInTheDocument();
   });
 
   it("an unknown topicId is ignored without error in both modes", async () => {
@@ -215,27 +259,27 @@ describe("TopicsWorkspace Edit action and deep links", () => {
     mockSearch = "mode=view&topicId=nope";
     render(<TopicsWorkspace />);
     await screen.findByRole("heading", { name: "Root A", level: 3 });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("action=new opens Edit mode with the create form, even if view is stored", async () => {
     window.localStorage.setItem("denotes.topics.mode", "view");
     mockSearch = "action=new";
     render(<TopicsWorkspace />);
-    expect(await screen.findByRole("heading", { name: "Create New Topic" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "New topic" })).toBeInTheDocument();
     expect(pressed("Edit")).toBe("true");
   });
 
   it("action=new opens the form only once (not again after toggling away and back)", async () => {
     mockSearch = "action=new";
     render(<TopicsWorkspace />);
-    await screen.findByRole("heading", { name: "Create New Topic" });
+    await screen.findByRole("heading", { name: "New topic" });
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByRole("button", { name: "Read-only" }));
     await screen.findByRole("heading", { name: "Root A", level: 3 });
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    await screen.findByText("New Topic");
-    expect(screen.queryByRole("heading", { name: "Create New Topic" })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Topics mode" })).getByRole("button", { name: "Edit" }));
+    await newTopicButton();
+    expect(screen.queryByRole("heading", { name: "New topic" })).toBeNull();
   });
 });
 
@@ -245,7 +289,7 @@ describe("TopicsWorkspace with the viewPage flag off", () => {
     mockSearch = "mode=view";
     window.localStorage.setItem("denotes.topics.mode", "view");
     render(<TopicsWorkspace />);
-    expect(await screen.findByText("New Topic")).toBeInTheDocument();
+    expect(await newTopicButton()).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Topics mode" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Read-only" })).toBeNull();
   });

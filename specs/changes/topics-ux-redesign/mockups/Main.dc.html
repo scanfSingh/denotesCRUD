@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Topics — Edit mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F9FAFB}
+a{color:#4F46E5;text-decoration:none}a:hover{color:#4338CA}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; background: #F9FAFB; min-height: 920px; display: flex; flex-direction: column">
+
+  <nav aria-label="Main" style="height: 56px; background: #FFFFFF; border-bottom: 1px solid #E5E7EB; display: flex; align-items: center; gap: 24px; padding: 0 24px; flex-wrap: wrap">
+    <a href="#" style="display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; color: #111827">
+      <span style="width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, #4F46E5, #9333EA); display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 14px">d</span>
+      denotes
+    </a>
+    <div style="display: flex; gap: 4px; flex-wrap: wrap">
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Home</a>
+      <a href="#" aria-current="page" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; color: #4F46E5; background: #EEF2FF">Topics</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Shared</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Tasks</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Audio notes</a>
+      <a href="#" style="padding: 8px 12px; border-radius: 8px; font-size: 14px; font-weight: 500; color: #374151">Mock interview</a>
+    </div>
+    <div style="margin-left: auto; width: 32px; height: 32px; border-radius: 50%; background: #E0E7FF; color: #4338CA; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center" aria-label="Your profile">VS</div>
+  </nav>
+
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E5E7EB; padding: 12px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+    <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap">
+      <h1 style="margin: 0; font-size: 22px; font-weight: 700">Topics</h1>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <span style="font-size: 12px; font-weight: 500; color: #4338CA; background: #EEF2FF; padding: 4px 8px; border-radius: 999px">4 subjects</span>
+        <span style="font-size: 12px; font-weight: 500; color: #4338CA; background: #EEF2FF; padding: 4px 8px; border-radius: 999px">38 topics</span>
+        <span style="font-size: 12px; font-weight: 500; color: #4338CA; background: #EEF2FF; padding: 4px 8px; border-radius: 999px">9 root</span>
+        <span style="font-size: 12px; font-weight: 500; color: #4338CA; background: #EEF2FF; padding: 4px 8px; border-radius: 999px">12 linked</span>
+      </div>
+    </div>
+    <div style="flex: 1 1 280px; max-width: 520px; position: relative; margin: 0 auto">
+      <label for="search" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search topics</label>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" style="position: absolute; left: 12px; top: 12px"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+      <input id="search" type="search" placeholder="Search topics and notes" style="width: 100%; box-sizing: border-box; height: 40px; padding: 0 56px 0 36px; border: 1px solid #D1D5DB; border-radius: 10px; font-size: 14px; background: #F9FAFB; color: #111827">
+      <span style="position: absolute; right: 10px; top: 10px; font-size: 11px; color: #4B5563; border: 1px solid #D1D5DB; border-radius: 6px; padding: 2px 6px; background: #FFFFFF">⌘K</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+      <div role="group" aria-label="Mode" style="display: flex; background: #F3F4F6; border-radius: 10px; padding: 3px">
+        <button type="button" aria-pressed="false" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; font-size: 14px; font-weight: 500; color: #4B5563; display: flex; align-items: center; gap: 6px">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Read
+        </button>
+        <button type="button" aria-pressed="true" style="height: 36px; padding: 0 14px; border: 0; border-radius: 8px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(17,24,39,0.12); font-size: 14px; font-weight: 600; color: #4338CA; display: flex; align-items: center; gap: 6px">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path></svg>Edit
+        </button>
+      </div>
+      <button type="button" style="height: 40px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 10px; background: #FFFFFF; font-size: 14px; font-weight: 500; color: #374151; display: flex; align-items: center; gap: 6px">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"></path></svg>Share (2)
+      </button>
+      <button type="button" style="height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: linear-gradient(90deg, #4F46E5, #7C3AED); font-size: 14px; font-weight: 600; color: #FFFFFF; display: flex; align-items: center; gap: 6px">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>New topic
+      </button>
+    </div>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap; align-items: stretch">
+
+    <aside aria-label="Subjects and topic tree" style="flex: 1 1 260px; max-width: 100%; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <section>
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px">
+          <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563">Subjects</h2>
+          <button type="button" aria-label="New subject" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #4B5563; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <button type="button" style="height: 36px; border: 0; border-radius: 8px; background: transparent; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #374151; text-align: left">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #9CA3AF"></span><span style="flex: 1">All topics</span><span style="font-size: 12px; color: #4B5563">38</span>
+          </button>
+          <button type="button" aria-current="true" style="height: 36px; border: 0; border-radius: 8px; background: #EEF2FF; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; color: #3730A3; text-align: left">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #4F46E5"></span><span style="flex: 1">System Design</span><span style="font-size: 12px; color: #4338CA">14</span>
+          </button>
+          <button type="button" style="height: 36px; border: 0; border-radius: 8px; background: transparent; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #374151; text-align: left">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #9333EA"></span><span style="flex: 1">Algorithms</span><span style="font-size: 12px; color: #4B5563">11</span>
+          </button>
+          <button type="button" style="height: 36px; border: 0; border-radius: 8px; background: transparent; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #374151; text-align: left">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #0891B2"></span><span style="flex: 1">Databases</span><span style="font-size: 12px; color: #4B5563">8</span>
+          </button>
+          <button type="button" style="height: 36px; border: 0; border-radius: 8px; background: transparent; padding: 0 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: #374151; text-align: left">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #D97706"></span><span style="flex: 1">Behavioral</span><span style="font-size: 12px; color: #4B5563">5</span>
+          </button>
+        </div>
+      </section>
+
+      <section style="border-top: 1px solid #F3F4F6; padding-top: 16px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px">
+          <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4B5563">System Design · 14</h2>
+          <button type="button" style="border: 0; background: transparent; font-size: 12px; font-weight: 500; color: #4F46E5; padding: 4px 6px">Select all</button>
+        </div>
+        <div role="tree" aria-label="Topics" style="display: flex; flex-direction: column; gap: 1px; font-size: 14px">
+          <div role="treeitem" aria-expanded="true" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-radius: 8px; color: #374151">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg>
+            <input type="checkbox" aria-label="Select Distributed Systems" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Distributed Systems</span><span style="font-size: 12px; color: #4B5563">4</span>
+          </div>
+          <div role="treeitem" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 30px; border-radius: 8px; background: #EEF2FF; color: #3730A3; font-weight: 600">
+            <span style="width: 14px"></span>
+            <input type="checkbox" checked aria-label="Select Caching strategies" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Caching strategies</span>
+            <svg aria-label="Has links" role="img" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"></path></svg>
+          </div>
+          <div role="treeitem" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 30px; border-radius: 8px; color: #374151">
+            <span style="width: 14px"></span>
+            <input type="checkbox" checked aria-label="Select Consistent hashing" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Consistent hashing</span>
+          </div>
+          <div role="treeitem" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 30px; border-radius: 8px; color: #374151">
+            <span style="width: 14px"></span>
+            <input type="checkbox" aria-label="Select Leader election" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Leader election</span>
+          </div>
+          <div role="treeitem" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px 0 30px; border-radius: 8px; color: #374151">
+            <span style="width: 14px"></span>
+            <input type="checkbox" aria-label="Select Message queues" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Message queues</span>
+          </div>
+          <div role="treeitem" aria-expanded="false" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-radius: 8px; color: #374151">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>
+            <input type="checkbox" aria-label="Select Scalability" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Scalability</span><span style="font-size: 12px; color: #4B5563">5</span>
+          </div>
+          <div role="treeitem" aria-expanded="false" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-radius: 8px; color: #374151">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"></path></svg>
+            <input type="checkbox" aria-label="Select API design" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">API design</span><span style="font-size: 12px; color: #4B5563">3</span>
+          </div>
+          <div role="treeitem" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border-radius: 8px; color: #374151">
+            <span style="width: 14px"></span>
+            <input type="checkbox" aria-label="Select Rate limiting" style="width: 15px; height: 15px; accent-color: #4F46E5">
+            <span style="flex: 1">Rate limiting</span>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+      <nav aria-label="Breadcrumb" style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #4B5563; flex-wrap: wrap">
+        <a href="#" style="color: #4B5563">System Design</a><span aria-hidden="true">›</span>
+        <a href="#" style="color: #4B5563">Distributed Systems</a><span aria-hidden="true">›</span>
+        <span style="color: #111827; font-weight: 500">Caching strategies</span>
+        <span style="margin-left: auto; font-size: 12px; color: #4B5563">Unsaved changes</span>
+      </nav>
+
+      <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; display: flex; flex-direction: column; overflow: hidden; flex: 1">
+        <div style="padding: 20px 24px 16px; display: flex; flex-direction: column; gap: 14px; border-bottom: 1px solid #F3F4F6">
+          <label for="title" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Title</label>
+          <input id="title" type="text" value="Caching strategies" style="border: 0; padding: 0; font-size: 28px; font-weight: 700; color: #111827; background: transparent; outline: none">
+          <div style="display: flex; gap: 12px; flex-wrap: wrap">
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: #4B5563">Subject
+              <select style="height: 36px; min-width: 200px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font-size: 14px; color: #111827; background: #FFFFFF"><option>System Design</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 500; color: #4B5563">Parent topic
+              <select style="height: 36px; min-width: 220px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font-size: 14px; color: #111827; background: #FFFFFF"><option>Distributed Systems</option></select>
+            </label>
+          </div>
+        </div>
+
+        <div role="toolbar" aria-label="Formatting" style="display: flex; gap: 2px; padding: 8px 16px; border-bottom: 1px solid #F3F4F6; background: #F9FAFB; flex-wrap: wrap">
+          <button type="button" aria-label="Bold" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; font-weight: 700; font-size: 14px; color: #374151">B</button>
+          <button type="button" aria-label="Italic" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; font-style: italic; font-size: 14px; color: #374151">I</button>
+          <button type="button" aria-label="Heading" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; font-weight: 600; font-size: 13px; color: #374151">H2</button>
+          <button type="button" aria-label="Bulleted list" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle></svg></button>
+          <button type="button" aria-label="Code block" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"></path></svg></button>
+          <button type="button" aria-label="Link" style="width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: #374151; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"></path></svg></button>
+        </div>
+
+        <div style="padding: 20px 24px; font-size: 15px; line-height: 1.65; color: #1F2937; flex: 1; max-width: 760px">
+          <p style="margin: 0 0 12px">Caches trade freshness for latency. Pick the pattern by who owns writes and how stale a read may be.</p>
+          <h3 style="margin: 16px 0 8px; font-size: 17px">Patterns</h3>
+          <ul style="margin: 0 0 12px; padding-left: 20px">
+            <li><strong>Cache-aside</strong>: app reads cache, falls back to DB, then fills the cache.</li>
+            <li><strong>Write-through</strong>: every write goes to cache and DB together.</li>
+            <li><strong>Write-back</strong>: writes land in cache first, flushed to DB later.</li>
+          </ul>
+          <h3 style="margin: 16px 0 8px; font-size: 17px">Eviction</h3>
+          <p style="margin: 0">LRU for general use, LFU for skewed hot keys, TTL to bound staleness.</p>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-top: 1px solid #E5E7EB; background: #FFFFFF; flex-wrap: wrap">
+          <span style="font-size: 12px; color: #4B5563">Last saved 2 min ago</span>
+          <button type="button" style="margin-left: auto; height: 40px; padding: 0 16px; border: 1px solid #D1D5DB; border-radius: 10px; background: #FFFFFF; font-size: 14px; font-weight: 500; color: #374151">Discard</button>
+          <button type="button" style="height: 40px; padding: 0 18px; border: 0; border-radius: 10px; background: #4F46E5; font-size: 14px; font-weight: 600; color: #FFFFFF">Save changes</button>
+        </div>
+      </div>
+    </main>
+
+    <aside aria-label="Topic context" style="flex: 1 1 300px; max-width: 100%; padding: 20px 20px 20px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+      <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Linked topics <span style="color: #4B5563; font-weight: 500">· 3</span></h2>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #F9FAFB">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #0891B2"></span>
+            <a href="#" style="flex: 1; font-size: 14px; color: #111827">Redis data types</a>
+            <button type="button" aria-label="Unlink Redis data types" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6B7280; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #F9FAFB">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #4F46E5"></span>
+            <a href="#" style="flex: 1; font-size: 14px; color: #111827">CDN basics</a>
+            <button type="button" aria-label="Unlink CDN basics" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6B7280; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: #F9FAFB">
+            <span style="width: 8px; height: 8px; border-radius: 2px; background: #9333EA"></span>
+            <a href="#" style="flex: 1; font-size: 14px; color: #111827">LRU cache (LeetCode 146)</a>
+            <button type="button" aria-label="Unlink LRU cache" style="width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6B7280; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+        </div>
+        <label for="linksearch" style="font-size: 12px; font-weight: 500; color: #4B5563">Link another topic</label>
+        <input id="linksearch" type="search" placeholder="Type to find a topic" style="height: 38px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; font-size: 14px">
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Sub-topics <span style="color: #4B5563; font-weight: 500">· 0</span></h2>
+        <p style="margin: 0; font-size: 13px; color: #4B5563">No sub-topics yet.</p>
+        <button type="button" style="align-self: flex-start; height: 36px; padding: 0 12px; border: 1px dashed #A5B4FC; border-radius: 8px; background: #EEF2FF; font-size: 13px; font-weight: 600; color: #4338CA">Add sub-topic</button>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Details</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px">
+          <span style="color: #4B5563">Created</span><span>Oct 12, 2026</span>
+          <span style="color: #4B5563">Updated</span><span>Today</span>
+          <span style="color: #4B5563">Shared with</span><span>2 friends</span>
+        </div>
+        <button type="button" style="align-self: flex-start; height: 36px; padding: 0 12px; border: 1px solid #FECACA; border-radius: 8px; background: #FFFFFF; font-size: 13px; font-weight: 600; color: #B91C1C">Delete topic</button>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":920}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
