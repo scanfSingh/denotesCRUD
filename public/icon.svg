@@ -1,12 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#6366f1"/>
-      <stop offset="50%" style="stop-color:#8b5cf6"/>
-      <stop offset="100%" style="stop-color:#a855f7"/>
+    <linearGradient id="grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#7C3AED"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="108" fill="url(#grad)"/>
-  <text x="256" y="350" font-family="system-ui, -apple-system, BlinkMacSystemFont, sans-serif" font-size="280" font-weight="800" fill="white" text-anchor="middle">d</text>
+  <rect width="64" height="64" rx="14.08" fill="url(#grad)"/>
+  <g transform="translate(32 32) scale(0.8333) translate(-32 -32)">
+    <path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+    <rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"/>
+    <path d="M35 38h10l-5 10z" fill="#FFFFFF"/>
+  </g>
 </svg>
-

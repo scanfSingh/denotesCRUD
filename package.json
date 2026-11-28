@@ -8,6 +8,7 @@
     "start": "next start",
     "download-whisper": "node scripts/download-whisper-model.js",
     "rag:ingest": "node scripts/ingest-rag-content.js",
+    "generate:brand": "node scripts/generate-brand-assets.js",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage"
@@ -57,6 +58,7 @@
     "eslint-config-next": "latest",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
+    "sharp": "^0.34.4",
     "tailwindcss": "^4.1.12",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2"

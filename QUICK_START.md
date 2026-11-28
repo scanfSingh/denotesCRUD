@@ -66,3 +66,13 @@ npx whisper-node download base.en
 npx whisper-node download small.en
 ```
 
+
+## Brand assets
+
+The "denotes" mark geometry lives in `lib/brand/logo.ts` and is rendered by `app/components/Logo.tsx`. The static files (`app/icon.svg`, `app/apple-icon.svg`) are hand-authored from the same numbers. The raster outputs (`public/icons/*.png`, `public/apple-touch-icon.png`, `app/favicon.ico`, `public/favicon.ico`) and `public/icon.svg` are generated and committed. After changing the mark, regenerate them with:
+
+```bash
+npm run generate:brand
+```
+
+The output is deterministic, so a second run leaves `git status` clean.
