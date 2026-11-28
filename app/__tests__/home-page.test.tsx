@@ -48,6 +48,16 @@ beforeEach(() => {
 });
 
 describe("Home page (guest)", () => {
+  it("shows the mark in the hero and in the footer brand", async () => {
+    const { container } = render(<Home />);
+    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+    const hero = screen.getByRole("img", { name: "denotes" });
+    expect(hero).toHaveAttribute("width", "72");
+    const footerSvg = container.querySelector("footer svg");
+    expect(footerSvg).not.toBeNull();
+    expect(footerSvg).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("renders no blog section or link", async () => {
     render(<Home />);
     await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());

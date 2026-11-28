@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
+import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import EmailVerificationBanner from "./EmailVerificationBanner";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
@@ -137,9 +138,11 @@ export default function Navigation() {
         <div className="flex items-center justify-between h-16">
           {/* Logo/Brand */}
           <Link href="/" className="flex items-center gap-2">
-            <span className="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-              denotes
-            </span>
+            <Logo
+              size={32}
+              showWordmark
+              wordmarkClassName="text-2xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 mono:bg-none bg-clip-text text-transparent mono:text-black"
+            />
           </Link>
 
           {/* Desktop Navigation Links */}

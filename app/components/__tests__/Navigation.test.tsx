@@ -37,4 +37,14 @@ describe("Navigation", () => {
       screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/topics-view")
     ).toHaveLength(0);
   });
+
+  it("brand link shows the 32px mark next to the denotes wordmark", () => {
+    render(<Navigation />);
+    const brand = screen.getByRole("link", { name: "denotes" });
+    expect(brand).toHaveAttribute("href", "/");
+    const svg = brand.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg).toHaveAttribute("width", "32");
+    expect(brand).toHaveTextContent("denotes");
+  });
 });

@@ -1,4 +1,8 @@
 import { ImageResponse } from "next/og";
+import { BOWL_PATH, LOGO_COLORS, LOGO_GEOMETRY } from "@/lib/brand/logo";
+
+const geometry = LOGO_GEOMETRY.detailed;
+const LOGO_VIEWBOX_RADIUS_PCT = "22%";
 
 export const runtime = "edge";
 export const alt = "denotes - Your Intelligent Note-Taking Platform";
@@ -57,19 +61,49 @@ export default async function Image() {
             zIndex: 10,
           }}
         >
-          {/* Logo */}
+          {/* Logo: mark tile beside wordmark */}
           <div
             style={{
-              fontSize: 120,
-              fontWeight: 900,
-              background: "linear-gradient(135deg, #8b5cf6 0%, #d946ef 50%, #ec4899 100%)",
-              backgroundClip: "text",
-              color: "transparent",
-              letterSpacing: "-0.05em",
+              display: "flex",
+              alignItems: "center",
               marginBottom: "20px",
             }}
           >
-            denotes
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 160,
+                height: 160,
+                borderRadius: LOGO_VIEWBOX_RADIUS_PCT,
+                background: `linear-gradient(135deg, ${LOGO_COLORS.gradientFrom}, ${LOGO_COLORS.gradientTo})`,
+                marginRight: "32px",
+              }}
+            >
+              <svg width={133} height={133} viewBox="0 0 64 64" fill="none">
+                <path
+                  d={BOWL_PATH}
+                  stroke={LOGO_COLORS.glyph}
+                  strokeWidth={geometry.bowlStrokeWidth}
+                  strokeLinecap="round"
+                />
+                {geometry.body ? <rect {...geometry.body} fill={LOGO_COLORS.glyph} /> : null}
+                {geometry.cap ? <rect {...geometry.cap} fill={LOGO_COLORS.cap} /> : null}
+                <path d={geometry.penPath} fill={LOGO_COLORS.glyph} />
+                {geometry.dot ? <circle {...geometry.dot} fill={LOGO_COLORS.dot} /> : null}
+              </svg>
+            </div>
+            <div
+              style={{
+                fontSize: 120,
+                fontWeight: 900,
+                color: "#ffffff",
+                letterSpacing: "-0.05em",
+              }}
+            >
+              denotes
+            </div>
           </div>
 
           {/* Tagline */}

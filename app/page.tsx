@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { testDatabaseConnection, getSharedTopics, type SharedTopic, type Topic } from "./actions";
+import Logo from "./components/Logo";
 import Navigation from "./components/Navigation";
 import { useFeatureFlags } from "./components/FeatureFlagsProvider";
 import RagChatMainStage from "./components/RagChatMainStage";
@@ -297,6 +298,7 @@ export default function Home() {
                   )}
                 </div>
 
+                <Logo size={72} className="block mx-auto mb-6" />
                 <h1 className="text-6xl sm:text-7xl md:text-8xl font-black tracking-tight mb-5">
                   <span className="bg-gradient-to-r from-blue-300 via-sky-300 to-blue-400 bg-clip-text text-transparent">
                     denotes
@@ -665,9 +667,11 @@ export default function Home() {
         <footer className="relative z-10 border-t border-white/[0.06] mt-16">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <span className="text-lg font-bold bg-gradient-to-r from-blue-400 to-sky-400 bg-clip-text text-transparent">
-                denotes
-              </span>
+              <Logo
+                size={28}
+                showWordmark
+                wordmarkClassName="text-lg font-bold bg-gradient-to-r from-blue-400 to-sky-400 bg-clip-text text-transparent"
+              />
               <div className="flex items-center gap-6 text-sm">
                 {status === "authenticated" ? (
                   <>
