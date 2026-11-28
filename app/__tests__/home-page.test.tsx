@@ -1,10 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import Home from "@/app/page";
-import { getSharedTopics, getSubjects, getTasks, getTopics } from "@/app/actions";
+import { getSharedTopics, getSubjects, getTasks, getTopics, testDatabaseConnection } from "@/app/actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
 import { getMyLearningPlan } from "@/app/interview-learning-plan-actions";
 
-let mockStatus: "authenticated" | "unauthenticated" = "unauthenticated";
+let mockStatus: "authenticated" | "unauthenticated" | "loading" = "unauthenticated";
 
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
@@ -27,7 +27,10 @@ let mockFlags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => ({ ...mockFlags, interview: mockInterviewFlags }),
 }));
-jest.mock("@/app/components/Navigation", () => ({ __esModule: true, default: () => null }));
+jest.mock("@/app/components/Navigation", () => ({
+  __esModule: true,
+  default: () => <div data-testid="global-nav" />,
+}));
 
 const mockGetShared = getSharedTopics as jest.Mock;
 const mockGetTopics = getTopics as jest.Mock;
@@ -69,10 +72,10 @@ const progressFixture = {
 };
 const allFlagsOn = () => ({
   ragChat: { enabled: true },
-  topics: { enabled: true, viewPage: true },
-  notes: { tasks: true },
+  topics: { enabled: true, viewPage: true, sharing: true },
+  notes: { tasks: true, richTextEditor: true },
   audioNotes: { enabled: true },
-  social: { sharedTopics: true },
+  social: { sharedTopics: true, friends: true },
 });
 
 beforeEach(() => {
@@ -88,60 +91,85 @@ beforeEach(() => {
 });
 
 describe("Home page (guest)", () => {
-  it("shows the mark in the hero and in the footer brand", async () => {
+  it("shows the nav logo link and a decorative footer mark", () => {
     const { container } = render(<Home />);
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
-    const hero = screen.getByRole("img", { name: "denotes" });
-    expect(hero).toHaveAttribute("width", "72");
+    expect(screen.getByRole("link", { name: "denotes" })).toHaveAttribute("href", "/");
     const footerSvg = container.querySelector("footer svg");
     expect(footerSvg).not.toBeNull();
     expect(footerSvg).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("renders no blog section or link", async () => {
+  it("has exactly one h1, one Main nav and no global Navigation", () => {
     render(<Home />);
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+    const h1s = screen.getAllByRole("heading", { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveAccessibleName("Your notes, organised and connected.");
+    expect(screen.queryByTestId("global-nav")).toBeNull();
+    expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
+  });
+
+  it("renders no blog section or link", () => {
+    render(<Home />);
     expect(screen.queryByText(/latest posts/i)).toBeNull();
     expect(screen.queryByRole("link", { name: /blog/i })).toBeNull();
   });
 
-  it("shows no interview progress widget and calls no progress actions", async () => {
+  it("shows no interview progress widget and calls no progress actions", () => {
     mockInterviewFlags = { enabled: true, homeProgress: true, progressTracking: true, learningPlan: true };
     render(<Home />);
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
     expect(screen.queryByText("Interview progress")).toBeNull();
     expect(getMyInterviewProgress).not.toHaveBeenCalled();
     expect(getMyLearningPlan).not.toHaveBeenCalled();
   });
 
-  it("gives feature icons different accent colours", () => {
+  it("does not call testDatabaseConnection and shows no status pill or Demo link", () => {
     const { container } = render(<Home />);
-    const classes = Array.from(container.querySelectorAll("div.w-12.h-12")).map(
-      (el) => (el.className.match(/text-[a-z]+-\d+/) || [""])[0]
-    );
-    expect(classes.length).toBeGreaterThan(1);
-    expect(new Set(classes).size).toBeGreaterThan(1);
+    expect(testDatabaseConnection).not.toHaveBeenCalled();
+    expect(screen.queryByText("Connected")).toBeNull();
+    expect(screen.queryByText(/connection failed/i)).toBeNull();
+    expect(screen.queryByRole("link", { name: /demo/i })).toBeNull();
+    expect(container.innerHTML).not.toMatch(/bg-gradient|bg-clip-text|text-transparent|text-slate-500/);
   });
 
-  it("has no assistant content even with ragChat.enabled on, and keeps the other sections", async () => {
+  it("gives feature icons aria-hidden and different accent colours", () => {
+    mockInterviewFlags = { enabled: true, progressTracking: true, learningPlan: true };
     const { container } = render(<Home />);
-    await waitFor(() => expect(screen.getByText("Connected")).toBeInTheDocument());
+    const svgs = Array.from(container.querySelectorAll("li svg"));
+    expect(svgs).toHaveLength(6);
+    svgs.forEach((svg) => expect(svg).toHaveAttribute("aria-hidden", "true"));
+    const colours = svgs.map((el) => (el.getAttribute("class") || "").match(/text-[a-z]+-\d+/)?.[0]);
+    expect(new Set(colours).size).toBeGreaterThan(1);
+  });
+
+  it("has no assistant content even with ragChat.enabled on, and keeps the other sections", () => {
+    const { container } = render(<Home />);
     expect(screen.queryByText(/new: ai assistant/i)).toBeNull();
     expect(screen.queryByText(/ai assistant/i)).toBeNull();
     expect(screen.queryByText(/chat with an ai/i)).toBeNull();
     expect(screen.queryByText(/denotes assistant/i)).toBeNull();
-    expect(screen.getByText(/build your personal knowledge base/i)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /one workspace for notes/i })).toBeInTheDocument();
+    expect(screen.queryByText(/assistant/i)).toBeNull();
+    expect(screen.getByText(/write topics, link related ideas/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Everything for learning in one place" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /ready to bring your notes together/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Task Management" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
     expect(container.querySelector("footer")).not.toBeNull();
   });
 
-  it("shows a closing Get started CTA linking to /login", () => {
+  it("links every Get started and Sign in to /login (4 get-started links)", () => {
+    const { container } = render(<Home />);
+    const started = screen.getAllByRole("link", { name: /get started/i });
+    expect(started).toHaveLength(4);
+    [...started, ...screen.getAllByRole("link", { name: /sign in/i })].forEach((l) =>
+      expect(l).toHaveAttribute("href", "/login")
+    );
+    expect(container.querySelector('a[href*="register"], a[href*="signup"], a[href*="app-demo"]')).toBeNull();
+  });
+
+  it("treats the loading state as a guest and still shows the guest page", () => {
+    mockStatus = "loading";
     render(<Home />);
-    const links = screen.getAllByRole("link", { name: /get started/i });
-    expect(links.length).toBeGreaterThanOrEqual(2);
-    links.forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your notes,");
+    expect(screen.queryByTestId("global-nav")).toBeNull();
   });
 });
 
@@ -155,6 +183,18 @@ describe("Home page (signed in)", () => {
     await screen.findByText("Caching strategies");
     return utils;
   };
+
+  it("keeps the global Navigation and signed-in footer links, without guest content", async () => {
+    const { container } = await open();
+    expect(screen.getByTestId("global-nav")).toBeInTheDocument();
+    const footer = container.querySelector("footer") as HTMLElement;
+    for (const name of ["Tasks", "Topics", "Friends", "Shared"]) {
+      expect(within(footer).getByRole("link", { name })).toBeInTheDocument();
+    }
+    expect(within(footer).queryByRole("link", { name: /sign in/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Everything for learning in one place" })).toBeNull();
+    expect(testDatabaseConnection).not.toHaveBeenCalled();
+  });
 
   it("renders no assistant UI even when ragChat.enabled is on", async () => {
     mockGetShared.mockResolvedValue(sharedFixture);
