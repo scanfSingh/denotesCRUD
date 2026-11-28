@@ -53,7 +53,7 @@ function LoginForm() {
     setGoogleLoading(true);
     setError(null);
     try {
-      await signIn("google", { callbackUrl: "/crud" });
+      await signIn("google", { callbackUrl: "/" });
     } catch (err) {
       setError("Failed to sign in with Google");
       setGoogleLoading(false);
@@ -120,7 +120,7 @@ function LoginForm() {
         setError("Invalid email or password");
         setLoading(false);
       } else {
-        router.push("/crud");
+        router.push("/");
         router.refresh();
       }
     } else {
