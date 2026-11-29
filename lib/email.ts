@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { logger, logError } from "@/lib/logger";
+import { escapeHtml } from "@/lib/security/escapeHtml";
 
 // Create reusable transporter object using Gmail SMTP
 function createTransporter() {
@@ -21,6 +22,32 @@ function createTransporter() {
   });
 }
 
+/**
+ * Escapes a URL for a double-quoted href. Unlike escapeHtml it leaves "&" alone, so query strings stay
+ * byte-identical (a bare "&" is valid in HTML attributes); quotes and angle brackets can never break out.
+ */
+function escapeAttrUrl(url: string): string {
+  return url.replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+const TEXT_ENTITIES: Record<string, string> = {
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&amp;": "&",
+};
+
+/** Plain-text fallback: drop non-content blocks and tags, then decode the entities escapeHtml emits (single pass). */
+function htmlToText(html: string): string {
+  return html
+    .replace(/<(style|head|script)\b[\s\S]*?<\/\1\s*>/gi, "")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(?:lt|gt|quot|#39|amp);/g, (m) => TEXT_ENTITIES[m])
+    .replace(/\n\s*\n+/g, "\n\n")
+    .trim();
+}
+
 export interface EmailOptions {
   to: string;
   subject: string;
@@ -37,7 +64,7 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
       from: `"Denotes App" <${emailFrom}>`,
       to: options.to,
       subject: options.subject,
-      text: options.text || options.html.replace(/<[^>]*>/g, ""), // Plain text fallback
+      text: options.text || htmlToText(options.html), // Plain text fallback
       html: options.html,
     };
 
@@ -75,7 +102,7 @@ export async function sendPasswordResetEmail(
           Click the button below to reset your password:
         </p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${resetUrl}" 
+          <a href="${escapeAttrUrl(resetUrl)}" 
              style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                     color: white; 
                     padding: 15px 30px; 
@@ -91,7 +118,7 @@ export async function sendPasswordResetEmail(
           Or copy and paste this link into your browser:
         </p>
         <p style="font-size: 12px; color: #999; word-break: break-all; background: #fff; padding: 10px; border-radius: 5px; border: 1px solid #e0e0e0;">
-          ${resetUrl}
+          ${escapeHtml(resetUrl)}
         </p>
         <p style="font-size: 14px; color: #666; margin-top: 30px;">
           <strong>This link will expire in 1 hour.</strong>
@@ -123,7 +150,7 @@ export async function sendTopicSharedEmail(
   topicTitles: string[]
 ): Promise<boolean> {
   const subject = `${sharerName} shared topics with you - Denotes`;
-  const topicList = topicTitles.map((t) => `<li style="padding: 8px 0; border-bottom: 1px solid #eee;">${t}</li>`).join("");
+  const topicList = topicTitles.map((t) => `<li style="padding: 8px 0; border-bottom: 1px solid #eee;">${escapeHtml(t)}</li>`).join("");
   
   const html = `
     <!DOCTYPE html>
@@ -137,15 +164,15 @@ export async function sendTopicSharedEmail(
         <h1 style="color: white; margin: 0;">📚 Topics Shared With You</h1>
       </div>
       <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e0e0e0;">
-        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${recipientName},</p>
+        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${escapeHtml(recipientName)},</p>
         <p style="font-size: 16px; margin-bottom: 20px;">
-          <strong>${sharerName}</strong> has shared ${topicTitles.length} topic${topicTitles.length > 1 ? "s" : ""} with you:
+          <strong>${escapeHtml(sharerName)}</strong> has shared ${topicTitles.length} topic${topicTitles.length > 1 ? "s" : ""} with you:
         </p>
         <ul style="background: white; border-radius: 8px; padding: 15px 25px; list-style: none; margin: 20px 0;">
           ${topicList}
         </ul>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${process.env.NEXTAUTH_URL || "http://localhost:3000"}/topics?mode=view&shared=1" 
+          <a href="${escapeAttrUrl(process.env.NEXTAUTH_URL || "http://localhost:3000")}/topics?mode=view&shared=1" 
              style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                     color: white; 
                     padding: 15px 30px; 
@@ -188,15 +215,15 @@ export async function sendFriendRequestEmail(
         <h1 style="color: white; margin: 0;">👋 New Friend Request</h1>
       </div>
       <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e0e0e0;">
-        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${recipientName},</p>
+        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${escapeHtml(recipientName)},</p>
         <p style="font-size: 16px; margin-bottom: 20px;">
-          <strong>${senderName}</strong> wants to connect with you on Denotes!
+          <strong>${escapeHtml(senderName)}</strong> wants to connect with you on Denotes!
         </p>
         <p style="font-size: 14px; color: #666; margin-bottom: 20px;">
           Once you accept, you'll be able to share topics and assign tasks to each other.
         </p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${process.env.NEXTAUTH_URL || "http://localhost:3000"}/friends" 
+          <a href="${escapeAttrUrl(process.env.NEXTAUTH_URL || "http://localhost:3000")}/friends" 
              style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); 
                     color: white; 
                     padding: 15px 30px; 
@@ -241,16 +268,16 @@ export async function sendTaskAssignedEmail(
         <h1 style="color: white; margin: 0;">✅ New Task Assigned</h1>
       </div>
       <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e0e0e0;">
-        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${recipientName},</p>
+        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${escapeHtml(recipientName)},</p>
         <p style="font-size: 16px; margin-bottom: 20px;">
-          <strong>${assignerName}</strong> has assigned you a new task:
+          <strong>${escapeHtml(assignerName)}</strong> has assigned you a new task:
         </p>
         <div style="background: white; border-radius: 8px; padding: 20px; margin: 20px 0; border-left: 4px solid #f59e0b;">
-          <h3 style="margin: 0 0 10px 0; color: #333;">${taskTitle}</h3>
-          ${taskDescription ? `<p style="margin: 0; color: #666; font-size: 14px;">${taskDescription}</p>` : ""}
+          <h3 style="margin: 0 0 10px 0; color: #333;">${escapeHtml(taskTitle)}</h3>
+          ${taskDescription ? `<p style="margin: 0; color: #666; font-size: 14px;">${escapeHtml(taskDescription)}</p>` : ""}
         </div>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${process.env.NEXTAUTH_URL || "http://localhost:3000"}/crud" 
+          <a href="${escapeAttrUrl(process.env.NEXTAUTH_URL || "http://localhost:3000")}/crud" 
              style="background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); 
                     color: white; 
                     padding: 15px 30px; 
@@ -297,7 +324,7 @@ export async function sendVerificationEmail(
         <h1 style="color: white; margin: 0;">📧 Verify Your Email</h1>
       </div>
       <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e0e0e0;">
-        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${name || "there"},</p>
+        <p style="font-size: 16px; margin-bottom: 20px;">Hi ${escapeHtml(name || "there")},</p>
         <p style="font-size: 16px; margin-bottom: 20px;">
           Welcome to <strong>Denotes</strong>! Please verify your email address to complete your registration.
         </p>
@@ -305,7 +332,7 @@ export async function sendVerificationEmail(
           Click the button below to verify your email:
         </p>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${verificationUrl}" 
+          <a href="${escapeAttrUrl(verificationUrl)}" 
              style="background: linear-gradient(135deg, #10b981 0%, #059669 100%); 
                     color: white; 
                     padding: 15px 30px; 
@@ -321,7 +348,7 @@ export async function sendVerificationEmail(
           Or copy and paste this link into your browser:
         </p>
         <p style="font-size: 12px; color: #999; word-break: break-all; background: #fff; padding: 10px; border-radius: 5px; border: 1px solid #e0e0e0;">
-          ${verificationUrl}
+          ${escapeHtml(verificationUrl)}
         </p>
         <p style="font-size: 14px; color: #666; margin-top: 30px;">
           <strong>This link will expire in 24 hours.</strong>

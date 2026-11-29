@@ -183,9 +183,11 @@ export default async function RootLayout({
   return (
     <html lang="en" className={instrumentSans.variable}>
       <head>
+        {/* Allowed raw-HTML sink: jsonLd is a static module-level constant (no user input) and "<" is
+            escaped so the payload can never close the script element. See SECURITY_NOTES.md. */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
         />
       </head>
       <body className={instrumentSans.className}>

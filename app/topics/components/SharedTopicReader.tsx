@@ -3,6 +3,8 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { SharedTopicItem } from "@/lib/topics/shared";
 import { formatTopicDate } from "@/lib/topics/text";
+import SafeHtml from "@/app/components/SafeHtml";
+import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import useIsDesktop from "./useIsDesktop";
 import { BTN_ICON, FOCUS_RING, SECTION_LABEL } from "./styles";
 
@@ -55,11 +57,12 @@ function Notice({ topic }: { topic: SharedTopicItem }) {
 }
 
 function Description({ topic }: { topic: SharedTopicItem }) {
-  const hasDescription = !!topic.description && topic.description !== "<p></p>";
+  const clean = sanitizeHtml(topic.description).trim();
+  const hasDescription = clean !== "" && clean !== "<p></p>";
   return hasDescription ? (
-    <div
+    <SafeHtml
       className="prose dark:prose-invert mt-5 max-w-none text-[17px]! leading-[1.8]!"
-      dangerouslySetInnerHTML={{ __html: topic.description }}
+      html={clean}
     />
   ) : (
     <p className="mt-5 text-sm italic text-gray-600 dark:text-gray-400">No description</p>

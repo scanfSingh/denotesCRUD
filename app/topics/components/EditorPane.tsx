@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import type { Topic, Subject } from "@/app/actions";
 import RichTextEditor from "../../components/RichTextEditor";
+import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { getBreadcrumb, getTopicSubject } from "@/lib/topics/tree";
 import { formatTopicDate } from "@/lib/topics/text";
 import ParentTopicSelector from "./ParentTopicSelector";
@@ -75,6 +76,7 @@ export default function EditorPane({
   const isDesktop = useIsDesktop();
   const infoRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(drawerOpen);
+  const lastEditorHtml = useRef<string | null>(null);
 
   // Return focus to the Info button when the drawer closes.
   useEffect(() => {
@@ -240,8 +242,17 @@ export default function EditorPane({
             className="[&_.ProseMirror]:min-h-[55dvh] [&_.ProseMirror]:text-base"
           >
             <RichTextEditor
-              content={formData.description}
-              onChange={(html) => onChange({ ...formData, description: html })}
+              content={
+                // The editor's own last output round-trips untouched (re-sanitising it would
+                // reformat it and make the editor reset its content on every keystroke).
+                formData.description === lastEditorHtml.current
+                  ? formData.description
+                  : sanitizeHtml(formData.description)
+              }
+              onChange={(html) => {
+                lastEditorHtml.current = html;
+                onChange({ ...formData, description: html });
+              }}
               placeholder="Enter topic description..."
             />
           </div>

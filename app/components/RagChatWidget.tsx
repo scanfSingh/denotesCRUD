@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
 import { useRagChat } from "@/lib/useRagChat";
+import { sanitizeUrl } from "@/lib/security/sanitizeHtml";
 
 /** Other components can open this widget without any shared state by
  * dispatching this event. */
@@ -112,17 +113,24 @@ export default function RagChatWidget() {
                   {m.content}
                   {m.sources && m.sources.length > 0 && (
                     <div className="mt-2 border-t border-black/10 pt-2 text-xs opacity-75 dark:border-white/10">
-                      {m.sources.map((s) => (
-                        <a
-                          key={s.url}
-                          href={s.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="block truncate underline"
-                        >
-                          {s.title || s.url}
-                        </a>
-                      ))}
+                      {m.sources.map((s) => {
+                        const href = sanitizeUrl(s.url);
+                        return href ? (
+                          <a
+                            key={s.url}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block truncate underline"
+                          >
+                            {s.title || s.url}
+                          </a>
+                        ) : (
+                          <span key={s.url} className="block truncate">
+                            {s.title || s.url}
+                          </span>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
