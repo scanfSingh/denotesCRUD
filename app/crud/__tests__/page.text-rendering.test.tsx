@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const EVIL = "<img src=x onerror=alert(1)><script>alert(2)</script>";
 const mockGetTasks = jest.fn();
@@ -24,4 +24,16 @@ it("renders task title and description as literal text, never as markup", async 
   await waitFor(() => expect(screen.getByText(`Desc ${EVIL}`)).toBeInTheDocument());
   expect(screen.getByText(`Title ${EVIL}`)).toBeInTheDocument();
   expect(container.querySelector("img, script, [onerror]")).toBeNull();
+});
+
+it("Assign To option shows name plus masked email, with the user id as value", async () => {
+  const { getFriendsForSharing } = jest.requireMock("../../actions");
+  getFriendsForSharing.mockResolvedValue([{ _id: "u1", name: "Alice", maskedEmail: "j***@gmail.com" }]);
+  mockGetTasks.mockResolvedValue([]);
+  const { container } = render(<CrudPage />);
+  fireEvent.click(await screen.findByRole("button", { name: /Add Task/ }));
+  await waitFor(() => expect(container.querySelector('option[value="u1"]')).not.toBeNull());
+  const option = container.querySelector('option[value="u1"]') as HTMLOptionElement;
+  expect(option.textContent).toBe("Alice (j***@gmail.com)");
+  getFriendsForSharing.mockResolvedValue([]);
 });

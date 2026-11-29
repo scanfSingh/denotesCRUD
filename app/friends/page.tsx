@@ -15,6 +15,7 @@ import {
 } from "../actions";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
+import MaskedEmail from "../components/MaskedEmail";
 
 export default function FriendsPage() {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -248,7 +249,7 @@ export default function FriendsPage() {
                           {friend.name}
                         </p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                          {friend.email}
+                          <MaskedEmail masked={friend.maskedEmail} />
                         </p>
                       </div>
                       <button
@@ -360,7 +361,7 @@ export default function FriendsPage() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by email or name (min 2 characters)..."
+                  placeholder="Search by name or exact email (min 2 characters)..."
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 />
               </div>
@@ -387,7 +388,7 @@ export default function FriendsPage() {
                             {user.name}
                           </p>
                           <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {user.email}
+                            <MaskedEmail masked={user.maskedEmail} />
                           </p>
                         </div>
                         {isFriend ? (

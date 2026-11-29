@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { getFriendsForSharing, shareTopics, type User } from "../actions";
+import MaskedEmail from "./MaskedEmail";
 
 interface ShareTopicsModalProps {
   isOpen: boolean;
@@ -143,7 +144,7 @@ export default function ShareTopicsModal({
                         {user.name}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400">
-                        {user.email}
+                        <MaskedEmail masked={user.maskedEmail} />
                       </p>
                     </div>
                   </label>
