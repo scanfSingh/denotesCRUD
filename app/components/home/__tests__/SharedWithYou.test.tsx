@@ -35,7 +35,7 @@ describe("SharedWithYou", () => {
     const cards = within(region).getAllByRole("listitem");
     expect(cards).toHaveLength(3);
     const first = within(cards[0]).getByRole("link", { name: /kafka basics/i });
-    expect(first).toHaveAttribute("href", "/shared-topics");
+    expect(first).toHaveAttribute("href", "/topics?mode=view&shared=1&topicId=t-1");
     expect(first).toHaveTextContent("PR");
     expect(first).toHaveTextContent("Priya Rao");
     expect(first).toHaveTextContent("3 h ago");
@@ -50,9 +50,9 @@ describe("SharedWithYou", () => {
     expect(screen.getByText("No description")).toBeInTheDocument();
   });
 
-  it("links View all to /shared-topics", () => {
+  it("links View all to the Shared source in Topics", () => {
     render(<SharedWithYou shared={{ status: "ready", data }} onRetry={jest.fn()} />);
-    expect(screen.getByRole("link", { name: /^view all$/i })).toHaveAttribute("href", "/shared-topics");
+    expect(screen.getByRole("link", { name: /^view all$/i })).toHaveAttribute("href", "/topics?mode=view&shared=1");
   });
 
   it("shows the empty state with Find friends and no View all", () => {

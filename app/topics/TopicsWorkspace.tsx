@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
@@ -11,6 +11,7 @@ import {
   resolveMode,
   type TopicsMode,
 } from "@/lib/topics/mode";
+import { SHARED_FILTER } from "@/lib/topics/shared";
 import TopicsModeToggle from "./TopicsModeToggle";
 import TopicsEditView from "./TopicsEditView";
 import TopicsReadView from "./TopicsReadView";
@@ -36,6 +37,7 @@ export default function TopicsWorkspace() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const viewEnabled = featureFlags.topics.viewPage;
+  const sharedEnabled = featureFlags.social.sharedTopics;
 
   const urlMode = searchParams.get("mode");
   const actionParam = searchParams.get("action");
@@ -43,7 +45,9 @@ export default function TopicsWorkspace() {
   // null until the mode is resolved (localStorage is only readable on the client).
   const [mode, setMode] = useState<TopicsMode | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeSubjectFilter, setActiveSubjectFilter] = useState<string | null>(null);
+  const [activeSubjectFilter, setActiveSubjectFilter] = useState<string | null>(() =>
+    sharedEnabled && searchParams.get("shared") === "1" ? SHARED_FILTER : null
+  );
   const [selectedTopicId, setSelectedTopicId] = useState<string | null>(
     () => searchParams.get("topicId") || null
   );
@@ -67,9 +71,33 @@ export default function TopicsWorkspace() {
     const params = new URLSearchParams(searchParams.toString());
     params.set("mode", target);
     if (topicId) params.set("topicId", topicId);
+    // Keep a selected shared topic in the URL so the link stays shareable across mode changes.
+    if (activeSubjectFilter === SHARED_FILTER) {
+      params.set("shared", "1");
+      if (!topicId && selectedTopicId) params.set("topicId", selectedTopicId);
+    } else {
+      params.delete("shared");
+    }
     params.delete("action");
     router.replace(`${pathname}?${params.toString()}`, { scroll: false });
   };
+
+  // Mirror the Shared source in the URL (`shared=1`); dropped for every other source.
+  const firstFilterRender = useRef(true);
+  useEffect(() => {
+    if (firstFilterRender.current) {
+      firstFilterRender.current = false;
+      return;
+    }
+    const params = new URLSearchParams(searchParams.toString());
+    const hasShared = params.get("shared") === "1";
+    const wantsShared = activeSubjectFilter === SHARED_FILTER;
+    if (hasShared === wantsShared) return;
+    if (wantsShared) params.set("shared", "1");
+    else params.delete("shared");
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }, [activeSubjectFilter]);
 
   const modeToggle = viewEnabled ? (
     <TopicsModeToggle mode={mode ?? "edit"} onChange={(next) => changeMode(next)} />
@@ -94,6 +122,7 @@ export default function TopicsWorkspace() {
               onSelectedTopicIdChange={setSelectedTopicId}
               onRequestEdit={(id) => changeMode("edit", id)}
               modeToggle={modeToggle}
+              sharedEnabled={sharedEnabled}
             />
           ) : (
             <TopicsEditView
@@ -106,6 +135,7 @@ export default function TopicsWorkspace() {
               initialAction={pendingAction}
               onActionConsumed={() => setPendingAction(null)}
               modeToggle={modeToggle}
+              sharedEnabled={sharedEnabled}
             />
           )}
         </>

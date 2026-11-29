@@ -14,6 +14,20 @@ function setup(overrides: Partial<React.ComponentProps<typeof InfoDrawer>> = {})
   return { ...h, ...utils };
 }
 
+describe("InfoDrawer shared-with indicator", () => {
+  it("shows who the topic is shared with", () => {
+    setup({ sharedWith: ["Bob", "Cy"] });
+    expect(screen.getByText("Shared with Bob, Cy")).toBeInTheDocument();
+  });
+
+  it("shows nothing when not shared", () => {
+    setup();
+    expect(screen.queryByText(/^Shared with/)).toBeNull();
+    setup({ sharedWith: [] });
+    expect(screen.queryByText(/^Shared with/)).toBeNull();
+  });
+});
+
 describe("InfoDrawer", () => {
   it("is a complementary named Topic info and focuses its heading when opened", () => {
     setup();

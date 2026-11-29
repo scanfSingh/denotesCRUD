@@ -53,7 +53,7 @@ export const featureFlags = {
     /** Enable friends feature */
     friends: process.env.NEXT_PUBLIC_FF_FRIENDS !== "false",
     
-    /** Enable shared topics view */
+    /** Show "Shared with me" in Topics, plus the home section and tile */
     sharedTopics: process.env.NEXT_PUBLIC_FF_SHARED_TOPICS !== "false",
     
     /** Families = separate app; disabled here */
@@ -151,9 +151,6 @@ export const featureFlags = {
     
     /** Show Topics link */
     topics: process.env.NEXT_PUBLIC_FF_NAV_TOPICS !== "false",
-    
-    /** Show Shared Topics link */
-    sharedTopics: process.env.NEXT_PUBLIC_FF_NAV_SHARED !== "false",
     
     /** Show Audio Notes link */
     audioNotes: process.env.NEXT_PUBLIC_FF_NAV_AUDIO_NOTES !== "false",

@@ -59,6 +59,14 @@ describe("topics mode helpers", () => {
       expect(buildTopicsHref({ mode: "edit", topicId: "abc" })).toBe("/topics?mode=edit&topicId=abc");
     });
 
+    it("emits shared=1 between mode and topicId", () => {
+      expect(buildTopicsHref({ mode: "view", shared: true })).toBe("/topics?mode=view&shared=1");
+      expect(buildTopicsHref({ topicId: "x", shared: true, mode: "view" })).toBe(
+        "/topics?mode=view&shared=1&topicId=x"
+      );
+      expect(buildTopicsHref({ mode: "view", shared: false })).toBe("/topics?mode=view");
+    });
+
     it("returns the bare path with no options", () => {
       expect(buildTopicsHref()).toBe("/topics");
       expect(buildTopicsHref({})).toBe("/topics");

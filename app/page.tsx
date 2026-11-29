@@ -46,7 +46,6 @@ export default function Home() {
                 <Link href="/crud" className="text-slate-400 hover:text-blue-400 transition-colors">Tasks</Link>
                 <Link href="/topics" className="text-slate-400 hover:text-blue-400 transition-colors">Topics</Link>
                 <Link href="/friends" className="text-slate-400 hover:text-blue-400 transition-colors">Friends</Link>
-                <Link href="/shared-topics" className="text-slate-400 hover:text-blue-400 transition-colors">Shared</Link>
               </div>
             </div>
           </div>

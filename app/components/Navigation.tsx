@@ -59,9 +59,6 @@ export default function Navigation() {
     if (navFlags.topics && featureFlags.topics.enabled) {
       links.push({ href: "/topics", label: "Topics", icon: "📝" });
     }
-    if (navFlags.sharedTopics && featureFlags.social.sharedTopics) {
-      links.push({ href: "/shared-topics", label: "Shared", icon: "🔗" });
-    }
     if (navFlags.audioNotes && featureFlags.audioNotes.enabled) {
       links.push({ href: "/audio-notes", label: "Audio Notes", icon: "🎤" });
     }

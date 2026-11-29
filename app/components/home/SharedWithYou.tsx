@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import { avatarColor, formatRelativeTime, getInitials, sharedSummary } from "@/lib/home/summary";
 import type { SharedTopic } from "@/app/actions";
+import { buildTopicsHref } from "@/lib/topics/mode";
 import type { SourceStatus } from "./useHomeData";
 
 interface Props {
@@ -27,7 +28,7 @@ export default function SharedWithYou({ shared, onRetry }: Props) {
           Shared with you
         </h2>
         {cards.length > 0 && (
-          <Link href="/shared-topics" className={`ml-auto ${linkCls}`}>
+          <Link href={buildTopicsHref({ mode: "view", shared: true })} className={`ml-auto ${linkCls}`}>
             View all
           </Link>
         )}
@@ -84,7 +85,7 @@ export default function SharedWithYou({ shared, onRetry }: Props) {
           {cards.map((c) => (
             <li key={c.id} className="flex">
               <Link
-                href="/shared-topics"
+                href={buildTopicsHref({ mode: "view", shared: true, topicId: c.id })}
                 className="flex w-full flex-col gap-2.5 p-4 rounded-[14px] border border-slate-800 bg-slate-900 text-slate-50 transition-colors hover:border-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
               >
                 <span className="text-[15px] font-semibold line-clamp-1">{c.title}</span>

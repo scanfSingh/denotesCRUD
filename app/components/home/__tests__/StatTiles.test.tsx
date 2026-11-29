@@ -50,7 +50,7 @@ describe("StatTiles", () => {
     const o = screen.getByRole("link", { name: "Open tasks: 7, 12 done" });
     expect(o).toHaveAttribute("href", "/crud");
     const s = screen.getByRole("link", { name: "Shared with you: 3, from 2 people" });
-    expect(s).toHaveAttribute("href", "/shared-topics");
+    expect(s).toHaveAttribute("href", "/topics?mode=view&shared=1");
     const i = screen.getByRole("link", { name: "Interview average: 7.2 / 10, 6 interviews" });
     expect(i).toHaveAttribute("href", "/mock-interview?tab=progress");
     expect(i).toHaveTextContent("7.2");

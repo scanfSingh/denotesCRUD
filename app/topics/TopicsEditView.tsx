@@ -11,6 +11,7 @@ import {
   unlinkTopics,
   createSubject,
   getSubjects,
+  getSharedTopicsByMe,
   updateSubject,
   deleteSubject,
   type Topic,
@@ -26,6 +27,12 @@ import TopicTree from "./components/TopicTree";
 import EditorPane, { type TopicFormData } from "./components/EditorPane";
 import InfoDrawer from "./components/InfoDrawer";
 import useIsDesktop from "./components/useIsDesktop";
+import SharedTopicList from "./components/SharedTopicList";
+import SharedTopicReader from "./components/SharedTopicReader";
+import { SharedEmpty, SharedError, SharedLoading } from "./components/SharedState";
+import useSharedTopics from "./useSharedTopics";
+import { SHARED_FILTER, filterShared, groupBySharer } from "@/lib/topics/shared";
+import { getAdjacentIds } from "@/lib/topics/navigation";
 import SubjectPanel from "./components/SubjectPanel";
 import SubjectFormModal, { type SubjectFormData } from "./components/SubjectFormModal";
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FOCUS_RING } from "./components/styles";
@@ -33,7 +40,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, CARD, FOCUS_RING } from "./components/style
 export interface TopicsEditViewProps {
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
-  activeSubjectFilter: string | null; // null = all, "unassigned" = no subject, or subjectId
+  activeSubjectFilter: string | null; // null = all, "unassigned" = no subject, "shared" = shared with me, or subjectId
   onActiveSubjectFilterChange: (value: string | null) => void;
   selectedTopicId: string | null;
   onSelectedTopicIdChange: (id: string | null) => void;
@@ -42,6 +49,8 @@ export interface TopicsEditViewProps {
   onActionConsumed?: () => void;
   /** Read/Edit toggle rendered by the workspace, shown in the header. */
   modeToggle?: ReactNode;
+  /** Show the read-only "Shared with me" source (`featureFlags.social.sharedTopics`). */
+  sharedEnabled?: boolean;
 }
 
 const EMPTY_FORM: TopicFormData = { title: "", description: "", parentTopicId: "", subjectId: "" };
@@ -71,6 +80,7 @@ export default function TopicsEditView({
   initialAction = null,
   onActionConsumed,
   modeToggle,
+  sharedEnabled = false,
 }: TopicsEditViewProps) {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -94,6 +104,12 @@ export default function TopicsEditView({
   const isDesktop = useIsDesktop();
   const [ready, setReady] = useState(false);
   const [formKey, setFormKey] = useState(0);
+  // Shared topics are loaded separately, never merged into `topics`, and are never editable.
+  const shared = useSharedTopics(sharedEnabled);
+  const [selectedSharedId, setSelectedSharedId] = useState<string | null>(null);
+  const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(selectedTopicId);
+  const [sharedWithByTopic, setSharedWithByTopic] = useState<Record<string, string[]>>({});
+  const inSharedSource = sharedEnabled && activeSubjectFilter === SHARED_FILTER;
 
   const isDirty = creating
     ? !sameForm(formData, createBaseline)
@@ -122,10 +138,15 @@ export default function TopicsEditView({
     const init = async () => {
       await loadTopicsAndSubjects();
       // Deep link: select the requested topic; unknown or not-owned ids are ignored.
+      // Own topics first; an id that is not owned is checked against the shared list afterwards.
       if (selectedTopicId) {
         try {
           const topic = await getTopic(selectedTopicId);
-          if (topic) openTopic(topic);
+          if (topic) {
+            openTopic(topic);
+            setPendingDeepLink(null);
+            if (activeSubjectFilter === SHARED_FILTER) setActiveSubjectFilter(null);
+          }
         } catch {
           // ignore invalid ids
         }
@@ -133,16 +154,52 @@ export default function TopicsEditView({
       if (initialAction === "new") {
         startCreate(EMPTY_FORM);
         onActionConsumed?.();
+        setPendingDeepLink(null);
       }
       setReady(true);
     };
     init();
   }, []);
 
+  // Resolve a non-owned deep link against the shared list only (server-verified friend shares).
+  useEffect(() => {
+    if (!ready || !pendingDeepLink || shared.status === "loading") return;
+    const target = shared.items.find((t) => t._id === pendingDeepLink);
+    if (target) {
+      setSelectedSharedId(target._id!);
+      if (activeSubjectFilter !== SHARED_FILTER) setActiveSubjectFilter(SHARED_FILTER);
+    }
+    setPendingDeepLink(null);
+  }, [ready, pendingDeepLink, shared.status, shared.items]);
+
   // Keep the workspace's selected topic in sync (after the deep link was applied).
   useEffect(() => {
-    if (ready) onSelectedTopicIdChange(selectedTopic?._id ?? null);
-  }, [ready, selectedTopic]);
+    if (!ready || pendingDeepLink) return;
+    onSelectedTopicIdChange(inSharedSource ? selectedSharedId : selectedTopic?._id ?? selectedSharedId ?? null);
+  }, [ready, pendingDeepLink, selectedTopic, selectedSharedId, inSharedSource]);
+
+  // Names of friends each own topic is shared with, for the Info drawer. Failures are ignored.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const shares = await getSharedTopicsByMe();
+        const map: Record<string, string[]> = {};
+        for (const share of shares) {
+          const names = Object.values(share.sharedWithNames ?? {});
+          for (const id of share.topicIds ?? []) {
+            map[id] = Array.from(new Set([...(map[id] ?? []), ...names]));
+          }
+        }
+        if (!cancelled) setSharedWithByTopic(map);
+      } catch {
+        // indicator is optional
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadTopicsAndSubjects = async (opts: { resetForm?: boolean } = {}) => {
     setLoading(true);
@@ -174,6 +231,7 @@ export default function TopicsEditView({
   };
 
   const openTopic = (topic: Topic) => {
+    setSelectedSharedId(null);
     setSelectedTopic(topic);
     setCreating(false);
     setFormData(toForm(topic));
@@ -316,7 +374,20 @@ export default function TopicsEditView({
   };
 
   // Choosing a subject only filters; the open topic and unsaved edits are left alone.
-  const handleSubjectFilterChange = (value: string | null) => setActiveSubjectFilter(value);
+  const handleSubjectFilterChange = (value: string | null) => {
+    if (value !== SHARED_FILTER) setSelectedSharedId(null);
+    setActiveSubjectFilter(value);
+  };
+
+  // Shared topics only ever open in the read-only reader, never in the editor.
+  const handleSharedClick = (id: string) => {
+    if (id === selectedSharedId) return;
+    if (!confirmDiscard()) return;
+    setSelectedTopic(null);
+    setCreating(false);
+    setFormData(EMPTY_FORM);
+    setSelectedSharedId(id);
+  };
 
   // Breadcrumb subject: leave the open topic and show that subject's panel.
   const handleBreadcrumbSubject = (subjectId: string) => {
@@ -329,7 +400,14 @@ export default function TopicsEditView({
 
   const handleNewTopic = () => {
     if (!confirmDiscard()) return;
-    const subjectId = activeSubjectFilter && activeSubjectFilter !== "unassigned" ? activeSubjectFilter : "";
+    const inShared = activeSubjectFilter === SHARED_FILTER;
+    const subjectId =
+      activeSubjectFilter && activeSubjectFilter !== "unassigned" && !inShared ? activeSubjectFilter : "";
+    // Creating an own topic leaves the Shared source.
+    if (inShared) {
+      setSelectedSharedId(null);
+      setActiveSubjectFilter(null);
+    }
     startCreate({ ...EMPTY_FORM, subjectId });
   };
 
@@ -393,11 +471,18 @@ export default function TopicsEditView({
   const topicTree = buildTree(filteredTopics);
   const counts = countBySubject(topics, subjects, "direct");
   const stats = computeTopicStats(topics, subjects);
+  const filteredShared = filterShared(shared.items, searchQuery);
+  const selectedShared = shared.items.find((t) => t._id === selectedSharedId) ?? null;
+  const { prev: sharedPrevId, next: sharedNextId } = getAdjacentIds(
+    filteredShared.map((t) => t._id!),
+    selectedShared?._id ?? null
+  );
+  const sharedPeople = groupBySharer(shared.items).length;
   const activeSubject =
-    activeSubjectFilter && activeSubjectFilter !== "unassigned"
+    activeSubjectFilter && activeSubjectFilter !== "unassigned" && activeSubjectFilter !== SHARED_FILTER
       ? subjects.find((s) => s._id === activeSubjectFilter) ?? null
       : null;
-  const hideNavigator = navHidden && isDesktop;
+  const hideNavigator = navHidden && isDesktop && !inSharedSource;
   const gridCols = hideNavigator
     ? "lg:grid-cols-[minmax(0,1fr)]"
     : navCollapsed
@@ -406,7 +491,7 @@ export default function TopicsEditView({
 
   const actions = (
     <>
-      {selectedTopicIds.size > 0 && (
+      {selectedTopicIds.size > 0 && !inSharedSource && (
         <button
           type="button"
           onClick={handleShareClick}
@@ -443,7 +528,30 @@ export default function TopicsEditView({
 
   const showEditor = creating || !!selectedTopic;
   const showSubjectPanel = !!activeSubject && !showEditor;
-  const showDrawer = !!selectedTopic && !creating;
+  const showDrawer = !!selectedTopic && !creating && !inSharedSource;
+
+  let sharedNav: ReactNode = null;
+  if (inSharedSource) {
+    sharedNav =
+      shared.status === "loading" ? (
+        <SharedLoading />
+      ) : shared.status === "error" ? (
+        <SharedError onRetry={shared.reload} />
+      ) : shared.items.length === 0 ? (
+        <SharedEmpty />
+      ) : (
+        <>
+          <p className="mb-2 px-1 text-xs text-gray-600 dark:text-gray-400">
+            {`${shared.items.length} shared by ${sharedPeople} ${sharedPeople === 1 ? "person" : "people"}`}
+          </p>
+          {filteredShared.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-600 dark:text-gray-400">No topics found</p>
+          ) : (
+            <SharedTopicList items={filteredShared} selectedId={selectedShared?._id ?? null} onSelect={handleSharedClick} />
+          )}
+        </>
+      );
+  }
 
   // The Expand editor toggle lives in the editor; without one open, bring the navigator back.
   useEffect(() => {
@@ -477,14 +585,21 @@ export default function TopicsEditView({
             collapsed={navCollapsed}
             onCollapsedChange={handleCollapsedChange}
             stats={stats}
-            topicsHeading={{ count: filteredTopics.length }}
-            selectAll={{
-              label: allFilteredSelected ? "Deselect all" : "Select all",
-              onClick: handleSelectAll,
-              visible: filteredTopics.length > 0,
-            }}
+            sharedCount={sharedEnabled ? shared.items.length : undefined}
+            topicsHeading={inSharedSource ? undefined : { count: filteredTopics.length }}
+            selectAll={
+              inSharedSource
+                ? undefined
+                : {
+                    label: allFilteredSelected ? "Deselect all" : "Select all",
+                    onClick: handleSelectAll,
+                    visible: filteredTopics.length > 0,
+                  }
+            }
           >
-            {loading ? (
+            {inSharedSource ? (
+              sharedNav
+            ) : loading ? (
               <div className="flex flex-col items-center justify-center py-10">
                 <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-200 dark:border-indigo-900 border-t-indigo-600" />
                 <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">Loading...</p>
@@ -524,6 +639,7 @@ export default function TopicsEditView({
               onSelectTopic={handleTopicClick}
               onAddSubTopic={handleAddSubTopic}
               onDelete={() => handleDelete(selectedTopic._id!)}
+              sharedWith={sharedWithByTopic[selectedTopic._id!]}
             />
           )}
           <main className="min-w-0 lg:h-full lg:overflow-y-auto">
@@ -534,7 +650,24 @@ export default function TopicsEditView({
               </div>
             )}
 
-            {showSubjectPanel && activeSubject ? (
+            {inSharedSource ? (
+              shared.status === "ready" && shared.items.length === 0 ? (
+                <div className="p-3 md:p-5">
+                  <SharedEmpty variant="main" />
+                </div>
+              ) : (
+                <SharedTopicReader
+                  topic={selectedShared}
+                  sharedTopics={shared.items}
+                  prevId={sharedPrevId}
+                  nextId={sharedNextId}
+                  onPrev={() => sharedPrevId && handleSharedClick(sharedPrevId)}
+                  onNext={() => sharedNextId && handleSharedClick(sharedNextId)}
+                  onClose={() => setSelectedSharedId(null)}
+                  onSelectTopic={handleSharedClick}
+                />
+              )
+            ) : showSubjectPanel && activeSubject ? (
               <div className="p-3 md:p-5">
                 <SubjectPanel
                   subject={activeSubject}

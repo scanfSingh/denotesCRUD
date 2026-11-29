@@ -36,6 +36,29 @@ function Harness(props: Partial<React.ComponentProps<typeof TopicNavigator>> & {
   );
 }
 
+describe("TopicNavigator shared option", () => {
+  const options = () => within(screen.getByLabelText("Subject")).getAllByRole("option").map((o) => o.textContent);
+
+  it("adds Shared with me (n) after Unassigned when sharedCount is given, without touching own counts", () => {
+    render(<Harness sharedCount={3} />);
+    expect(options()).toEqual(["All topics (5)", "Math (3)", "Art (0)", "Unassigned (2)", "Shared with me (3)"]);
+    expect(screen.getByText("2 subjects · 5 topics · 3 root · 1 linked")).toBeInTheDocument();
+  });
+
+  it("omits the option when sharedCount is undefined", () => {
+    render(<Harness />);
+    expect(options().some((o) => /shared/i.test(o ?? ""))).toBe(false);
+  });
+
+  it("selecting it reports the shared filter and hides the subject options menu in Edit", () => {
+    render(<Harness sharedCount={0} onAddSubject={jest.fn()} />);
+    expect(screen.getByRole("button", { name: "Subject options" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "shared" } });
+    expect(screen.getByLabelText("Subject")).toHaveValue("shared");
+    expect(screen.queryByRole("button", { name: "Subject options" })).toBeNull();
+  });
+});
+
 describe("TopicNavigator", () => {
   afterEach(() => {
     // @ts-expect-error restore the jsdom default (no matchMedia)

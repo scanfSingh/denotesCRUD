@@ -12,12 +12,17 @@ import TopicTree from "./components/TopicTree";
 import TopicList from "./components/TopicList";
 import ListControls, { type ReadLayout } from "./components/ListControls";
 import TopicReader from "./components/TopicReader";
+import SharedTopicList from "./components/SharedTopicList";
+import SharedTopicReader from "./components/SharedTopicReader";
+import { SharedEmpty, SharedError, SharedLoading } from "./components/SharedState";
+import useSharedTopics from "./useSharedTopics";
+import { SHARED_FILTER, filterShared, groupBySharer } from "@/lib/topics/shared";
 import { CARD, FOCUS_RING } from "./components/styles";
 
 export interface TopicsReadViewProps {
   searchQuery: string;
   onSearchQueryChange: (value: string) => void;
-  activeSubjectFilter: string | null; // null = all, "unassigned" = no subject, or subjectId
+  activeSubjectFilter: string | null; // null = all, "unassigned" = no subject, "shared" = shared with me, or subjectId
   onActiveSubjectFilterChange: (value: string | null) => void;
   selectedTopicId: string | null;
   onSelectedTopicIdChange: (id: string | null) => void;
@@ -25,17 +30,20 @@ export interface TopicsReadViewProps {
   onRequestEdit: (topicId: string) => void;
   /** Read/Edit toggle rendered by the workspace, shown in the header. */
   modeToggle?: ReactNode;
+  /** Show the "Shared with me" source (`featureFlags.social.sharedTopics`). */
+  sharedEnabled?: boolean;
 }
 
 export default function TopicsReadView({
   searchQuery,
   onSearchQueryChange: setSearchQuery,
   activeSubjectFilter,
-  onActiveSubjectFilterChange: setActiveSubjectFilter,
+  onActiveSubjectFilterChange: setWorkspaceFilter,
   selectedTopicId,
   onSelectedTopicIdChange,
   onRequestEdit,
   modeToggle,
+  sharedEnabled = false,
 }: TopicsReadViewProps) {
   const [topics, setTopics] = useState<Topic[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -48,6 +56,18 @@ export default function TopicsReadView({
   const [ready, setReady] = useState(false);
   const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
   const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Shared topics are loaded separately and never merged into `topics`.
+  const shared = useSharedTopics(sharedEnabled);
+  const [selectedSharedId, setSelectedSharedId] = useState<string | null>(null);
+  // A deep-linked id that is not one of the user's own topics is checked against the shared list.
+  const [pendingDeepLink, setPendingDeepLink] = useState<string | null>(selectedTopicId);
+  // Leaving or entering the Shared source drops the selection that belongs to the other source.
+  const setActiveSubjectFilter = (value: string | null) => {
+    if (value === SHARED_FILTER) setSelectedTopic(null);
+    else setSelectedSharedId(null);
+    setWorkspaceFilter(value);
+  };
+  const inSharedSource = sharedEnabled && activeSubjectFilter === SHARED_FILTER;
 
   useEffect(() => {
     loadData();
@@ -69,6 +89,8 @@ export default function TopicsReadView({
         if (target) {
           setSelectedTopic(target);
           setPendingScrollId(target._id!);
+          setPendingDeepLink(null);
+          if (activeSubjectFilter === SHARED_FILTER) setActiveSubjectFilter(null);
         }
       }
     } catch (err) {
@@ -87,10 +109,21 @@ export default function TopicsReadView({
     }
   }, [pendingScrollId, loading]);
 
+  // Own topics were checked first; now resolve the deep link against the shared list only.
+  useEffect(() => {
+    if (!ready || !pendingDeepLink || shared.status === "loading") return;
+    const target = shared.items.find((t) => t._id === pendingDeepLink);
+    if (target) {
+      setSelectedSharedId(target._id!);
+      if (activeSubjectFilter !== SHARED_FILTER) setActiveSubjectFilter(SHARED_FILTER);
+    }
+    setPendingDeepLink(null);
+  }, [ready, pendingDeepLink, shared.status, shared.items]);
+
   // Keep the workspace's selected topic in sync (after the deep link was applied).
   useEffect(() => {
-    if (ready) onSelectedTopicIdChange(selectedTopic?._id ?? null);
-  }, [ready, selectedTopic]);
+    if (ready && !pendingDeepLink) onSelectedTopicIdChange(selectedTopic?._id ?? selectedSharedId ?? null);
+  }, [ready, pendingDeepLink, selectedTopic, selectedSharedId]);
 
   const findElement = (topicId: string) =>
     Array.from(document.querySelectorAll<HTMLElement>("[data-topic-id]")).find(
@@ -110,6 +143,7 @@ export default function TopicsReadView({
   const selectTopic = (topicId: string, scroll = false) => {
     const topic = topics.find((t) => t._id === topicId);
     if (!topic) return;
+    setSelectedSharedId(null);
     setSelectedTopic(topic);
     if (scroll) scrollToTopic(topicId);
   };
@@ -119,6 +153,17 @@ export default function TopicsReadView({
     const id = selectedTopic?._id;
     setSelectedTopic(null);
     // Return focus to the list item (or tree row) the reader was opened from.
+    if (id) setTimeout(() => findElement(id)?.focus(), 0);
+  };
+
+  const selectShared = (id: string) => {
+    setSelectedTopic(null);
+    setSelectedSharedId(id);
+  };
+
+  const closeSharedPane = () => {
+    const id = selectedSharedId;
+    setSelectedSharedId(null);
     if (id) setTimeout(() => findElement(id)?.focus(), 0);
   };
 
@@ -148,10 +193,50 @@ export default function TopicsReadView({
     setTimeout(() => scrollToTopic(id, false), 0);
   };
 
+  const filteredShared = filterShared(shared.items, searchQuery);
+  const selectedShared = shared.items.find((t) => t._id === selectedSharedId) ?? null;
+  const sharedIds = filteredShared.map((t) => t._id!);
+  const { prev: sharedPrevId, next: sharedNextId } = getAdjacentIds(sharedIds, selectedShared?._id ?? null);
+  const goToShared = (id: string | null) => {
+    if (!id) return;
+    selectShared(id);
+    setTimeout(() => scrollToTopic(id, false), 0);
+  };
+
   const emptyCard = `${CARD} px-6 py-16 text-center`;
 
   let navBody: ReactNode = null;
-  if (!loading && topics.length > 0) {
+  if (inSharedSource) {
+    const people = groupBySharer(shared.items).length;
+    navBody =
+      shared.status === "loading" ? (
+        <SharedLoading />
+      ) : shared.status === "error" ? (
+        <SharedError onRetry={shared.reload} />
+      ) : shared.items.length === 0 ? (
+        <SharedEmpty />
+      ) : (
+        <>
+          <p className="mb-2 px-1 text-xs text-gray-600 dark:text-gray-400">
+            {`${shared.items.length} shared by ${people} ${people === 1 ? "person" : "people"}`}
+          </p>
+          {filteredShared.length === 0 ? (
+            <div className="py-8 text-center">
+              <p className="text-sm text-gray-600 dark:text-gray-400">No topics match your search.</p>
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className={`mt-3 min-h-11 rounded px-2 text-sm text-indigo-700 dark:text-indigo-300 hover:underline ${FOCUS_RING}`}
+              >
+                Clear search
+              </button>
+            </div>
+          ) : (
+            <SharedTopicList items={filteredShared} selectedId={selectedShared?._id ?? null} onSelect={selectShared} />
+          )}
+        </>
+      );
+  } else if (!loading && topics.length > 0) {
     navBody = (
       <>
         <ListControls
@@ -212,12 +297,30 @@ export default function TopicsReadView({
           active={activeSubjectFilter}
           onSelect={setActiveSubjectFilter}
           stats={stats}
+          sharedCount={sharedEnabled ? shared.items.length : undefined}
         >
           {navBody}
         </TopicNavigator>
 
         <main className="min-h-0 min-w-0 lg:h-full">
-          {loading ? (
+          {inSharedSource ? (
+            shared.status === "ready" && shared.items.length === 0 ? (
+              <div className="p-3 md:p-5">
+                <SharedEmpty variant="main" />
+              </div>
+            ) : (
+              <SharedTopicReader
+                topic={selectedShared}
+                sharedTopics={shared.items}
+                prevId={sharedPrevId}
+                nextId={sharedNextId}
+                onPrev={() => goToShared(sharedPrevId)}
+                onNext={() => goToShared(sharedNextId)}
+                onClose={closeSharedPane}
+                onSelectTopic={selectShared}
+              />
+            )
+          ) : loading ? (
             <div className="flex flex-col items-center justify-center py-24">
               <div className="h-10 w-10 animate-spin rounded-full border-4 border-indigo-200 dark:border-indigo-900 border-t-indigo-600" />
               <p className="mt-6 font-medium text-gray-600 dark:text-gray-400">Loading your knowledge base...</p>
@@ -250,7 +353,11 @@ export default function TopicsReadView({
       </div>
 
       <p role="status" className="sr-only">
-        {selectedTopic ? `Showing ${selectedTopic.title}` : ""}
+        {selectedTopic
+          ? `Showing ${selectedTopic.title}`
+          : inSharedSource && selectedShared
+          ? `Showing ${selectedShared.title}`
+          : ""}
       </p>
     </div>
   );

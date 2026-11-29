@@ -7,12 +7,13 @@ import type { TopicStats } from "@/lib/topics/stats";
 import StatLine from "./StatLine";
 import SubjectOptionsMenu from "./SubjectOptionsMenu";
 import useIsDesktop from "./useIsDesktop";
+import { SHARED_FILTER } from "@/lib/topics/shared";
 import { FOCUS_RING, INPUT_CLASS } from "./styles";
 
 interface TopicNavigatorProps {
   subjects: Subject[];
   counts: SubjectCounts;
-  /** null = All, "unassigned", or a subject id. */
+  /** null = All, "unassigned", "shared" (Shared with me), or a subject id. */
   active: string | null;
   onSelect: (value: string | null) => void;
   showUnassigned?: boolean;
@@ -25,6 +26,8 @@ interface TopicNavigatorProps {
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   stats: TopicStats;
+  /** When set, adds a "Shared with me (n)" option. The count never feeds `counts` or `stats`. */
+  sharedCount?: number;
   ariaLabel?: string;
   /** Edit mode: heading row "<topicsHeading> · n" with Select all and the below-lg tree disclosure. */
   topicsHeading?: { count: number };
@@ -47,6 +50,7 @@ export default function TopicNavigator({
   collapsed = false,
   onCollapsedChange,
   stats,
+  sharedCount,
   ariaLabel = "Topic navigator",
   topicsHeading,
   selectAll,
@@ -98,7 +102,7 @@ export default function TopicNavigator({
     );
   }
 
-  const activeSubject = active && active !== "unassigned" ? subjects.find((s) => s._id === active) : undefined;
+  const activeSubject = active && active !== "unassigned" && active !== SHARED_FILTER ? subjects.find((s) => s._id === active) : undefined;
   const dotColor = activeSubject?.color || (activeSubject ? "#6366f1" : undefined);
 
   return (
@@ -129,9 +133,12 @@ export default function TopicNavigator({
               </option>
             ))}
             {showUnassigned && <option value="unassigned">{`Unassigned (${counts.unassigned})`}</option>}
+            {sharedCount !== undefined && (
+              <option value={SHARED_FILTER}>{`Shared with me (${sharedCount})`}</option>
+            )}
           </select>
         </div>
-        {onAddSubject && (
+        {onAddSubject && active !== SHARED_FILTER && (
           <SubjectOptionsMenu
             onAdd={onAddSubject}
             onEdit={activeSubject && onEditSubject ? () => onEditSubject(activeSubject) : undefined}

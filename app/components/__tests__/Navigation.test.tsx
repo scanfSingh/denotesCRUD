@@ -38,6 +38,14 @@ describe("Navigation", () => {
     ).toHaveLength(0);
   });
 
+  it("has no Shared link and nothing points at /shared-topics", () => {
+    render(<Navigation />);
+    expect(screen.queryAllByRole("link", { name: /^\W*shared\W*$/i })).toHaveLength(0);
+    expect(
+      screen.getAllByRole("link").filter((l) => l.getAttribute("href") === "/shared-topics")
+    ).toHaveLength(0);
+  });
+
   it("brand link shows the 32px mark next to the denotes wordmark", () => {
     render(<Navigation />);
     const brand = screen.getByRole("link", { name: "denotes" });

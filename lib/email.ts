@@ -145,7 +145,7 @@ export async function sendTopicSharedEmail(
           ${topicList}
         </ul>
         <div style="text-align: center; margin: 30px 0;">
-          <a href="${process.env.NEXTAUTH_URL || "http://localhost:3000"}/shared-topics" 
+          <a href="${process.env.NEXTAUTH_URL || "http://localhost:3000"}/topics?mode=view&shared=1" 
              style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
                     color: white; 
                     padding: 15px 30px; 
