@@ -5,7 +5,12 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { registerUser, resendVerificationEmail } from "../actions";
+import { redeemInviteAction, stashInviteForOAuth } from "../invite-actions";
+import { featureFlags } from "@/lib/featureFlags";
 import Navigation from "../components/Navigation";
+
+// Mirrors INVITE_TOKEN_RE in lib/invites/token.ts (that module is server-only: it uses node crypto).
+const INVITE_PARAM_RE = /^[A-Za-z0-9_-]{43}$/;
 
 interface ValidationErrors {
   email?: string;
@@ -29,6 +34,15 @@ function LoginForm() {
   const [resendLoading, setResendLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const inviteParam = searchParams.get("invite");
+  const invite =
+    featureFlags.social.invites && inviteParam && INVITE_PARAM_RE.test(inviteParam) ? inviteParam : null;
+  const signupMode = searchParams.get("mode") === "signup";
+
+  // /invite/<token> sends new users here with mode=signup
+  useEffect(() => {
+    if (invite && signupMode) setIsLogin(false);
+  }, [invite, signupMode]);
 
   // Handle URL parameters for verification status
   useEffect(() => {
@@ -53,6 +67,14 @@ function LoginForm() {
     setGoogleLoading(true);
     setError(null);
     try {
+      if (invite) {
+        // Best-effort: sign-in must proceed even if the invite cookie cannot be set.
+        try {
+          await stashInviteForOAuth(invite);
+        } catch {
+          // ignore
+        }
+      }
       await signIn("google", { callbackUrl: "/" });
     } catch (err) {
       setError("Failed to sign in with Google");
@@ -120,6 +142,13 @@ function LoginForm() {
         setError("Invalid email or password");
         setLoading(false);
       } else {
+        if (invite) {
+          try {
+            await redeemInviteAction(invite);
+          } catch {
+            // A failed redeem must never block login.
+          }
+        }
         router.push("/");
         router.refresh();
       }
@@ -129,6 +158,7 @@ function LoginForm() {
       formDataObj.append("email", formData.email);
       formDataObj.append("password", formData.password);
       formDataObj.append("name", formData.name);
+      if (invite) formDataObj.append("invite", invite);
 
       const result = await registerUser(formDataObj);
       if (result.success) {
@@ -178,6 +208,12 @@ function LoginForm() {
           </button>
         </p>
       </div>
+
+      {invite && (
+        <div role="note" className="rounded-lg bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 p-4 text-sm font-medium text-blue-800 dark:text-blue-200">
+          You&apos;ve been invited to denotes. Sign up or log in to connect.
+        </div>
+      )}
 
       {/* Success Toast */}
       {success && (

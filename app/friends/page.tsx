@@ -16,6 +16,10 @@ import {
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
 import MaskedEmail from "../components/MaskedEmail";
+import InvitePanel from "./components/InvitePanel";
+import SentInvites from "./components/SentInvites";
+import { featureFlags } from "@/lib/featureFlags";
+import { looksLikeEmail } from "@/lib/privacy/publicUser";
 
 export default function FriendsPage() {
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -350,6 +354,8 @@ export default function FriendsPage() {
                     </div>
                   </div>
                 )}
+
+              {featureFlags.social.invites && <SentInvites />}
             </div>
           )}
 
@@ -420,6 +426,11 @@ export default function FriendsPage() {
                     <p className="text-gray-600 dark:text-gray-400">
                       No users found matching "{searchQuery}"
                     </p>
+                    {featureFlags.social.invites && (
+                      <div className="text-left">
+                        <InvitePanel initialEmail={looksLikeEmail(searchQuery) ? searchQuery.trim() : ""} />
+                      </div>
+                    )}
                   </div>
                 )}
 

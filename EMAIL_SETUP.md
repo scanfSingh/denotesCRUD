@@ -86,3 +86,6 @@ To use a different email service, update the `lib/email.ts` file with the approp
 4. **Monitor usage**: Check your Google Account for unusual activity
 5. **Rate limiting**: Consider implementing rate limiting for password reset requests
 
+## Invite emails
+
+Friend invites use `sendInviteEmail` in `lib/email.ts`. If no email password variable is set, email invites are not sent and the inviter is told to share their invite link instead (the link keeps working). See INVITES_SETUP.md.

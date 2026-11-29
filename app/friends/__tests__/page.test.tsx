@@ -16,6 +16,13 @@ jest.mock("../../actions", () => ({
   rejectFriendRequest: jest.fn(),
   removeFriend: jest.fn(),
 }));
+jest.mock("../../invite-actions", () => ({
+  createEmailInvite: jest.fn(),
+  getMyInviteLink: jest.fn(),
+  listMyInvites: jest.fn().mockResolvedValue([]),
+  regenerateInviteLink: jest.fn(),
+  revokeInvite: jest.fn(),
+}));
 jest.mock("../../components/ProtectedRoute", () => ({ __esModule: true, default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 jest.mock("../../components/Navigation", () => ({ __esModule: true, default: () => null }));
 
