@@ -29,6 +29,9 @@ export default function SignedInHome({ name }: { name?: string | null }) {
     Boolean(flags.interview?.progressTracking) &&
     Boolean(flags.jobReady?.readinessSummary);
 
+  const verdictOn =
+    interviewOn && Boolean(flags.interview?.progressTracking) && Boolean(flags.interview?.jobReadyVerdict);
+
   const { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, readiness, reloadTopics } = useHomeData({
     enabled: {
       topics: Boolean(flags.topics?.enabled),
@@ -57,6 +60,7 @@ export default function SignedInHome({ name }: { name?: string | null }) {
           source={{ status: jobReady.status, data: jobReady.data }}
           setView={setJobReady}
           readiness={showReadiness ? readiness : undefined}
+          verdict={verdictOn ? { status: interview.status, trend: interview.data, reload: interview.reload } : undefined}
           onTopicsChanged={reloadTopics}
         />
       )}
@@ -84,7 +88,7 @@ export default function SignedInHome({ name }: { name?: string | null }) {
           </div>
           {showWidget && (
             <div className="order-3 min-w-0">
-              <InterviewProgressWidget hideRevise={summaryShown} />
+              <InterviewProgressWidget hideRevise={summaryShown} verdictElsewhere={summaryShown} />
             </div>
           )}
         </div>

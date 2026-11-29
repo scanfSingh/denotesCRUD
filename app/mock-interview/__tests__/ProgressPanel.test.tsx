@@ -11,6 +11,9 @@ jest.mock("next/link", () => ({
   default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
 }));
 
+let flags: { interview: Record<string, boolean> };
+jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
+
 import * as progressActions from "../../interview-progress-actions";
 import ProgressPanel from "../ProgressPanel";
 
@@ -32,7 +35,83 @@ const view = {
   hasAnswerData: true,
 };
 
-beforeEach(() => jest.resetAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+  flags = { interview: { enabled: true, progressTracking: true, jobReadyVerdict: false } };
+});
+
+const pts = (scores: number[]) =>
+  scores.map((score, i) => ({
+    sessionId: `v${i}`,
+    role: "Dev",
+    difficulty: "easy",
+    score,
+    completedAt: new Date(Date.UTC(2025, 0, 1 + i)).toISOString(),
+  }));
+
+describe("ProgressPanel job ready verdict", () => {
+  beforeEach(() => {
+    flags.interview.jobReadyVerdict = true;
+  });
+
+  it("renders the verdict as the first block, before Score trend", async () => {
+    a.getMyInterviewProgress.mockResolvedValue({ ...view, trend: pts([9, 9, 9, 9, 9]) });
+    render(<ProgressPanel />);
+    const verdict = await screen.findByRole("heading", { level: 2, name: "Job ready check" });
+    const trend = screen.getByRole("heading", { name: "Score trend" });
+    expect(verdict.compareDocumentPosition(trend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Job ready")).toBeInTheDocument();
+    const firstSection = document.querySelector("section");
+    expect(firstSection).toContainElement(verdict);
+  });
+
+  it("shows not ready for a low average and insufficient for fewer than 5", async () => {
+    a.getMyInterviewProgress.mockResolvedValue({ ...view, trend: pts([5, 5, 5, 5, 5]) });
+    const { unmount } = render(<ProgressPanel />);
+    expect(await screen.findByText("Not job ready yet")).toBeInTheDocument();
+    unmount();
+    a.getMyInterviewProgress.mockResolvedValue({ ...view, trend: pts([9, 9]) });
+    render(<ProgressPanel />);
+    expect(await screen.findByText(/\(2 of 5 done\)/)).toBeInTheDocument();
+  });
+
+  it("with an empty trend but answer data shows 0 of 5", async () => {
+    a.getMyInterviewProgress.mockResolvedValue({ ...view, trend: [] });
+    render(<ProgressPanel />);
+    expect(await screen.findByText(/\(0 of 5 done\)/)).toBeInTheDocument();
+  });
+
+  it("keeps the existing empty state when there is nothing", async () => {
+    a.getMyInterviewProgress.mockResolvedValue({ trend: [], topics: [], suggestions: [], hasAnswerData: false });
+    render(<ProgressPanel />);
+    expect(await screen.findByText(/no progress yet/i)).toBeInTheDocument();
+    expect(screen.queryByText("Job ready check")).toBeNull();
+  });
+
+  it("keeps its own loading and error text", async () => {
+    a.getMyInterviewProgress.mockReturnValue(new Promise(() => {}));
+    const { unmount } = render(<ProgressPanel />);
+    expect(screen.getByText("Loading progress...")).toBeInTheDocument();
+    expect(screen.queryByText("Job ready check")).toBeNull();
+    unmount();
+    a.getMyInterviewProgress.mockRejectedValue(new Error("x"));
+    render(<ProgressPanel />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load your progress.");
+  });
+
+  it.each([
+    ["flag off", () => (flags.interview.jobReadyVerdict = false)],
+    ["interview.enabled off", () => (flags.interview.enabled = false)],
+    ["progressTracking off", () => (flags.interview.progressTracking = false)],
+  ])("renders no verdict with %s", async (_n, off) => {
+    off();
+    a.getMyInterviewProgress.mockResolvedValue({ ...view, trend: pts([9, 9, 9, 9, 9]) });
+    render(<ProgressPanel />);
+    await screen.findByRole("heading", { name: "Score trend" });
+    expect(screen.queryByText("Job ready check")).toBeNull();
+    expect(screen.queryByRole("img", { name: /interview scores/i })).toBeNull();
+  });
+});
 
 describe("ProgressPanel", () => {
   it("renders trend scores in order, topics weakest first, and links only matched topics", async () => {

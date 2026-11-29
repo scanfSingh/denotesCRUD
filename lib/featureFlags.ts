@@ -106,6 +106,12 @@ export const featureFlags = {
      * interview.enabled; its sections also follow progressTracking and
      * learningPlan. */
     homeProgress: process.env.NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS !== "false",
+
+    /** "Job ready" verdict and graph (average of the last 5 completed
+     * interviews >= 8) on the Progress tab and home. On by default; set the
+     * env var to "false" to turn it off (home then keeps its sparkline).
+     * Needs interview.enabled and interview.progressTracking. */
+    jobReadyVerdict: process.env.NEXT_PUBLIC_FF_INTERVIEW_JOB_READY_VERDICT !== "false",
   },
 
   // Job ready (CV onboarding: CV upload on home, topics generated from it)

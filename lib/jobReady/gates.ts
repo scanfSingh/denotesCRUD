@@ -19,3 +19,12 @@ export function isInterviewFeedbackEnabled(): boolean {
 export function isReadinessSummaryEnabled(): boolean {
   return Boolean(featureFlags.jobReady?.readinessSummary) && dependenciesOn();
 }
+
+/** "Job ready" verdict and graph (Progress tab and home). */
+export function isJobReadyVerdictEnabled(): boolean {
+  return (
+    Boolean(featureFlags.interview?.jobReadyVerdict) &&
+    Boolean(featureFlags.interview?.enabled) &&
+    Boolean(featureFlags.interview?.progressTracking)
+  );
+}

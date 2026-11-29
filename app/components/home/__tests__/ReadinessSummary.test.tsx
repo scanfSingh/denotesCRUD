@@ -119,3 +119,59 @@ describe("ReadinessSummary", () => {
     expect(screen.getByRole("link", { name: "Practise in a mock interview" }).className).toContain("min-h-11");
   });
 });
+
+describe("ReadinessSummary verdict", () => {
+  const pts = (scores: number[]) =>
+    scores.map((score, i) => ({
+      sessionId: `v${i}`,
+      role: "Dev",
+      difficulty: "mid",
+      score,
+      completedAt: new Date(Date.UTC(2025, 0, 1 + i)).toISOString(),
+    }));
+  const verdict = (status: "ready" | "loading" | "error" | "idle", scores: number[], reload = jest.fn()) => ({
+    status,
+    trend: pts(scores),
+    reload,
+  });
+
+  it("renders nothing extra without the verdict prop", () => {
+    renderIt();
+    expect(screen.queryByText("Job ready check")).toBeNull();
+  });
+
+  it("shows ready, not-ready and insufficient above the CV tiles", () => {
+    const { unmount } = renderIt({ verdict: verdict("ready", [9, 9, 9, 9, 9]) });
+    expect(screen.getByRole("heading", { level: 3, name: "Job ready check" })).toBeInTheDocument();
+    expect(screen.getByText("Job ready")).toBeInTheDocument();
+    expect(screen.getByText("Covered").compareDocumentPosition(screen.getByText("Job ready check")) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    unmount();
+    const b = renderIt({ verdict: verdict("ready", [6, 6, 6, 6, 6]) });
+    expect(screen.getByText("Not job ready yet")).toBeInTheDocument();
+    b.unmount();
+    renderIt({ verdict: verdict("ready", [9, 9]) });
+    expect(screen.getByText(/\(2 of 5 done\)/)).toBeInTheDocument();
+  });
+
+  it("shows the verdict even without interview data in the readiness view", () => {
+    renderIt({ data: empty, verdict: verdict("ready", []) });
+    expect(screen.getByText(/\(0 of 5 done\)/)).toBeInTheDocument();
+  });
+
+  it("shows a verdict skeleton while the interview data loads, including idle", () => {
+    const { unmount } = renderIt({ verdict: verdict("loading", []) });
+    expect(screen.getByTestId("verdict-skeleton")).toBeInTheDocument();
+    unmount();
+    renderIt({ verdict: verdict("idle", []) });
+    expect(screen.getByTestId("verdict-skeleton")).toBeInTheDocument();
+  });
+
+  it("shows an inline error with Retry wired to the interview reload", () => {
+    const reload = jest.fn();
+    const { onRetry } = renderIt({ verdict: verdict("error", [], reload) });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(screen.getByText("Covered")).toBeInTheDocument();
+  });
+});
