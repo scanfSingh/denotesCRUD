@@ -160,11 +160,6 @@ const jsonLd = {
     "AI-powered summaries",
   ],
   screenshot: siteConfig.ogImage,
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: "4.8",
-    ratingCount: "150",
-  },
 };
 
 // Feature flags now live in MongoDB (see lib/featureFlagOverrides.ts)

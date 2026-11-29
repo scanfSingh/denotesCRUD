@@ -278,3 +278,10 @@ body {
   outline: 3px solid #3b82f6;
   outline-offset: 2px;
 }
+
+/* Guest home: smooth in-page anchor scrolling unless the user asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-guest-home]) {
+    scroll-behavior: smooth;
+  }
+}
