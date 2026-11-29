@@ -76,7 +76,9 @@ const allFlagsOn = () => ({
   notes: { tasks: true, richTextEditor: true },
   audioNotes: { enabled: true },
   social: { sharedTopics: true, friends: true },
+  jobReady: { cvOnboarding: true, interviewFeedback: true },
 });
+const jobReadyInterview = { enabled: true, progressTracking: true, jobReadyVerdict: true, learningPlan: true };
 
 beforeEach(() => {
   mockStatus = "unauthenticated";
@@ -103,9 +105,16 @@ describe("Home page (guest)", () => {
     render(<Home />);
     const h1s = screen.getAllByRole("heading", { level: 1 });
     expect(h1s).toHaveLength(1);
-    expect(h1s[0]).toHaveAccessibleName("Your notes, organised and connected.");
+    expect(h1s[0]).toHaveAccessibleName("Your notes, organised and connected."); // interviews off: study variant
     expect(screen.queryByTestId("global-nav")).toBeNull();
     expect(screen.getAllByRole("navigation", { name: "Main" })).toHaveLength(1);
+  });
+
+  it("shows the job-ready h1 when the job-ready flags are on", () => {
+    mockInterviewFlags = jobReadyInterview;
+    render(<Home />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Get job ready, one interview at a time.");
+    expect(screen.queryByTestId("global-nav")).toBeNull();
   });
 
   it("renders no blog section or link", () => {
@@ -131,12 +140,13 @@ describe("Home page (guest)", () => {
     expect(container.innerHTML).not.toMatch(/bg-gradient|bg-clip-text|text-transparent|text-slate-500/);
   });
 
-  it("gives feature icons aria-hidden and different accent colours", () => {
-    mockInterviewFlags = { enabled: true, progressTracking: true, learningPlan: true };
+  it("gives the also-row and step icons aria-hidden and different accent colours", () => {
+    mockInterviewFlags = jobReadyInterview;
     const { container } = render(<Home />);
     const svgs = Array.from(container.querySelectorAll("li svg"));
-    expect(svgs).toHaveLength(6);
+    expect(svgs).toHaveLength(4); // the also-in-denotes row: tasks, share, link, private
     svgs.forEach((svg) => expect(svg).toHaveAttribute("aria-hidden", "true"));
+    container.querySelectorAll("svg").forEach((svg) => expect(svg).toHaveAttribute("aria-hidden", "true"));
     const colours = svgs.map((el) => (el.getAttribute("class") || "").match(/text-[a-z]+-\d+/)?.[0]);
     expect(new Set(colours).size).toBeGreaterThan(1);
   });
@@ -148,27 +158,34 @@ describe("Home page (guest)", () => {
     expect(screen.queryByText(/chat with an ai/i)).toBeNull();
     expect(screen.queryByText(/denotes assistant/i)).toBeNull();
     expect(screen.queryByText(/assistant/i)).toBeNull();
-    expect(screen.getByText(/write topics, link related ideas/i)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Everything for learning in one place" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /ready to bring your notes together/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Tasks" })).toBeInTheDocument();
+    expect(screen.getByText(/write topics, link related ideas/i)).toBeInTheDocument(); // study variant
+    expect(screen.queryByRole("heading", { name: "Everything for learning in one place" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ready to get started?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Also in denotes" })).toBeInTheDocument();
+    expect(screen.getByText("Tasks")).toBeInTheDocument();
     expect(container.querySelector("footer")).not.toBeNull();
   });
 
-  it("links every Get started and Sign in to /login (4 get-started links)", () => {
+  it("links every Get started, Sign in and step CTA to /login with 44px targets", () => {
+    mockInterviewFlags = jobReadyInterview;
     const { container } = render(<Home />);
     const started = screen.getAllByRole("link", { name: /get started/i });
-    expect(started).toHaveLength(4);
-    [...started, ...screen.getAllByRole("link", { name: /sign in/i })].forEach((l) =>
-      expect(l).toHaveAttribute("href", "/login")
-    );
+    expect(started.length).toBeGreaterThanOrEqual(4); // nav, hero, CTA band, footer
+    [
+      ...started,
+      ...screen.getAllByRole("link", { name: /sign in/i }),
+      screen.getByRole("link", { name: "Start with step 1" }),
+    ].forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
+    expect(screen.getByRole("heading", { name: "Ready for your first mock interview?" })).toBeInTheDocument();
     expect(container.querySelector('a[href*="register"], a[href*="signup"], a[href*="app-demo"]')).toBeNull();
   });
 
   it("treats the loading state as a guest and still shows the guest page", () => {
     mockStatus = "loading";
+    mockInterviewFlags = jobReadyInterview;
     render(<Home />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your notes,");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get job ready,");
     expect(screen.queryByTestId("global-nav")).toBeNull();
   });
 });

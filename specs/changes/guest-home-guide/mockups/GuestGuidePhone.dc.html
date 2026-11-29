@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home — signed out, guided, phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#A5B4FC;text-decoration:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #F8FAFC; background: #020617; display: flex; flex-direction: column">
+  <header style="height: 56px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid #1E293B">
+    <span style="width: 30px; height: 30px; border-radius: 7px; background: #4F46E5; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path><rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"></rect><path d="M35 38h10l-5 10z" fill="#FFFFFF"></path></svg></span>
+    <span style="font-size: 18px; font-weight: 700; flex: 1">denotes</span>
+    <a href="#" style="height: 44px; padding: 0 14px; border-radius: 10px; color: #E2E8F0; font-size: 14px; display: flex; align-items: center">Sign in</a>
+  </header>
+
+  <div style="flex: 1; overflow: hidden; padding: 22px 16px; display: flex; flex-direction: column; gap: 18px">
+    <h1 style="margin: 0; font-size: 34px; line-height: 1.08; font-weight: 900; letter-spacing: -0.03em">Get job ready,<br><span style="color: #A5B4FC">one interview at a time.</span></h1>
+    <p style="margin: 0; font-size: 16px; line-height: 1.55; color: #CBD5E1">Upload your CV, study the topics it reveals, practise mock interviews and know when you're ready.</p>
+    <a href="#" style="height: 52px; border-radius: 12px; background: #4F46E5; color: #FFFFFF; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center">Get started — it's free</a>
+
+    <section aria-labelledby="ph-how" style="display: flex; flex-direction: column; gap: 10px">
+      <h2 id="ph-how" style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #A5B4FC">How it works</h2>
+      <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px">
+        <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid #1E293B; background: #0F172A"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #4F46E5; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">1</span><span style="font-size: 14px; line-height: 1.45; color: #CBD5E1"><strong style="color: #F8FAFC">Create your account</strong> — free, under a minute</span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid #1E293B; background: #0F172A"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #4F46E5; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">2</span><span style="font-size: 14px; line-height: 1.45; color: #CBD5E1"><strong style="color: #F8FAFC">Upload your CV</strong> — we build study topics from it</span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid #1E293B; background: #0F172A"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #4F46E5; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">3</span><span style="font-size: 14px; line-height: 1.45; color: #CBD5E1"><strong style="color: #F8FAFC">Study and organise</strong> your topics</span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid #1E293B; background: #0F172A"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #4F46E5; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">4</span><span style="font-size: 14px; line-height: 1.45; color: #CBD5E1"><strong style="color: #F8FAFC">Practise interviews</strong> — every answer scored</span></li>
+        <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid #312E81; background: #1E1B4B"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; background: #F8FAFC; color: #1E1B4B; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center">5</span><span style="font-size: 14px; line-height: 1.45; color: #C7D2FE"><strong style="color: #F8FAFC">Average 8+ over 5</strong> and you're job ready</span></li>
+      </ol>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
