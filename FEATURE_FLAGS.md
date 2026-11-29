@@ -44,6 +44,8 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | `NEXT_PUBLIC_FF_FRIENDS` | `true` | Enable friends feature |
 | `NEXT_PUBLIC_FF_SHARED_TOPICS` | `true` | Show "Shared with me" in Topics (Read and Edit modes, read-only), plus the home "Shared with you" section and tile. `/shared-topics` always redirects to `/topics?mode=view&shared=1`; the old `NEXT_PUBLIC_FF_NAV_SHARED` flag (Shared nav link) was removed and has no effect |
 
+| `NEXT_PUBLIC_FF_INVITES` | `true` | Invite people who are not on Denotes yet: an invite panel on the Friends screen when a search finds nobody (email invite and a personal invite link), a "Sent invites" list, the `/invite/[token]` landing page, and invite redemption at sign-up, verification and Google sign-in. When off, every invite action returns "Invites are disabled" and the landing page shows the generic invalid message. Needs `INVITE_TOKEN_SECRET` or `NEXTAUTH_SECRET`. See INVITES_SETUP.md |
+
 ### Auth Features
 
 | Flag | Default | Description |

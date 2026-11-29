@@ -7,6 +7,7 @@
 - URL schemes: `http`, `https`, `mailto` and relative on links; `http`, `https` and relative on images, plus embedded base64 raster images (`data:image/png|jpeg|gif|webp;base64,...`) on `img src` only. `data:image/svg+xml` and every other `data:` URL are removed. Every link gets `rel="noopener noreferrer"`; `target` survives only as `_blank`.
 - `sanitizeUrl` (http/https/relative only) gates RAG chat source links.
 - `lib/email.ts` escapes every user-controlled value with `escapeHtml` (`lib/security/escapeHtml.ts`).
+- The invite email (`sendInviteEmail`) escapes the inviter name and URL, takes no custom message and never contains the invited address. See INVITES_SETUP.md.
 - Notes, summaries, transcripts, task text, interview feedback and RAG answers render as React text nodes; `stripHtml` output (`lib/home/summary.ts`) is text only.
 
 ## Guard test

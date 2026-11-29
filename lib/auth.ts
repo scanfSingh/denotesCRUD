@@ -5,6 +5,27 @@ import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 
+// Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
+// Imports are lazy so a problem in the invite modules can never break module load of auth.
+async function redeemInvitesForGoogleSignIn(userId: string, email: string) {
+  const { featureFlags } = await import("@/lib/featureFlags");
+  if (!featureFlags.social.invites || !userId || !email) return;
+  const { readInviteCookie, clearInviteCookie } = await import("@/lib/invites/cookie");
+  const { redeemInvite, redeemEmailInvitesForUser } = await import("@/lib/invites/redeem");
+  const { hashToken } = await import("@/lib/invites/token");
+
+  try {
+    const token = await readInviteCookie();
+    if (token) {
+      await clearInviteCookie();
+      await redeemInvite({ tokenHash: hashToken(token), userId, userEmail: email });
+    }
+  } catch (error) {
+    logError("lib/auth/signIn", error, { operation: "redeem-invite-cookie" });
+  }
+  await redeemEmailInvitesForUser({ userId, email });
+}
+
 export const authOptions = {
   secret: process.env.NEXTAUTH_SECRET || "your-secret-key-change-in-production",
   providers: [
@@ -124,6 +145,13 @@ export const authOptions = {
         } catch (error) {
           logError("lib/auth/signIn", error, { operation: "google-signin" });
           return false;
+        }
+
+        // Invites: best-effort. Nothing in here may ever block or fail a sign-in.
+        try {
+          await redeemInvitesForGoogleSignIn(user.id, user.email);
+        } catch (error) {
+          logError("lib/auth/signIn", error, { operation: "redeem-invite" });
         }
       }
       return true;

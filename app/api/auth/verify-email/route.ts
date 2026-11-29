@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import client from "@/lib/mongodb";
 import { logError } from "@/lib/logger";
+import { featureFlags } from "@/lib/featureFlags";
+import { redeemEmailInvitesForUser, redeemPendingInviteHash } from "@/lib/invites/redeem";
 
 export async function GET(request: NextRequest) {
   try {
@@ -49,6 +51,25 @@ export async function GET(request: NextRequest) {
         },
       }
     );
+
+    // Invites: redeem only now that the email is verified. Must never alter the redirect.
+    if (featureFlags.social.invites) {
+      try {
+        const userId = String(user._id);
+        if (user.pendingInviteHash) {
+          await redeemPendingInviteHash({
+            pendingInviteHash: user.pendingInviteHash,
+            userId,
+            userEmail: user.email,
+            db,
+          });
+          await usersCollection.updateOne({ _id: user._id }, { $unset: { pendingInviteHash: "" } });
+        }
+        await redeemEmailInvitesForUser({ userId, email: user.email, db });
+      } catch (inviteError) {
+        logError("api/auth/verify-email", inviteError, { operation: "redeem-invite" });
+      }
+    }
 
     // Redirect to login with success message
     return NextResponse.redirect(

@@ -11,6 +11,8 @@ import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { logger, logError } from "@/lib/logger";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
+import { resolveUsableInviteHash } from "@/lib/invites/landing";
+import { createPendingFriendRequest } from "@/lib/friends/requests";
 import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
 // Helper function to get current user ID
@@ -116,6 +118,11 @@ export async function registerUser(formData: FormData) {
       return { success: false, error: "Email and password are required" };
     }
 
+    // Optional invite token: only its hash is kept, and it is redeemed after email verification.
+    const inviteField = formData.get("invite");
+    const pendingInviteHash =
+      typeof inviteField === "string" && inviteField ? await resolveUsableInviteHash(db, inviteField) : null;
+
     // Check if user already exists
     const existingUser = await usersCollection.findOne({ email });
     if (existingUser) {
@@ -131,6 +138,7 @@ export async function registerUser(formData: FormData) {
             $set: {
               verificationToken,
               verificationTokenExpiry,
+              ...(pendingInviteHash ? { pendingInviteHash } : {}),
             },
           }
         );
@@ -166,6 +174,7 @@ export async function registerUser(formData: FormData) {
       verificationToken,
       verificationTokenExpiry,
       createdAt: new Date(),
+      ...(pendingInviteHash ? { pendingInviteHash } : {}),
     };
 
     await usersCollection.insertOne(newUser);
@@ -2107,51 +2116,21 @@ export async function sendFriendRequest(toUserId: string) {
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
-    const friendRequestsCollection = db.collection("friendRequests");
-    const usersCollection = db.collection("users");
 
-    // Check if users exist
-    const [fromUser, toUser] = await Promise.all([
-      usersCollection.findOne({ _id: new ObjectId(userId) }),
-      usersCollection.findOne({ _id: new ObjectId(toUserId) }),
-    ]);
-
-    if (!fromUser || !toUser) {
-      return { success: false, error: "User not found" };
-    }
-
-    // Check if there's already a pending or accepted request
-    const existingRequest = await friendRequestsCollection.findOne({
-      $or: [
-        { from: new ObjectId(userId), to: new ObjectId(toUserId) },
-        { from: new ObjectId(toUserId), to: new ObjectId(userId) },
-      ],
-      status: { $in: ["pending", "accepted"] },
-    });
-
-    if (existingRequest) {
-      if (existingRequest.status === "accepted") {
+    const result = await createPendingFriendRequest(db, userId, toUserId);
+    switch (result.code) {
+      case "self":
+        return { success: false, error: "You cannot send a friend request to yourself" };
+      case "user_not_found":
+        return { success: false, error: "User not found" };
+      case "already_friends":
         return { success: false, error: "You are already friends with this user" };
-      }
-      if (existingRequest.status === "pending") {
-        if (existingRequest.from.toString() === userId) {
-          return { success: false, error: "Friend request already sent" };
-        } else {
-          return { success: false, error: "This user has already sent you a friend request" };
-        }
-      }
+      case "pending_sent":
+        return { success: false, error: "Friend request already sent" };
+      case "pending_received":
+        return { success: false, error: "This user has already sent you a friend request" };
     }
-
-    // Create friend request
-    await friendRequestsCollection.insertOne({
-      from: new ObjectId(userId),
-      fromName: publicDisplayName(fromUser),
-      to: new ObjectId(toUserId),
-      toName: publicDisplayName(toUser),
-      status: "pending",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
+    const { fromUser, toUser } = result as { fromUser: any; toUser: any };
 
     // Send email notification to recipient (in background)
     sendFriendRequestEmail(

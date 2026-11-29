@@ -58,6 +58,9 @@ export const featureFlags = {
     
     /** Families = separate app; disabled here */
     families: process.env.NEXT_PUBLIC_FF_FAMILIES === "true",
+
+    /** Invite people who aren't on Denotes yet (email invite + personal link) */
+    invites: process.env.NEXT_PUBLIC_FF_INVITES !== "false",
   },
 
   // Auth Features
