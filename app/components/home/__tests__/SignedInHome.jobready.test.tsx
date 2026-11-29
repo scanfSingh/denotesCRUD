@@ -64,8 +64,8 @@ describe("SignedInHome with the job ready card", () => {
     expect(card.compareDocumentPosition(tasks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const children = Array.from(screen.getByRole("main").children);
     const cardIndex = children.findIndex((c) => c.textContent?.includes("Get job ready"));
-    // The stat tiles link to /shared-topics; the card must come before them.
-    const tilesIndex = children.findIndex((c) => c.querySelector('a[href="/shared-topics"]') !== null);
+    // The stat tiles link into the Shared source in Topics; the card must come before them.
+    const tilesIndex = children.findIndex((c) => c.querySelector('a[href="/topics?mode=view&shared=1"]') !== null);
     expect(tilesIndex).toBeGreaterThan(cardIndex);
   });
 

@@ -18,8 +18,14 @@ jest.mock("@/app/components/Navigation", () => ({ __esModule: true, default: () 
 jest.mock("@/app/components/RichTextEditor", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/app/components/ShareTopicsModal", () => ({ __esModule: true, default: () => null }));
 let mockViewPage = true;
+let mockSharedOn = true;
 jest.mock("@/lib/featureFlags", () => ({
   featureFlags: {
+    social: {
+      get sharedTopics() {
+        return mockSharedOn;
+      },
+    },
     topics: {
       get viewPage() {
         return mockViewPage;
@@ -39,6 +45,8 @@ jest.mock("@/app/actions", () => ({
   createSubject: jest.fn(),
   updateSubject: jest.fn(),
   deleteSubject: jest.fn(),
+  getSharedTopics: jest.fn(),
+  getSharedTopicsByMe: jest.fn(),
 }));
 
 const a = actions as unknown as Record<string, jest.Mock>;
@@ -67,10 +75,13 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockSearch = "";
   mockViewPage = true;
+  mockSharedOn = true;
   window.localStorage.clear();
   Element.prototype.scrollIntoView = jest.fn();
   a.getTopics.mockResolvedValue(topics);
   a.getSubjects.mockResolvedValue(subjects);
+  a.getSharedTopics.mockResolvedValue([]);
+  a.getSharedTopicsByMe.mockResolvedValue([]);
   a.getTopic.mockImplementation(async (id: string) => topics.find((t) => t._id === id) ?? null);
 });
 
@@ -301,5 +312,86 @@ describe("TopicsWorkspace with the viewPage flag off", () => {
     expect(await newTopicButton()).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Topics mode" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Read-only" })).toBeNull();
+  });
+});
+
+describe("TopicsWorkspace shared source", () => {
+  const shares = [
+    {
+      _id: "sh1",
+      sharedBy: "u1",
+      sharedByName: "Ann",
+      sharedWith: ["me"],
+      topicIds: ["x1"],
+      createdAt: new Date("2024-03-05T12:00:00Z"),
+      topics: [{ _id: "x1", title: "Shared One", description: "<p>Secret</p>", linkedTopics: [] }],
+    },
+  ];
+  const select = () => screen.getByLabelText("Subject");
+  const optionTexts = () => within(select()).getAllByRole("option").map((o) => o.textContent);
+
+  beforeEach(() => {
+    a.getSharedTopics.mockResolvedValue(shares);
+  });
+
+  it("shows Shared with me (n) in Read and Edit modes when the flag is on", async () => {
+    mockSearch = "mode=view";
+    const read = render(<TopicsWorkspace />);
+    await findItem("Root A");
+    await waitFor(() => expect(optionTexts()).toContain("Shared with me (1)"));
+    read.unmount();
+
+    mockSearch = "mode=edit";
+    render(<TopicsWorkspace />);
+    await newTopicButton();
+    await waitFor(() => expect(optionTexts()).toContain("Shared with me (1)"));
+  });
+
+  it("hides the option, ignores shared=1 and never loads shares when social.sharedTopics is off", async () => {
+    mockSharedOn = false;
+    mockSearch = "mode=view&shared=1";
+    render(<TopicsWorkspace />);
+    await findItem("Root A");
+    expect(optionTexts().some((o) => /shared/i.test(o ?? ""))).toBe(false);
+    expect(select()).toHaveValue("");
+    expect(a.getSharedTopics).not.toHaveBeenCalled();
+  });
+
+  it("opens the Shared source for shared=1", async () => {
+    mockSearch = "mode=view&shared=1";
+    render(<TopicsWorkspace />);
+    expect(await screen.findByTestId("shared-list")).toBeInTheDocument();
+    expect(select()).toHaveValue("shared");
+  });
+
+  it("writes shared=1 to the URL when the source is chosen and drops it when leaving", async () => {
+    mockSearch = "mode=view";
+    render(<TopicsWorkspace />);
+    await findItem("Root A");
+    await waitFor(() => expect(optionTexts()).toContain("Shared with me (1)"));
+    mockReplace.mockClear();
+    fireEvent.change(select(), { target: { value: "shared" } });
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
+    expect(mockReplace.mock.calls.at(-1)[0]).toBe("/topics?mode=view&shared=1");
+  });
+
+  it("toggling Read to Edit keeps the shared topic selected, read-only, and keeps shared=1 and topicId in the URL", async () => {
+    mockSearch = "mode=view&shared=1&topicId=x1";
+    render(<TopicsWorkspace />);
+    expect(await screen.findByTestId("shared-notice")).toHaveTextContent("Shared by Ann");
+    mockReplace.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await newTopicButton();
+    expect(await screen.findByTestId("shared-notice")).toHaveTextContent("read-only");
+    expect(screen.queryByLabelText("Title")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^(save|delete)/i })).toBeNull();
+    const url = String(mockReplace.mock.calls.at(-1)[0]);
+    expect(url).toContain("mode=edit");
+    expect(url).toContain("shared=1");
+    expect(url).toContain("topicId=x1");
+    // and back to Read
+    fireEvent.click(screen.getByRole("button", { name: "Read-only" }));
+    expect(await screen.findByTestId("shared-notice")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Selected shared topic" })).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 });

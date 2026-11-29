@@ -42,7 +42,7 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | Flag | Default | Description |
 |------|---------|-------------|
 | `NEXT_PUBLIC_FF_FRIENDS` | `true` | Enable friends feature |
-| `NEXT_PUBLIC_FF_SHARED_TOPICS` | `true` | Enable shared topics view |
+| `NEXT_PUBLIC_FF_SHARED_TOPICS` | `true` | Show "Shared with me" in Topics (Read and Edit modes, read-only), plus the home "Shared with you" section and tile. `/shared-topics` always redirects to `/topics?mode=view&shared=1`; the old `NEXT_PUBLIC_FF_NAV_SHARED` flag (Shared nav link) was removed and has no effect |
 
 ### Auth Features
 
@@ -79,7 +79,6 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | `NEXT_PUBLIC_FF_NAV_HOME` | `true` | Show Home link in navigation |
 | `NEXT_PUBLIC_FF_NAV_TASKS` | `true` | Show Tasks link in navigation |
 | `NEXT_PUBLIC_FF_NAV_TOPICS` | `true` | Show Topics link in navigation |
-| `NEXT_PUBLIC_FF_NAV_SHARED` | `true` | Show Shared Topics link in navigation |
 | `NEXT_PUBLIC_FF_NAV_AUDIO_NOTES` | `true` | Show Audio Notes link in navigation |
 | `NEXT_PUBLIC_FF_NAV_FRIENDS` | `true` | Show Friends link in navigation |
 | `NEXT_PUBLIC_FF_NAV_PROFILE` | `true` | Show Profile link in navigation |

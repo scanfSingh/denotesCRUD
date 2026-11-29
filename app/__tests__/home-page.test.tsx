@@ -188,7 +188,7 @@ describe("Home page (signed in)", () => {
     const { container } = await open();
     expect(screen.getByTestId("global-nav")).toBeInTheDocument();
     const footer = container.querySelector("footer") as HTMLElement;
-    for (const name of ["Tasks", "Topics", "Friends", "Shared"]) {
+    for (const name of ["Tasks", "Topics", "Friends"]) {
       expect(within(footer).getByRole("link", { name })).toBeInTheDocument();
     }
     expect(within(footer).queryByRole("link", { name: /sign in/i })).toBeNull();
@@ -219,7 +219,7 @@ describe("Home page (signed in)", () => {
     const { container } = await open();
     expect(await screen.findByRole("link", { name: "Topics: 2, 1 subject" })).toHaveAttribute("href", "/topics");
     expect(screen.getByRole("link", { name: "Open tasks: 2, 1 done" })).toHaveAttribute("href", "/crud");
-    expect(screen.getByRole("link", { name: "Shared with you: 2, from 2 people" })).toHaveAttribute("href", "/shared-topics");
+    expect(screen.getByRole("link", { name: "Shared with you: 2, from 2 people" })).toHaveAttribute("href", "/topics?mode=view&shared=1");
     expect(screen.getByRole("link", { name: "Interview average: 7.0 / 10, 2 interviews" })).toHaveAttribute(
       "href",
       "/mock-interview?tab=progress"
@@ -250,9 +250,9 @@ describe("Home page (signed in)", () => {
     mockGetShared.mockResolvedValue(sharedFixture);
     await open();
     const card = await screen.findByRole("link", { name: /topic title/i });
-    expect(card).toHaveAttribute("href", "/shared-topics");
+    expect(card).toHaveAttribute("href", "/topics?mode=view&shared=1&topicId=t1");
     expect(screen.queryByRole("button", { name: /topic title/i })).toBeNull();
-    expect(screen.getByRole("link", { name: /^view all$/i })).toHaveAttribute("href", "/shared-topics");
+    expect(screen.getByRole("link", { name: /^view all$/i })).toHaveAttribute("href", "/topics?mode=view&shared=1");
   });
 
   it("shows skeletons while loading and an empty state afterwards", async () => {

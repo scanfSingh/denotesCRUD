@@ -16,6 +16,8 @@ interface InfoDrawerProps {
   onSelectTopic: (id: string) => void;
   onAddSubTopic: () => void;
   onDelete: () => void;
+  /** Names of the friends this topic has been shared with (read-only indicator). */
+  sharedWith?: string[];
 }
 
 function Dot({ color }: { color?: string }) {
@@ -35,6 +37,7 @@ export default function InfoDrawer({
   onSelectTopic,
   onAddSubTopic,
   onDelete,
+  sharedWith,
 }: InfoDrawerProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const onCloseRef = useRef(onClose);
@@ -105,6 +108,9 @@ export default function InfoDrawer({
           <dt className="text-gray-600 dark:text-gray-400">Updated</dt>
           <dd className="m-0 text-right text-gray-900 dark:text-white">{updated ?? "Unknown"}</dd>
         </dl>
+        {sharedWith && sharedWith.length > 0 && (
+          <p className="m-0 text-sm text-gray-700 dark:text-gray-300">{`Shared with ${sharedWith.join(", ")}`}</p>
+        )}
         <button
           type="button"
           onClick={onDelete}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import { interviewAverage, sharedSummary, taskSummary } from "@/lib/home/summary";
+import { buildTopicsHref } from "@/lib/topics/mode";
 import type { SharedTopic, Subject, Task, Topic } from "@/app/actions";
 import type { SourceStatus } from "./useHomeData";
 
@@ -104,7 +105,7 @@ export default function StatTiles({ topics, subjects, tasks, shared, interview }
       )}
       {showShared && (
         <Tile
-          href="/shared-topics"
+          href={buildTopicsHref({ mode: "view", shared: true })}
           label="Shared with you"
           status={shared.status}
           value={String(s.topicCount)}

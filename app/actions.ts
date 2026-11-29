@@ -1717,7 +1717,6 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
     );
 
     revalidatePath("/topics");
-    revalidatePath("/shared-topics");
     return { success: true };
   } catch (error) {
     logError("action/shareTopics", error, { userId: logUserId });
@@ -2325,7 +2324,6 @@ export async function removeFriend(friendId: string) {
     });
 
     revalidatePath("/friends");
-    revalidatePath("/shared-topics");
     return { success: true };
   } catch (error) {
     logError("action/removeFriend", error, { userId: logUserId });

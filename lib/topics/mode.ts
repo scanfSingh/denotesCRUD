@@ -20,10 +20,13 @@ export function resolveMode(opts: {
   return parseMode(opts.urlMode) ?? parseMode(opts.stored) ?? "edit";
 }
 
-/** Builds a /topics link, e.g. `/topics?mode=view&topicId=abc`. */
-export function buildTopicsHref(opts: { mode?: TopicsMode; topicId?: string } = {}): string {
+/** Builds a /topics link, e.g. `/topics?mode=view&shared=1&topicId=abc`. */
+export function buildTopicsHref(
+  opts: { mode?: TopicsMode; topicId?: string; shared?: boolean } = {}
+): string {
   const params = new URLSearchParams();
   if (opts.mode) params.set("mode", opts.mode);
+  if (opts.shared) params.set("shared", "1");
   if (opts.topicId) params.set("topicId", opts.topicId);
   const qs = params.toString();
   return qs ? `/topics?${qs}` : "/topics";

@@ -52,12 +52,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
-      url: `${baseUrl}/shared-topics`,
-      lastModified: new Date(),
-      changeFrequency: "daily" as const,
-      priority: 0.7,
-    },
-    {
       url: `${baseUrl}/profile`,
       lastModified: new Date(),
       changeFrequency: "monthly" as const,
