@@ -210,3 +210,13 @@ describe("interviewAverage", () => {
     expect(interviewAverage([])).toEqual({ average: null, count: 0 });
   });
 });
+
+describe("stripHtml is plain text only", () => {
+  it("returns a string for script payloads (never rendered as HTML; see noRawHtmlSinks.test.ts)", () => {
+    const out = stripHtml("<script>alert(1)</script>x");
+    expect(typeof out).toBe("string");
+    expect(out).toContain("x");
+    // entities decode to literal "<": the reason this output must stay React text
+    expect(stripHtml("&lt;img src=x onerror=alert(1)&gt;")).toBe("<img src=x onerror=alert(1)>");
+  });
+});

@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
-import RagChatWidget from "../RagChatWidget";
+import { render, screen, act } from "@testing-library/react";
+import RagChatWidget, { OPEN_RAG_CHAT_EVENT } from "../RagChatWidget";
 
 let mockPath = "/";
 let mockStatus: "authenticated" | "unauthenticated" = "authenticated";
 let mockRagEnabled = true;
+let mockMessages: Array<{ role: string; content: string; sources?: Array<{ title: string; url: string }> }> = [];
 
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 jest.mock("next-auth/react", () => ({
@@ -17,7 +18,7 @@ jest.mock("../FeatureFlagsProvider", () => ({
 }));
 jest.mock("@/lib/useRagChat", () => ({
   useRagChat: () => ({
-    messages: [],
+    messages: mockMessages,
     input: "",
     setInput: jest.fn(),
     loading: false,
@@ -34,6 +35,7 @@ beforeEach(() => {
   mockPath = "/topics";
   mockStatus = "authenticated";
   mockRagEnabled = true;
+  mockMessages = [];
   Element.prototype.scrollTo = jest.fn();
 });
 
@@ -59,5 +61,45 @@ describe("RagChatWidget visibility", () => {
     mockStatus = "unauthenticated";
     const { container } = render(<RagChatWidget />);
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe("RagChatWidget source links", () => {
+  function openWithSources(sources: Array<{ title: string; url: string }>) {
+    mockMessages = [{ role: "assistant", content: "Answer", sources }];
+    const view = render(<RagChatWidget />);
+    act(() => {
+      window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT));
+    });
+    return view;
+  }
+
+  it("links http, https and relative sources with rel noopener noreferrer", () => {
+    openWithSources([
+      { title: "Web", url: "https://example.com/doc" },
+      { title: "Plain http", url: "http://example.com/x" },
+      { title: "Topic", url: "/topics?topicId=1" },
+    ]);
+    for (const [name, href] of [["Web", "https://example.com/doc"], ["Plain http", "http://example.com/x"], ["Topic", "/topics?topicId=1"]]) {
+      const a = screen.getByRole("link", { name });
+      expect(a).toHaveAttribute("href", href);
+      expect(a).toHaveAttribute("rel", "noopener noreferrer");
+    }
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "JaVaScRiPt:alert(1)",
+    " javascript:alert(1)",
+    "java\tscript:alert(1)",
+    "vbscript:x",
+    "data:text/html;base64,AAAA",
+    "//evil.example/x",
+  ])("renders %j as plain text without an href", (url) => {
+    const { container } = openWithSources([{ title: "Bad source", url }]);
+    expect(screen.getByText("Bad source")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Bad source" })).toBeNull();
+    expect(container.querySelector("a[href]")).toBeNull();
+    expect(screen.getByText("Bad source").tagName).toBe("SPAN");
   });
 });

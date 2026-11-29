@@ -5,6 +5,7 @@
  */
 import { createHash } from "crypto";
 import { normalizeTopicKey } from "@/lib/interview/progress";
+import { escapeHtml } from "@/lib/security/escapeHtml";
 import { MAX_CV_TOPICS, MAX_TOPIC_TITLE_CHARS, NOTES_MAX_BULLETS, NOTES_MAX_CHARS } from "./config";
 import type { CvItemKind, CvPlanItem } from "./types";
 
@@ -113,14 +114,7 @@ export function parseNotes(raw: string): ParsedNotes {
   return { summary, bullets };
 }
 
-export function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+export { escapeHtml };
 
 /** Tiptap-compatible HTML using only <p> and <ul><li>, all text escaped. */
 export function notesToHtml(notes: ParsedNotes): string {

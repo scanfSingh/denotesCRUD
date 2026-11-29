@@ -10,6 +10,7 @@ import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, s
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { logger, logError } from "@/lib/logger";
+import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 
 // Helper function to get current user ID
 // Exported so other server-only modules (e.g. lib/rag/*) can reuse the
@@ -1048,7 +1049,7 @@ export async function createTopic(formData: FormData) {
 
     const newTopic: any = {
       title: title.trim(),
-      description: description?.trim() || "",
+      description: sanitizeHtml(description?.trim() || ""),
       linkedTopics: [],
       userId: new ObjectId(userId),
       createdAt: new Date(),
@@ -1178,7 +1179,7 @@ export async function updateTopic(topicId: string, formData: FormData) {
 
     const updateData: any = {
       title: title.trim(),
-      description: description?.trim() || "",
+      description: sanitizeHtml(description?.trim() || ""),
       updatedAt: new Date(),
     };
 

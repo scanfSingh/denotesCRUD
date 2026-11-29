@@ -72,7 +72,11 @@ export function avatarColor(name?: string | null): string {
   return AVATAR_COLORS[hash % AVATAR_COLORS.length];
 }
 
-/** Plain-text version of an HTML fragment (tags removed, entities decoded, whitespace collapsed). */
+/**
+ * Plain-text version of an HTML fragment (tags removed, entities decoded, whitespace collapsed).
+ * The result can contain literal "<" (decoded from "&lt;"), so it is text only: render it as a
+ * React text node, never through a raw-HTML sink (enforced by noRawHtmlSinks.test.ts).
+ */
 export function stripHtml(html?: string | null): string {
   return (html ?? "")
     .replace(/<[^>]*>/g, " ")

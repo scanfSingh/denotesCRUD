@@ -111,3 +111,36 @@ describe("SharedTopicReader (phone dialog)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Beta" }));
   });
 });
+
+describe("SharedTopicReader description sanitising (friend-shared path)", () => {
+  const { XSS_CORPUS, PRAISE } = require("@/lib/security/__tests__/xssCorpus") as typeof import("@/lib/security/__tests__/xssCorpus");
+
+  it.each(XSS_CORPUS.map((p) => [p.name, p.html]))("neutralises %s", (_n, html) => {
+    render(<SharedTopicReader {...props()} topic={mk("x", "Hostile", { description: PRAISE + html })} />);
+    const container = screen.getByText("Hello").closest(".prose") as HTMLElement;
+    expect(container).not.toBeNull();
+    expect(container.querySelector("script, iframe, object, embed, form, style, svg, math")).toBeNull();
+    expect(container.querySelector("[onerror], [onclick], [onload], [onfocus], [ontoggle]")).toBeNull();
+    expect(container.querySelector('a[href^="javascript" i], a[href^="vbscript" i]')).toBeNull();
+    expect(container.querySelector("p strong")?.textContent).toBe("x");
+  });
+
+  it("renders legitimate and job-ready feedback markup unchanged", () => {
+    const { container } = render(
+      <SharedTopicReader
+        {...props()}
+        topic={mk("f", "Feedback", {
+          description: "<p>Body</p><hr><h2>Interview feedback</h2><h3>Mock interview (ref 0123456789ab)</h3><ul><li><p>Tip: x</p></li></ul>",
+        })}
+      />
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Interview feedback" })).toBeInTheDocument();
+    expect(container.querySelector("hr")).not.toBeNull();
+    expect(container.querySelector("ul li p")?.textContent).toBe("Tip: x");
+  });
+
+  it.each(["", "<p></p>", "<script>x</script>"])("shows 'No description' for %j", (d) => {
+    render(<SharedTopicReader {...props()} topic={mk("e", "Empty", { description: d })} />);
+    expect(screen.getByText("No description")).toBeInTheDocument();
+  });
+});

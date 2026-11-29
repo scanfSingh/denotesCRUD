@@ -4,6 +4,8 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import type { Topic, Subject } from "@/app/actions";
 import { formatTopicDate } from "@/lib/topics/text";
 import { getBreadcrumb } from "@/lib/topics/tree";
+import SafeHtml from "@/app/components/SafeHtml";
+import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import useIsDesktop from "./useIsDesktop";
 import { BTN_ICON, BTN_PRIMARY, FOCUS_RING, SECTION_LABEL } from "./styles";
 
@@ -82,11 +84,12 @@ function DatesLine({ topic }: { topic: Topic }) {
 }
 
 function Description({ topic }: { topic: Topic }) {
-  const hasDescription = !!topic.description && topic.description !== "<p></p>";
+  const clean = sanitizeHtml(topic.description).trim();
+  const hasDescription = clean !== "" && clean !== "<p></p>";
   return hasDescription ? (
-    <div
+    <SafeHtml
       className="prose dark:prose-invert mt-5 max-w-none text-[17px]! leading-[1.8]!"
-      dangerouslySetInnerHTML={{ __html: topic.description }}
+      html={clean}
     />
   ) : (
     <p className="mt-5 text-sm italic text-gray-600 dark:text-gray-400">No description</p>

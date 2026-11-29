@@ -187,3 +187,36 @@ describe("TopicReader (phone dialog)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Root A" })).toHaveFocus();
   });
 });
+
+describe("TopicReader description sanitising", () => {
+  const { XSS_CORPUS, PRAISE } = require("@/lib/security/__tests__/xssCorpus") as typeof import("@/lib/security/__tests__/xssCorpus");
+
+  it.each(XSS_CORPUS.map((p) => [p.name, p.html]))("neutralises %s", (_n, html) => {
+    setup(t("x", "Hostile", { description: PRAISE + html }));
+    const container = screen.getByText("Hello").closest(".prose") as HTMLElement;
+    expect(container).not.toBeNull();
+    expect(container.querySelector("script, iframe, object, embed, form, style, svg, math")).toBeNull();
+    expect(container.querySelector("[onerror], [onclick], [onload], [onfocus], [ontoggle]")).toBeNull();
+    expect(container.querySelector('a[href^="javascript" i], a[href^="vbscript" i]')).toBeNull();
+    expect(container.querySelector("p strong")?.textContent).toBe("x");
+  });
+
+  it("renders legitimate formatting, links with rel, and job-ready feedback markup unchanged", () => {
+    const { container } = setup(
+      t("f", "Feedback", {
+        description:
+          '<p>Body <a href="https://e.com" target="_blank">link</a></p><hr><h2>Interview feedback</h2><h3>Mock interview, 5 Mar 2024 (ref 0123456789ab)</h3><ul><li><p>Feedback: ok</p></li></ul>',
+      })
+    );
+    expect(screen.getByRole("heading", { level: 2, name: "Interview feedback" })).toBeInTheDocument();
+    expect(container.querySelector("hr")).not.toBeNull();
+    expect(container.querySelector("h3")?.textContent).toContain("ref 0123456789ab");
+    expect(container.querySelector("ul li p")?.textContent).toBe("Feedback: ok");
+    expect(container.querySelector("a")?.getAttribute("rel")).toContain("noopener");
+  });
+
+  it.each(["", "<p></p>", "<script>x</script>", "<p></p>\n", "<svg onload=alert(1)>"])("shows 'No description' for %j", (d) => {
+    setup(t("e", "Empty", { description: d }));
+    expect(screen.getByText("No description")).toBeInTheDocument();
+  });
+});
