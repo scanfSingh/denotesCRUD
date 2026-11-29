@@ -209,3 +209,57 @@ describe("hideRevise", () => {
     expect(screen.getByText("2 of 5 done")).toBeInTheDocument();
   });
 });
+
+describe("InterviewProgressWidget job ready verdict", () => {
+  const five = [9, 9, 9, 9, 9].map(pt);
+
+  beforeEach(() => {
+    flags.interview.jobReadyVerdict = true;
+    mockProgress.mockResolvedValue({ ...progressFixture, trend: five });
+  });
+
+  it("drops the sparkline and renders the verdict when nothing else shows it", async () => {
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText("Job ready")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /score trend/i })).toBeNull();
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.getByText("Latest")).toBeInTheDocument();
+    expect(screen.getAllByTestId("job-ready-verdict")).toHaveLength(1);
+  });
+
+  it("shows the insufficient state for fewer than 5 interviews", async () => {
+    mockProgress.mockResolvedValue({ ...progressFixture, trend: [pt(5, 1), pt(7, 2), pt(8, 3)] });
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText(/\(3 of 5 done\)/)).toBeInTheDocument();
+  });
+
+  it("renders no verdict when verdictElsewhere, and still no sparkline", async () => {
+    render(<InterviewProgressWidget verdictElsewhere />);
+    await screen.findByText("Latest");
+    expect(screen.queryByTestId("job-ready-verdict")).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("keeps the empty state unchanged with no interviews", async () => {
+    mockProgress.mockResolvedValue(emptyProgress);
+    mockPlan.mockResolvedValue(emptyPlan);
+    render(<InterviewProgressWidget />);
+    expect(await screen.findByText(/no interviews completed/i)).toBeInTheDocument();
+    expect(screen.queryByTestId("job-ready-verdict")).toBeNull();
+  });
+
+  it("flag off: sparkline stays and there is no verdict", async () => {
+    flags.interview.jobReadyVerdict = false;
+    render(<InterviewProgressWidget />);
+    await screen.findByText("Latest");
+    expect(screen.getByRole("img", { name: /score trend/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("job-ready-verdict")).toBeNull();
+  });
+
+  it("no verdict without progressTracking", async () => {
+    flags.interview.progressTracking = false;
+    render(<InterviewProgressWidget />);
+    await screen.findByText("2 of 5 done");
+    expect(screen.queryByTestId("job-ready-verdict")).toBeNull();
+  });
+});

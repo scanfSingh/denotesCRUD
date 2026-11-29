@@ -4,12 +4,17 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getMyInterviewProgress, getMyRevisionTip } from "../interview-progress-actions";
 import TrendChart from "./TrendChart";
+import JobReadyVerdict from "../components/JobReadyVerdict";
+import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import type { ProgressView } from "@/lib/interview/progress";
 import { buildTopicsHref } from "@/lib/topics/mode";
 
 type TipState = { loading?: boolean; tip?: string; error?: string };
 
 export default function ProgressPanel({ active = true }: { active?: boolean }) {
+  const { interview } = useFeatureFlags();
+  const verdictOn =
+    Boolean(interview?.jobReadyVerdict) && Boolean(interview?.enabled) && Boolean(interview?.progressTracking);
   const [view, setView] = useState<ProgressView | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [tips, setTips] = useState<Record<string, TipState>>({});
@@ -67,6 +72,12 @@ export default function ProgressPanel({ active = true }: { active?: boolean }) {
 
   return (
     <div className="space-y-6">
+      {verdictOn && (
+        <section className={card}>
+          <JobReadyVerdict status="ready" trend={view.trend} headingLevel="h2" id="progress-verdict" />
+        </section>
+      )}
+
       <section className={card} aria-labelledby="progress-trend">
         <h2 id="progress-trend" className="text-sm font-semibold text-white mb-3">Score trend</h2>
         {view.trend.length === 0 ? (

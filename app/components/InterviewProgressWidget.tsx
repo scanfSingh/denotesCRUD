@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getMyInterviewProgress } from "../interview-progress-actions";
 import { getMyLearningPlan } from "../interview-learning-plan-actions";
 import TrendChart from "../mock-interview/TrendChart";
+import JobReadyVerdict from "./JobReadyVerdict";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
 import { buildHomeSummary } from "@/lib/interview/homeSummary";
 import type { ProgressView } from "@/lib/interview/progress";
@@ -17,10 +18,14 @@ const card = "rounded-2xl border border-slate-800 bg-slate-900 px-3.5 sm:px-5 py
 const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 
-export default function InterviewProgressWidget({ hideRevise = false }: { hideRevise?: boolean } = {}) {
+export default function InterviewProgressWidget({
+  hideRevise = false,
+  verdictElsewhere = false,
+}: { hideRevise?: boolean; verdictElsewhere?: boolean } = {}) {
   const { interview } = useFeatureFlags();
   const showProgress = Boolean(interview.progressTracking);
   const showPlan = Boolean(interview.learningPlan);
+  const verdictOn = showProgress && Boolean(interview.enabled) && Boolean(interview.jobReadyVerdict);
 
   const [status, setStatus] = useState<Status>("loading");
   const [progress, setProgress] = useState<ProgressView | null>(null);
@@ -141,12 +146,16 @@ export default function InterviewProgressWidget({ hideRevise = false }: { hideRe
                   {summary.latestScore.toFixed(1)}
                 </span>
               </div>
-              {summary.trendScores.length >= 2 && (
+              {!verdictOn && summary.trendScores.length >= 2 && (
                 <div className="flex-1 min-w-0">
                   <TrendChart points={summary.trendScores} className="w-full h-12 text-indigo-400" />
                 </div>
               )}
             </div>
+          )}
+
+          {verdictOn && !verdictElsewhere && progress && progress.trend.length > 0 && (
+            <JobReadyVerdict status="ready" trend={progress.trend} headingLevel="h3" id="widget-verdict" />
           )}
 
           {!hideRevise && summary.suggestions.length > 0 && (

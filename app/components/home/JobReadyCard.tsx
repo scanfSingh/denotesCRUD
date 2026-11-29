@@ -6,6 +6,7 @@ import type { JobReadyView } from "@/lib/jobReady/types";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import type { ReadinessView } from "@/lib/jobReady/readiness";
 import type { SourceStatus } from "./useHomeData";
+import type { TrendPoint } from "@/lib/interview/progress";
 import ReadinessSummary from "./ReadinessSummary";
 import { useCvUpload } from "./useCvUpload";
 
@@ -16,6 +17,8 @@ interface Props {
   onTopicsChanged?: () => void;
   /** Readiness data for the "How job-ready am I?" done state (flag gated by the card). */
   readiness?: { status: SourceStatus; data: ReadinessView; reload: () => void };
+  /** Interview trend for the verdict inside the readiness summary (verdict flag on). */
+  verdict?: { status: SourceStatus; trend: TrendPoint[]; reload: () => void };
 }
 
 const sectionCls =
@@ -27,7 +30,7 @@ const secondaryBtn =
 const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 
-export default function JobReadyCard({ source, setView, onTopicsChanged, readiness }: Props) {
+export default function JobReadyCard({ source, setView, onTopicsChanged, readiness, verdict }: Props) {
   const flags = useFeatureFlags();
   const flagOn = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
   const summaryOn =
@@ -187,6 +190,7 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
           topicsCount={doneCount}
           replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
           errorLine={errorLine}
+          verdict={verdict}
         />
       );
     }

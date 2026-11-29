@@ -177,6 +177,20 @@ whose flag is off, open the Interview tab).
 
 Set `NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS=false` to hide the widget.
 
+### Job ready verdict (`interview.jobReadyVerdict`, on by default)
+
+A "Job ready check" shows whether you are job ready: the **average of your last
+5 completed interviews is 8.0 or more** (out of 10). Completed means the same as
+the score trend: a completed session with feedback and a score of 1-10 (early-end
+fallback sessions and sessions without answers are ignored). With fewer than 5
+the card shows "Complete 5 interviews to get your verdict (X of 5 done)". The
+comparison uses the unrounded average; the displayed average is floored to one
+decimal so a not-ready average never reads 8.0. It appears first on the Progress
+tab and on home. The threshold (8) and window (5) are the constants
+`JOB_READY_THRESHOLD` and `JOB_READY_WINDOW` in `lib/interview/jobReadyVerdict.ts`;
+there is no env var for them. Needs `interview.progressTracking`. Set
+`NEXT_PUBLIC_FF_INTERVIEW_JOB_READY_VERDICT=false` to turn it off.
+
 ### CV on the home page (`jobReady.cvOnboarding`, on by default)
 
 Signed-in users without a stored CV see a "Get job ready: upload your CV" card on the home page (it can be dismissed, and brought back from Profile > Career / CV or from the banner on this page). The CV is the same one this screen reuses (`userResumes`), so a CV uploaded here also powers the home card ("Turn your CV into study topics").

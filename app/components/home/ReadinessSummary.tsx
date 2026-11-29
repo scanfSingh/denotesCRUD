@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import type { ReadinessView } from "@/lib/jobReady/readiness";
 import { buildTopicsHref } from "@/lib/topics/mode";
 import type { SourceStatus } from "./useHomeData";
+import type { TrendPoint } from "@/lib/interview/progress";
+import JobReadyVerdict from "../JobReadyVerdict";
 
 interface Props {
   status: SourceStatus;
@@ -17,6 +19,8 @@ interface Props {
   /** The "Replace CV" file control owned by the card. */
   replaceControl: ReactNode;
   errorLine?: ReactNode;
+  /** Interview trend for the "Job ready check"; omitted when the verdict flag is off. */
+  verdict?: { status: SourceStatus; trend: TrendPoint[]; reload: () => void };
 }
 
 const sectionCls =
@@ -42,6 +46,7 @@ export default function ReadinessSummary({
   topicsCount,
   replaceControl,
   errorLine,
+  verdict,
 }: Props) {
   if (status === "idle" || status === "loading") {
     return (
@@ -98,6 +103,16 @@ export default function ReadinessSummary({
       <p className="text-sm text-slate-200">
         {topicsCount} {topicsCount === 1 ? "topic" : "topics"} in From my CV.
       </p>
+
+      {verdict && (
+        <JobReadyVerdict
+          status={verdict.status === "ready" ? "ready" : verdict.status === "error" ? "error" : "loading"}
+          trend={verdict.trend}
+          onRetry={verdict.reload}
+          headingLevel="h3"
+          id="home-verdict"
+        />
+      )}
 
       {hasInterviewData ? (
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
