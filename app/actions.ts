@@ -11,6 +11,7 @@ import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { logger, logError } from "@/lib/logger";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
+import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
 // Helper function to get current user ID
 // Exported so other server-only modules (e.g. lib/rag/*) can reuse the
@@ -160,7 +161,7 @@ export async function registerUser(formData: FormData) {
     const newUser = {
       email: email.trim(),
       password: hashedPassword,
-      name: name?.trim() || email.trim(),
+      name: clampName(name) || email.trim(),
       emailVerified: false,
       verificationToken,
       verificationTokenExpiry,
@@ -172,7 +173,7 @@ export async function registerUser(formData: FormData) {
     // Send verification email
     await sendVerificationEmail(
       email,
-      name?.trim() || email.trim(),
+      clampName(name) || email.trim(),
       verificationToken
     );
     
@@ -300,7 +301,7 @@ export async function updateUserProfile(formData: FormData) {
 
     // Update name if provided
     if (name && name.trim()) {
-      updateData.name = name.trim();
+      updateData.name = clampName(name);
     }
 
     // Update password if provided
@@ -341,40 +342,11 @@ export async function updateUserProfile(formData: FormData) {
   }
 }
 
-// Get all users (for assignment dropdown)
+// Other users as seen by the client: never includes a full email
 export interface User {
   _id: string;
-  email: string;
+  maskedEmail: string;
   name: string;
-}
-
-// Get all users (deprecated - use getFriends for friend-only operations)
-export async function getAllUsers(): Promise<User[]> {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) {
-      return [];
-    }
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const usersCollection = db.collection("users");
-
-    const users = await usersCollection
-      .find({}, { projection: { email: 1, name: 1 } })
-      .toArray();
-
-    return users.map((user) => ({
-      _id: user._id.toString(),
-      email: user.email,
-      name: user.name || user.email,
-    }));
-  } catch (error) {
-    logError("action/getAllUsers", error, { userId: logUserId });
-    return [];
-  }
 }
 
 // Get friends for sharing/assignment (only friends)
@@ -383,7 +355,7 @@ export async function getFriendsForSharing(): Promise<User[]> {
     const friends = await getFriends();
     return friends.map((friend) => ({
       _id: friend._id,
-      email: friend.email,
+      maskedEmail: friend.maskedEmail,
       name: friend.name,
     }));
   } catch (error) {
@@ -418,7 +390,7 @@ export async function createTask(formData: FormData) {
 
     // Get creator info
     const creator = await usersCollection.findOne({ _id: new ObjectId(userId) });
-    const createdByName = creator?.name || creator?.email || "Unknown";
+    const createdByName = creator ? publicDisplayName(creator) : "Unknown";
 
     // Get assigned user info if assigned (only friends can be assigned)
     let assignedToName: string | undefined;
@@ -439,7 +411,7 @@ export async function createTask(formData: FormData) {
 
       const assignedUser = await usersCollection.findOne({ _id: new ObjectId(assignedToId) });
       if (assignedUser) {
-        assignedToName = assignedUser.name || assignedUser.email;
+        assignedToName = publicDisplayName(assignedUser);
         assignedToObjId = new ObjectId(assignedToId);
       }
     }
@@ -478,7 +450,7 @@ export async function createTask(formData: FormData) {
       if (assignedUser?.email) {
         sendTaskAssignedEmail(
           assignedUser.email,
-          assignedUser.name || assignedUser.email,
+          publicDisplayName(assignedUser),
           createdByName,
           title.trim(),
           description?.trim()
@@ -532,12 +504,12 @@ export async function getTasks(): Promise<Task[]> {
         // If names are missing, fetch them
         if (!createdByName && task.createdBy) {
           const creator = await usersCollection.findOne({ _id: task.createdBy });
-          createdByName = creator?.name || creator?.email || "Unknown";
+          createdByName = creator ? publicDisplayName(creator) : "Unknown";
         }
 
         if (!assignedToName && task.assignedTo) {
           const assigned = await usersCollection.findOne({ _id: task.assignedTo });
-          assignedToName = assigned?.name || assigned?.email;
+          assignedToName = assigned ? publicDisplayName(assigned) : undefined;
         }
 
         return {
@@ -546,9 +518,9 @@ export async function getTasks(): Promise<Task[]> {
           description: task.description,
           completed: task.completed,
           assignedTo: task.assignedTo?.toString(),
-          assignedToName,
+          assignedToName: assignedToName ? sanitizeStoredName(assignedToName) : assignedToName,
           createdBy: task.createdBy?.toString() || task.userId?.toString(),
-          createdByName: createdByName || "Unknown",
+          createdByName: sanitizeStoredName(createdByName) || "Unknown",
           deadline: task.deadline,
           createdAt: task.createdAt,
           updatedAt: task.updatedAt,
@@ -622,7 +594,7 @@ export async function updateTask(taskId: string, formData: FormData) {
 
       const assignedUser = await usersCollection.findOne({ _id: new ObjectId(assignedToId) });
       if (assignedUser) {
-        assignedToName = assignedUser.name || assignedUser.email;
+        assignedToName = publicDisplayName(assignedUser);
         assignedToObjId = new ObjectId(assignedToId);
       }
     }
@@ -675,12 +647,12 @@ export async function updateTask(taskId: string, formData: FormData) {
     if (assignedToObjId && assignedToId !== userId && assignedToId !== previousAssignee) {
       const assignedUser = await usersCollection.findOne({ _id: assignedToObjId });
       const updater = await usersCollection.findOne({ _id: new ObjectId(userId) });
-      const updaterName = updater?.name || updater?.email || "Someone";
+      const updaterName = updater ? publicDisplayName(updater) : "Someone";
       
       if (assignedUser?.email) {
         sendTaskAssignedEmail(
           assignedUser.email,
-          assignedUser.name || assignedUser.email,
+          publicDisplayName(assignedUser),
           updaterName,
           title.trim(),
           description?.trim()
@@ -1652,12 +1624,12 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
 
     // Get sharer info
     const sharer = await usersCollection.findOne({ _id: new ObjectId(userId) });
-    const sharedByName = sharer?.name || sharer?.email || "Unknown";
+    const sharedByName = sharer ? publicDisplayName(sharer) : "Unknown";
 
     // Create shared topic entries for each recipient
     const sharedWithNames: { [userId: string]: string } = {};
     sharedWithUsers.forEach((user) => {
-      sharedWithNames[user._id.toString()] = user.name || user.email;
+      sharedWithNames[user._id.toString()] = publicDisplayName(user);
     });
 
     // Create or update shared topic record for each recipient
@@ -1703,7 +1675,7 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
       try {
         await sendTopicSharedEmail(
           user.email,
-          user.name || user.email,
+          publicDisplayName(user),
           sharedByName,
           topicTitles
         );
@@ -1793,7 +1765,7 @@ export async function getSharedTopics(): Promise<SharedTopic[]> {
         return {
           _id: share._id.toString(),
           sharedBy: share.sharedBy.toString(),
-          sharedByName: share.sharedByName || "Unknown",
+          sharedByName: sanitizeStoredName(share.sharedByName) || "Unknown",
           sharedWith: [share.sharedWith.toString()],
           topicIds,
           topics: topicData,
@@ -1855,12 +1827,12 @@ export async function getSharedTopicsByMe(): Promise<SharedTopic[]> {
 
         // Get recipient info
         const recipient = await usersCollection.findOne({ _id: share.sharedWith });
-        const recipientName = recipient?.name || recipient?.email || "Unknown";
+        const recipientName = recipient ? publicDisplayName(recipient) : "Unknown";
 
         return {
           _id: share._id.toString(),
           sharedBy: share.sharedBy.toString(),
-          sharedByName: share.sharedByName || "Unknown",
+          sharedByName: sanitizeStoredName(share.sharedByName) || "Unknown",
           sharedWith: [share.sharedWith.toString()],
           sharedWithNames: { [share.sharedWith.toString()]: recipientName },
           topicIds: (share.topicIds || []).map((id: ObjectId) => id.toString()),
@@ -2114,7 +2086,7 @@ export interface FriendRequest {
 
 export interface Friend {
   _id: string;
-  email: string;
+  maskedEmail: string;
   name: string;
   friendshipId: string; // ID of the friend request document
 }
@@ -2173,9 +2145,9 @@ export async function sendFriendRequest(toUserId: string) {
     // Create friend request
     await friendRequestsCollection.insertOne({
       from: new ObjectId(userId),
-      fromName: fromUser.name || fromUser.email,
+      fromName: publicDisplayName(fromUser),
       to: new ObjectId(toUserId),
-      toName: toUser.name || toUser.email,
+      toName: publicDisplayName(toUser),
       status: "pending",
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -2184,8 +2156,8 @@ export async function sendFriendRequest(toUserId: string) {
     // Send email notification to recipient (in background)
     sendFriendRequestEmail(
       toUser.email,
-      toUser.name || toUser.email,
-      fromUser.name || fromUser.email
+      publicDisplayName(toUser),
+      publicDisplayName(fromUser)
     ).catch((error) => {
       logError("action/sendFriendRequest", error, { userId: logUserId, operation: "sendEmail" });
     });
@@ -2384,9 +2356,7 @@ export async function getFriends(): Promise<Friend[]> {
           f.to.toString() === friend._id.toString()
       );
       return {
-        _id: friend._id.toString(),
-        email: friend.email,
-        name: friend.name || friend.email,
+        ...toPublicUser(friend),
         friendshipId: friendship?._id.toString() || "",
       };
     });
@@ -2435,9 +2405,9 @@ export async function getPendingFriendRequests(): Promise<{
       sent: sentRequests.map((req) => ({
         _id: req._id.toString(),
         from: req.from.toString(),
-        fromName: req.fromName,
+        fromName: sanitizeStoredName(req.fromName),
         to: req.to.toString(),
-        toName: req.toName,
+        toName: sanitizeStoredName(req.toName),
         status: req.status,
         createdAt: req.createdAt,
         updatedAt: req.updatedAt,
@@ -2445,9 +2415,9 @@ export async function getPendingFriendRequests(): Promise<{
       received: receivedRequests.map((req) => ({
         _id: req._id.toString(),
         from: req.from.toString(),
-        fromName: req.fromName,
+        fromName: sanitizeStoredName(req.fromName),
         to: req.to.toString(),
-        toName: req.toName,
+        toName: sanitizeStoredName(req.toName),
         status: req.status,
         createdAt: req.createdAt,
         updatedAt: req.updatedAt,
@@ -2459,7 +2429,8 @@ export async function getPendingFriendRequests(): Promise<{
   }
 }
 
-// SEARCH USERS - Search for users by email or name (for sending friend requests)
+// SEARCH USERS - Search for users by name substring or exact full email (for sending friend requests).
+// Partial email matches are intentionally unsupported so the search cannot enumerate addresses.
 export async function searchUsers(query: string): Promise<User[]> {
   let logUserId: string | null = null;
   try {
@@ -2469,64 +2440,30 @@ export async function searchUsers(query: string): Promise<User[]> {
       return [];
     }
 
-    if (!query || query.trim().length < 2) {
+    const trimmed = typeof query === "string" ? query.trim() : "";
+    if (trimmed.length < 2) {
       return [];
     }
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
-    const friendRequestsCollection = db.collection("friendRequests");
 
-    // Search users by email or name
-    const searchRegex = new RegExp(query.trim(), "i");
+    const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const users = await usersCollection
       .find({
         _id: { $ne: new ObjectId(userId) },
         $or: [
-          { email: searchRegex },
-          { name: searchRegex },
+          // Name substring; stored names containing "@" (email-shaped) are never matched
+          { $and: [{ name: { $regex: escaped, $options: "i" } }, { name: { $not: /@/ } }] },
+          // Exact full email, case-insensitive
+          { email: { $regex: `^${escaped}$`, $options: "i" } },
         ],
       })
       .limit(10)
       .toArray();
 
-    // Get current user's friends and pending requests
-    const [friendships, pendingRequests] = await Promise.all([
-      friendRequestsCollection
-        .find({
-          $or: [
-            { from: new ObjectId(userId), status: "accepted" },
-            { to: new ObjectId(userId), status: "accepted" },
-          ],
-        })
-        .toArray(),
-      friendRequestsCollection
-        .find({
-          $or: [
-            { from: new ObjectId(userId), status: "pending" },
-            { to: new ObjectId(userId), status: "pending" },
-          ],
-        })
-        .toArray(),
-    ]);
-
-    const friendIds = new Set(
-      friendships.map((f) =>
-        f.from.toString() === userId ? f.to.toString() : f.from.toString()
-      )
-    );
-    const pendingIds = new Set(
-      pendingRequests.map((f) =>
-        f.from.toString() === userId ? f.to.toString() : f.from.toString()
-      )
-    );
-
-    return users.map((user) => ({
-      _id: user._id.toString(),
-      email: user.email,
-      name: user.name || user.email,
-    }));
+    return users.map((user) => toPublicUser(user));
   } catch (error) {
     logError("action/searchUsers", error, { userId: logUserId });
     return [];
@@ -2538,7 +2475,7 @@ export async function searchUsers(query: string): Promise<User[]> {
 export interface Family {
   _id: string;
   name: string;
-  members: { userId: string; name: string; email: string }[];
+  members: { userId: string; name: string; maskedEmail: string }[];
   createdBy: string;
   createdAt?: Date;
 }
@@ -2600,11 +2537,10 @@ export async function getFamilies(): Promise<Family[]> {
       const users = await usersCollection
         .find({ _id: { $in: fam.members } })
         .toArray();
-      const memberDetails = users.map((u: any) => ({
-        userId: u._id.toString(),
-        name: u.name || u.email,
-        email: u.email,
-      }));
+      const memberDetails = users.map((u: any) => {
+        const pub = toPublicUser(u);
+        return { userId: pub._id, name: pub.name, maskedEmail: pub.maskedEmail };
+      });
       result.push({
         _id: fam._id.toString(),
         name: fam.name,

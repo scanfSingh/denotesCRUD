@@ -608,7 +608,7 @@ export default function CrudPage() {
                 <option value="">Unassigned</option>
                 {users.map((user) => (
                   <option key={user._id} value={user._id}>
-                    {user.name} ({user.email})
+                    {user.name} ({user.maskedEmail})
                   </option>
                 ))}
               </select>

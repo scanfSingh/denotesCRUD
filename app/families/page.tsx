@@ -12,6 +12,7 @@ import {
 } from "../actions";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
+import MaskedEmail from "../components/MaskedEmail";
 
 export default function FamiliesPage() {
   const [families, setFamilies] = useState<Family[]>([]);
@@ -259,7 +260,7 @@ export default function FamiliesPage() {
                         >
                           <div>
                             <p className="font-medium text-gray-900 dark:text-white">{member.name}</p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">{member.email}</p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400"><MaskedEmail masked={member.maskedEmail} /></p>
                           </div>
                           <button
                             onClick={() => handleRemoveMember(family._id, member.userId)}
@@ -277,7 +278,7 @@ export default function FamiliesPage() {
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search by email or name (min 2 chars)..."
+                          placeholder="Search by name or exact email (min 2 chars)..."
                           className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white mb-3"
                         />
                         {searching && (
@@ -294,7 +295,7 @@ export default function FamiliesPage() {
                                 >
                                   <div>
                                     <p className="font-medium text-gray-900 dark:text-white">{user.name}</p>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">{user.email}</p>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400"><MaskedEmail masked={user.maskedEmail} /></p>
                                   </div>
                                   <button
                                     onClick={() => handleAddMember(family._id, user._id)}
