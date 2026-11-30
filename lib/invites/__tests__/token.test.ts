@@ -99,7 +99,18 @@ describe("link tokens and secret", () => {
   it("never uses the insecure default from lib/auth", () => {
     delete process.env.INVITE_TOKEN_SECRET;
     delete process.env.NEXTAUTH_SECRET;
+    delete process.env.AUTH_SECRET;
     expect(() => getInviteSecret()).toThrow();
+  });
+
+  it("falls back to AUTH_SECRET and never returns the dev fallback, even in development", () => {
+    delete process.env.INVITE_TOKEN_SECRET;
+    delete process.env.NEXTAUTH_SECRET;
+    process.env.AUTH_SECRET = "from-auth-secret";
+    expect(getInviteSecret()).toBe("from-auth-secret");
+    delete process.env.AUTH_SECRET;
+    Object.defineProperty(process.env, "NODE_ENV", { value: "development", configurable: true, writable: true });
+    expect(() => getInviteSecret()).toThrow("Invite secret is not configured");
   });
 });
 

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { getConfiguredAuthSecret } from "@/lib/security/authSecret";
 import { INVITE_TTL_DAYS, PURGE_AFTER_DAYS } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -20,9 +21,9 @@ export function isValidTokenFormat(token: unknown): token is string {
   return typeof token === "string" && INVITE_TOKEN_RE.test(token);
 }
 
-/** Secret for invite HMACs. Deliberately never falls back to the insecure default in lib/auth.ts. */
+/** Secret for invite HMACs. Deliberately never falls back to the dev fallback or any default. */
 export function getInviteSecret(): string {
-  const secret = process.env.INVITE_TOKEN_SECRET || process.env.NEXTAUTH_SECRET;
+  const secret = process.env.INVITE_TOKEN_SECRET || getConfiguredAuthSecret();
   if (!secret) {
     throw new Error("Invite secret is not configured");
   }

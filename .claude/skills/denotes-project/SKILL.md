@@ -42,7 +42,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 7. **Emails** go through helpers in `lib/email.ts`; add a new helper there rather than calling nodemailer inline.
 
 ## Environment variables (names only; never print or commit values)
-`MONGODB_URI`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio AI processing only), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `NEXT_PUBLIC_FF_*` flags, optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
+`MONGODB_URI`, `NEXTAUTH_SECRET` (or `AUTH_SECRET`; production refuses to run auth without one, see QUICK_START.md), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio AI processing only), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `NEXT_PUBLIC_FF_*` flags, optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
 
 ## Common pitfalls
 - "Whisper model not found": run `npm run download-whisper`. FFmpeg problems: ensure `ffmpeg-static` is installed. Whisper and ffmpeg don't work in Vercel serverless the same as locally; check SETUP_WHISPER.md first.

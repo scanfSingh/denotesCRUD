@@ -53,8 +53,10 @@ GOOGLE_CLIENT_SECRET=your-client-secret-here
 
 # Required for OAuth callbacks
 NEXTAUTH_URL=http://localhost:3000
-NEXTAUTH_SECRET=your-secret-key-here
+NEXTAUTH_SECRET=<generate with: openssl rand -base64 32>
 ```
+
+`your-secret-key-here` and similar placeholders are rejected in production. Replace the value with a real random secret (`AUTH_SECRET` also works and wins if both are set). See the "Auth secret" section in QUICK_START.md.
 
 **Note**: For production, update `NEXTAUTH_URL` to your production domain.
 
