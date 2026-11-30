@@ -2669,6 +2669,8 @@ export interface AdminUser {
   createdAt?: Date;
   lastLoginAt?: Date;
   isAdmin?: boolean;
+  /** Derived, not stored: admin because the email matches ADMIN_EMAIL. */
+  isEnvAdmin?: boolean;
   topicsCount?: number;
   notesCount?: number;
   tasksCount?: number;
@@ -2718,6 +2720,7 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
           createdAt: user.createdAt,
           lastLoginAt: user.lastLoginAt,
           isAdmin: ADMIN_EMAILS.includes(user.email) || user.isAdmin === true,
+          isEnvAdmin: ADMIN_EMAILS.includes(user.email),
           topicsCount,
           notesCount,
           tasksCount,
@@ -2778,6 +2781,7 @@ export async function getAdminStats(): Promise<{
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
       isAdmin: ADMIN_EMAILS.includes(user.email) || user.isAdmin === true,
+      isEnvAdmin: ADMIN_EMAILS.includes(user.email),
     }));
 
     return {
@@ -2801,34 +2805,68 @@ export async function getAdminStats(): Promise<{
   }
 }
 
-// Toggle user admin status
-export async function toggleUserAdmin(targetUserId: string): Promise<{ success: boolean; error?: string }> {
+// Grant or remove admin access. Removal is refused for the caller themself,
+// for env-configured admins (ADMIN_EMAIL keeps them admin regardless) and for
+// the last remaining admin. The last-admin check is not atomic: two admins
+// removing each other at the same moment could both pass it. Accepted.
+export async function setUserAdmin(
+  targetUserId: string,
+  makeAdmin: boolean
+): Promise<{ success: boolean; error?: string }> {
   try {
     const isAdmin = await isCurrentUserAdmin();
     if (!isAdmin) {
       return { success: false, error: "Unauthorized" };
     }
 
+    if (typeof targetUserId !== "string" || !ObjectId.isValid(targetUserId)) {
+      return { success: false, error: "User not found" };
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
 
-    const targetUser = await usersCollection.findOne({ _id: new ObjectId(targetUserId) });
+    const targetId = new ObjectId(targetUserId);
+    const targetUser = await usersCollection.findOne({ _id: targetId });
     if (!targetUser) {
       return { success: false, error: "User not found" };
     }
 
-    // Toggle the isAdmin flag
-    const newAdminStatus = !targetUser.isAdmin;
+    if (!makeAdmin) {
+      if (ADMIN_EMAILS.includes(targetUser.email)) {
+        return {
+          success: false,
+          error: "This user is an admin through the ADMIN_EMAIL setting and can't be changed here.",
+        };
+      }
+
+      const callerId = await getCurrentUserId();
+      if (callerId && callerId === targetUserId) {
+        return {
+          success: false,
+          error: "You can't remove your own admin access. Ask another admin.",
+        };
+      }
+
+      const otherAdmins = await usersCollection.countDocuments({
+        _id: { $ne: targetId },
+        $or: [{ isAdmin: true }, { email: { $in: ADMIN_EMAILS } }],
+      });
+      if (otherAdmins === 0) {
+        return { success: false, error: "You can't remove the last admin." };
+      }
+    }
+
     await usersCollection.updateOne(
-      { _id: new ObjectId(targetUserId) },
-      { $set: { isAdmin: newAdminStatus, updatedAt: new Date() } }
+      { _id: targetId },
+      { $set: { isAdmin: makeAdmin, updatedAt: new Date() } }
     );
 
-    revalidatePath("/admin");
+    revalidatePath("/admin", "layout");
     return { success: true };
   } catch (error) {
-    logError("action/toggleUserAdmin", error);
+    logError("action/setUserAdmin", error);
     return { success: false, error: "Failed to update admin status" };
   }
 }

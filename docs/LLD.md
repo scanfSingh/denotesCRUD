@@ -7,7 +7,7 @@ Mermaid diagrams render on GitHub and in most Markdown viewers.
 ```mermaid
 flowchart TB
     subgraph Client["Client (Next.js App Router, React 19)"]
-        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin, inventory, login"]
+        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin (/admin, /admin/users, /admin/flags, /admin/knowledge), inventory, login"]
         Comps["Components: Navigation, ProtectedRoute,<br/>RichTextEditor (Tiptap), AudioRecorder,<br/>RagChatWidget, FeatureFlagsProvider, ThemeProvider"]
         Hook["lib/useRagChat.ts"]
     end

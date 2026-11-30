@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { isCurrentUserAdmin, getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
 import { ingestUrls, ingestUserContent, type IngestSummary } from "@/lib/rag/ingest";
@@ -8,7 +9,7 @@ import { ragConfig } from "@/lib/rag/config";
 
 /**
  * Server actions backing the "Knowledge Base" panel in the admin
- * dashboard (app/admin/page.tsx). These run with the caller's own
+ * dashboard (/admin/knowledge, app/admin/knowledge/page.tsx). These run with the caller's own
  * logged-in session, so - unlike /api/rag/ingest - they don't need the
  * separate RAG_INGEST_SECRET; admin status is checked directly instead.
  */
@@ -53,6 +54,7 @@ export async function adminIngestRagUrls(
     }
 
     const summary = await ingestUrls(cleaned);
+    revalidatePath("/admin", "layout");
     return { success: true, summary };
   } catch (error) {
     logError("action/adminIngestRagUrls", error);
@@ -72,7 +74,10 @@ export async function adminResetRagKnowledgeBase(): Promise<
       return { success: false, error: "Unauthorized" };
     }
 
+    // No namespace: clears only the default (public pages) namespace.
+    // Users' notes live in user:<id> namespaces and are kept.
     await resetVectorStore();
+    revalidatePath("/admin", "layout");
     return { success: true };
   } catch (error) {
     logError("action/adminResetRagKnowledgeBase", error);

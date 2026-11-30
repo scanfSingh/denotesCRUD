@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { isCurrentUserAdmin } from "./actions";
 import { logError } from "@/lib/logger";
 import {
@@ -11,7 +12,7 @@ import { listToggleableFlags, getFlagAtPath, type FeatureFlags } from "@/lib/fea
 
 /**
  * Server actions backing the "Feature Flags" panel in the admin
- * dashboard (app/admin/page.tsx), plus getAllFeatureFlags() - the
+ * dashboard (/admin/flags, app/admin/flags/page.tsx), plus getAllFeatureFlags() - the
  * unrestricted read used by the root layout to feed every flag's
  * current value into the app via FeatureFlagsProvider.
  *
@@ -71,6 +72,7 @@ export async function setFeatureFlagOverride(
     }
 
     await setFeatureFlagValue(path, value);
+    revalidatePath("/admin", "layout");
     return { success: true };
   } catch (error) {
     logError("action/setFeatureFlagOverride", error);
@@ -89,6 +91,7 @@ export async function clearFeatureFlagOverride(
     }
 
     await resetFeatureFlagValue(path);
+    revalidatePath("/admin", "layout");
     return { success: true };
   } catch (error) {
     logError("action/clearFeatureFlagOverride", error);

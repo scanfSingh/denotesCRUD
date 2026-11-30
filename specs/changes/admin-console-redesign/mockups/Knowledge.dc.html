@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin — Knowledge base</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020617}
+a{color:#A5B4FC;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #F8FAFC; background: #020617; min-height: 960px; display: flex; flex-direction: column">
+
+  <header style="height: 56px; flex: none; border-bottom: 1px solid #1E293B; display: flex; align-items: center; gap: 12px; padding: 0 20px">
+    <span style="width: 30px; height: 30px; border-radius: 7px; background: #4F46E5; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path><rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"></rect><path d="M35 38h10l-5 10z" fill="#FFFFFF"></path></svg></span>
+    <span style="font-size: 18px; font-weight: 700">denotes</span>
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #FDE68A; background: #422006; border: 1px solid #78350F; padding: 3px 8px; border-radius: 6px">Admin</span>
+    <a href="#" style="margin-left: auto; height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid #334155; color: #E2E8F0; font-size: 14px; display: flex; align-items: center">Back to app</a>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Admin sections" style="flex: 0 1 232px; max-width: 100%; border-right: 1px solid #1E293B; padding: 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1">Overview</a>
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1"><span style="flex: 1">Users</span><span style="font-size: 12px; color: #94A3B8">128</span></a>
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1"><span style="flex: 1">Feature flags</span><span style="font-size: 12px; color: #FDE68A">3 changed</span></a>
+      <a href="#" aria-current="page" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #F8FAFC; background: #1E1B4B">Knowledge base</a>
+    </nav>
+
+    <main style="flex: 999 1 640px; min-width: 0; padding: 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 980px">
+      <div>
+        <h1 style="margin: 0; font-size: 24px; font-weight: 800">Knowledge base</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #94A3B8">Public pages the AI chat can answer from. Users' own notes are indexed separately and are not affected here.</p>
+      </div>
+
+      <section aria-labelledby="kb-status" style="border-radius: 14px; border: 1px solid #1E293B; background: #0F172A; padding: 16px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+        <h2 id="kb-status" style="margin: 0; font-size: 15px; font-weight: 600">Status</h2>
+        <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #052E16; color: #86EFAC"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>Connected</span>
+        <span style="font-size: 13px; color: #94A3B8">Vector index reachable · chat provider configured</span>
+        <button type="button" style="margin-left: auto; height: 36px; padding: 0 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #CBD5E1; font-size: 13px">Re-check</button>
+      </section>
+
+      <section aria-labelledby="kb-add" style="border-radius: 14px; border: 1px solid #1E293B; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <h2 id="kb-add" style="margin: 0; font-size: 17px; font-weight: 700">Add pages</h2>
+        <label for="urls" style="font-size: 13px; color: #CBD5E1">Page addresses, one per line</label>
+        <textarea id="urls" rows="5" placeholder="https://denotes.co.in/friends&#10;https://denotes.co.in/topics" style="width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #334155; border-radius: 10px; background: #0F172A; color: #F8FAFC; font-size: 14px; line-height: 1.6; resize: vertical"></textarea>
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <button type="button" style="height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600">Add to knowledge base</button>
+          <p role="status" style="margin: 0; font-size: 13px; color: #86EFAC">Last run: 2 pages added, 0 failed</p>
+        </div>
+      </section>
+
+      <section aria-labelledby="kb-danger" style="border-radius: 14px; border: 1px solid #7F1D1D; background: #1C0A0A; padding: 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+        <div style="flex: 1 1 360px">
+          <h2 id="kb-danger" style="margin: 0; font-size: 17px; font-weight: 700; color: #FCA5A5">Danger zone</h2>
+          <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #FECACA">Reset removes every public page from the knowledge base. The AI chat can't answer from them until they're added again. Users' notes are kept.</p>
+        </div>
+        <button type="button" style="height: 44px; padding: 0 16px; border: 1px solid #DC2626; border-radius: 10px; background: transparent; color: #FCA5A5; font-size: 14px; font-weight: 600">Reset knowledge base…</button>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
