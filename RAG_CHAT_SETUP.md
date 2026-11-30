@@ -121,8 +121,8 @@ floating chat button appears in the bottom-right corner of the app (on every pag
 It only shows for authenticated users, to avoid unauthenticated
 traffic burning through your Gemini/Groq quota.
 
-Check `GET /api/rag/health` (admin-only - see `ADMIN_EMAILS` in
-`app/actions.ts`) to confirm the vector store is configured and see how
+Check `GET /api/rag/health` (admin-only - see "Admin access" in
+QUICK_START.md and the `ADMIN_EMAIL` setting) to confirm the vector store is configured and see how
 many chunks are indexed.
 
 ## Step 7: Personal RAG - chatting over your own notes
