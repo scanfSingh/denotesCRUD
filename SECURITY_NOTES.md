@@ -20,3 +20,10 @@
 
 ## Follow-up (not done)
 Content-Security-Policy. A safe policy needs per-request nonces (Next.js inline hydration scripts, the JSON-LD script), and testing against Vercel Analytics, Google OAuth and the kokoro worker/WASM. Start with `Content-Security-Policy-Report-Only`; `X-Content-Type-Options: nosniff` and `Referrer-Policy` could ship in the same change.
+
+## Auth secret
+
+- `lib/security/authSecret.ts` is the only place that reads `AUTH_SECRET` / `NEXTAUTH_SECRET` (`AUTH_SECRET` first, as next-auth does).
+- In production a missing, old-default or placeholder secret fails the auth request (resolved lazily, never at import or `next build`). A secret under 32 characters warns once. The secret value is never logged or echoed.
+- Outside production a development-only fallback is used with one loud warning. Invite tokens never use it (`getInviteSecret` throws instead).
+- Generate with `openssl rand -base64 32`; set for Production and Preview in Vercel. Setup steps are in QUICK_START.md.

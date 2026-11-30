@@ -8,12 +8,12 @@ Behind the feature flag `NEXT_PUBLIC_FF_INVITES` (`social.invites`, default on).
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `INVITE_TOKEN_SECRET` | optional | HMAC secret for personal-link tokens and invitee-address hashes. Falls back to `NEXTAUTH_SECRET`. |
-| `NEXTAUTH_SECRET` | existing | Fallback secret. |
+| `INVITE_TOKEN_SECRET` | optional | HMAC secret for personal-link tokens and invitee-address hashes. Falls back to `NEXTAUTH_SECRET` or `AUTH_SECRET`. |
+| `NEXTAUTH_SECRET` / `AUTH_SECRET` | existing | Fallback secret (`AUTH_SECRET` wins if both are set). |
 | `NEXTAUTH_URL` | existing | Base URL for invite links. |
 | `EMAIL_FROM`, `EMAIL_PASSWORD` or `EMAIL_APP_PASSWORD` | existing | SMTP for email invites (see EMAIL_SETUP.md). |
 
-If neither `INVITE_TOKEN_SECRET` nor `NEXTAUTH_SECRET` is set, invites are unavailable. The insecure development default in `lib/auth.ts` is never used for invites.
+If none of `INVITE_TOKEN_SECRET`, `NEXTAUTH_SECRET` or `AUTH_SECRET` is set, invites are unavailable. The development-only auth fallback secret is never used for invites.
 
 Rotating the secret invalidates personal-link tokens and the email-hash dedupe and matching for outstanding invites.
 

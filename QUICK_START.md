@@ -67,6 +67,21 @@ npx whisper-node download small.en
 ```
 
 
+## Auth secret
+
+Session tokens are signed with a secret. Set one of these (`AUTH_SECRET` wins if both are set):
+
+```bash
+# generate a value
+openssl rand -base64 32
+
+AUTH_SECRET=<generated value>      # or NEXTAUTH_SECRET
+```
+
+- Local dev and tests: if unset, a development-only secret is used and a loud warning is logged once. Never deploy that way.
+- Production: if the secret is missing, or is a known placeholder (for example `your-secret-key-change-in-production`, `changeme`), auth requests fail with a clear error. Secrets shorter than 32 characters log a one-time warning.
+- Vercel: Project Settings > Environment Variables, add `AUTH_SECRET` for both **Production** and **Preview** (preview builds run with `NODE_ENV=production`). The build itself does not need it; the check runs on auth requests.
+
 ## Brand assets
 
 The "denotes" mark geometry lives in `lib/brand/logo.ts` and is rendered by `app/components/Logo.tsx`. The static files (`app/icon.svg`, `app/apple-icon.svg`) are hand-authored from the same numbers. The raster outputs (`public/icons/*.png`, `public/apple-touch-icon.png`, `app/favicon.ico`, `public/favicon.ico`) and `public/icon.svg` are generated and committed. After changing the mark, regenerate them with:

@@ -4,6 +4,7 @@ import GoogleProvider from "next-auth/providers/google";
 import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
+import { getAuthSecret } from "@/lib/security/authSecret";
 
 // Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
 // Imports are lazy so a problem in the invite modules can never break module load of auth.
@@ -27,7 +28,6 @@ async function redeemInvitesForGoogleSignIn(userId: string, email: string) {
 }
 
 export const authOptions = {
-  secret: process.env.NEXTAUTH_SECRET || "your-secret-key-change-in-production",
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID || "",
@@ -179,6 +179,12 @@ export const authOptions = {
   },
 };
 
+// Resolved per request (NextAuth calls the function config lazily), so a missing production
+// secret fails the auth request and never module import or `next build`.
+export function getAuthConfig() {
+  return { ...authOptions, secret: getAuthSecret() };
+}
+
 // Create NextAuth instance and export auth function for NextAuth v5
-const nextAuth = NextAuth(authOptions);
+const nextAuth = NextAuth(() => getAuthConfig());
 export const auth = nextAuth.auth;
