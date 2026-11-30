@@ -86,6 +86,10 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | `NEXT_PUBLIC_FF_NAV_FRIENDS` | `true` | Show Friends link in navigation |
 | `NEXT_PUBLIC_FF_NAV_PROFILE` | `true` | Show Profile link in navigation |
 
+### Admin flag page
+
+Admins can change flags at `/admin/flags`: each row shows the deployment default ("default On/Off"), a dependency hint where one exists, an "Override" badge when the live value differs from the default, and a Reset button that goes back to the default. The page adds no flag of its own.
+
 ## Example .env.local
 
 ```bash

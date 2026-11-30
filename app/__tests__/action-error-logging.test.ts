@@ -9,6 +9,7 @@ jest.mock("../actions", () => ({
   getTopics: jest.fn(),
   isCurrentUserAdmin: jest.fn(),
 }));
+jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: {} }));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));

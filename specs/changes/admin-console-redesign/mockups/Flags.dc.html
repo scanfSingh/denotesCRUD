@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin — Feature flags</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#020617}
+a{color:#A5B4FC;text-decoration:none}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #F8FAFC; background: #020617; min-height: 960px; display: flex; flex-direction: column">
+
+  <header style="height: 56px; flex: none; border-bottom: 1px solid #1E293B; display: flex; align-items: center; gap: 12px; padding: 0 20px">
+    <span style="width: 30px; height: 30px; border-radius: 7px; background: #4F46E5; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 64 64" fill="none"><path d="M35 45.5A10.5 10.5 0 1 1 35 32.5" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"></path><rect x="35" y="9" width="10" height="29" rx="2.5" fill="#FFFFFF"></rect><path d="M35 38h10l-5 10z" fill="#FFFFFF"></path></svg></span>
+    <span style="font-size: 18px; font-weight: 700">denotes</span>
+    <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #FDE68A; background: #422006; border: 1px solid #78350F; padding: 3px 8px; border-radius: 6px">Admin</span>
+    <a href="#" style="margin-left: auto; height: 40px; padding: 0 14px; border-radius: 9px; border: 1px solid #334155; color: #E2E8F0; font-size: 14px; display: flex; align-items: center">Back to app</a>
+  </header>
+
+  <div style="flex: 1; display: flex; flex-wrap: wrap">
+    <nav aria-label="Admin sections" style="flex: 0 1 232px; max-width: 100%; border-right: 1px solid #1E293B; padding: 16px 12px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px">
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1">Overview</a>
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1"><span style="flex: 1">Users</span><span style="font-size: 12px; color: #94A3B8">128</span></a>
+      <a href="#" aria-current="page" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #F8FAFC; background: #1E1B4B"><span style="flex: 1">Feature flags</span><span style="font-size: 12px; color: #FDE68A">3 changed</span></a>
+      <a href="#" style="height: 40px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; color: #CBD5E1">Knowledge base</a>
+    </nav>
+
+    <main style="flex: 999 1 640px; min-width: 0; padding: 22px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; max-width: 1080px">
+      <div>
+        <h1 style="margin: 0; font-size: 24px; font-weight: 800">Feature flags</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #94A3B8">Each switch starts from its deployment default. Changing it here saves an override for everyone; Reset goes back to the default.</p>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <div style="flex: 1 1 260px; max-width: 380px; position: relative">
+          <label for="fsearch" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search flags</label>
+          <input id="fsearch" type="search" placeholder="Search flags" style="width: 100%; box-sizing: border-box; height: 42px; padding: 0 12px; border: 1px solid #334155; border-radius: 10px; background: #0F172A; color: #F8FAFC; font-size: 14px">
+        </div>
+        <div role="group" aria-label="Show" style="display: flex; padding: 3px; border-radius: 10px; background: #0F172A; border: 1px solid #1E293B">
+          <button type="button" aria-pressed="false" style="height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: #CBD5E1; font-size: 13px">All</button>
+          <button type="button" aria-pressed="true" style="height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: #312E81; color: #FFFFFF; font-size: 13px; font-weight: 600">Changed only (3)</button>
+        </div>
+      </div>
+
+      <section aria-labelledby="g-int" style="border-radius: 14px; border: 1px solid #1E293B; overflow: hidden">
+        <h2 id="g-int" style="margin: 0; padding: 12px 18px; background: #0F172A; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8">Interview</h2>
+        <div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid #1E293B">
+          <div style="flex: 1; min-width: 0">
+            <p style="margin: 0; font-size: 15px; font-weight: 600">Mock interviews</p>
+            <p style="margin: 3px 0 0; font-size: 13px; color: #94A3B8">interview.enabled · default Off</p>
+          </div>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #422006; color: #FDE68A">Override</span>
+          <button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #CBD5E1; font-size: 13px">Reset</button>
+          <button type="button" role="switch" aria-checked="true" aria-label="Mock interviews" style="width: 52px; height: 30px; border: 0; border-radius: 999px; background: #4F46E5; padding: 3px; display: flex; justify-content: flex-end"><span style="width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid #1E293B">
+          <div style="flex: 1; min-width: 0">
+            <p style="margin: 0; font-size: 15px; font-weight: 600">Job-ready verdict</p>
+            <p style="margin: 3px 0 0; font-size: 13px; color: #94A3B8">interview.jobReadyVerdict · default On · needs Mock interviews</p>
+          </div>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #422006; color: #FDE68A">Override</span>
+          <button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #CBD5E1; font-size: 13px">Reset</button>
+          <button type="button" role="switch" aria-checked="false" aria-label="Job-ready verdict" style="width: 52px; height: 30px; border: 0; border-radius: 999px; background: #334155; padding: 3px; display: flex; justify-content: flex-start"><span style="width: 24px; height: 24px; border-radius: 50%; background: #CBD5E1"></span></button>
+        </div>
+      </section>
+
+      <section aria-labelledby="g-soc" style="border-radius: 14px; border: 1px solid #1E293B; overflow: hidden">
+        <h2 id="g-soc" style="margin: 0; padding: 12px 18px; background: #0F172A; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #94A3B8">Social</h2>
+        <div style="display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid #1E293B">
+          <div style="flex: 1; min-width: 0">
+            <p style="margin: 0; font-size: 15px; font-weight: 600">Friend invites</p>
+            <p style="margin: 3px 0 0; font-size: 13px; color: #94A3B8">social.invites · default On</p>
+          </div>
+          <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #422006; color: #FDE68A">Override</span>
+          <button type="button" style="height: 36px; padding: 0 12px; border: 1px solid #334155; border-radius: 8px; background: transparent; color: #CBD5E1; font-size: 13px">Reset</button>
+          <button type="button" role="switch" aria-checked="false" aria-label="Friend invites" style="width: 52px; height: 30px; border: 0; border-radius: 999px; background: #334155; padding: 3px; display: flex; justify-content: flex-start"><span style="width: 24px; height: 24px; border-radius: 50%; background: #CBD5E1"></span></button>
+        </div>
+      </section>
+
+      <p style="margin: 0; font-size: 13px; color: #94A3B8">Showing 3 changed of 41 flags. Changes apply to everyone right away.</p>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
