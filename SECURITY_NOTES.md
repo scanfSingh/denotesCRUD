@@ -27,3 +27,16 @@ Content-Security-Policy. A safe policy needs per-request nonces (Next.js inline 
 - In production a missing, old-default or placeholder secret fails the auth request (resolved lazily, never at import or `next build`). A secret under 32 characters warns once. The secret value is never logged or echoed.
 - Outside production a development-only fallback is used with one loud warning. Invite tokens never use it (`getInviteSecret` throws instead).
 - Generate with `openssl rand -base64 32`; set for Production and Preview in Vercel. Setup steps are in QUICK_START.md.
+
+## Admin by email
+
+- `ADMIN_EMAIL` (one address or a comma list) is parsed by `lib/admin/adminEmails.ts`: trimmed, lowercased, entries without `@` dropped. There is **no default address**; unset or empty means nobody is an admin by email.
+- Matching is case-insensitive (stored emails are not normalised). The env is read on every call.
+- An env admin must have `emailVerified: true`. An unverified account with the admin address is not admin, is not shown as an env admin, and does not count in the last-admin check.
+- Database admins (`isAdmin: true`) are unaffected, even if unverified.
+- Bootstrap steps are in QUICK_START.md ("Admin access").
+- No feature flag: this is a security fix and must not be switchable off.
+
+### Follow-up (not done)
+- Credentials login does not check `emailVerified` in general: an unverified credentials account can still sign in.
+- Google-sign-in squatter case: an unverified credentials account registered with the admin address becomes admin when the real owner later signs in with Google (the account is marked verified), and the squatter's password still works.

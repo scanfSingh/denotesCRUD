@@ -1,7 +1,7 @@
 /** @jest-environment node */
+export {};
 const SENT = "sentinel.person@secret-corp.com";
 const ENV_ADMIN_EMAIL = "boss@env-admin.com";
-process.env.ADMIN_EMAIL = ENV_ADMIN_EMAIL;
 
 const ME = "0000000000000000000000a1"; // db admin, the caller
 const OTHER = "0000000000000000000000a2"; // db admin
@@ -48,7 +48,7 @@ function fieldMatches(value: any, cond: any): boolean {
   if (cond && typeof cond === "object" && !Array.isArray(cond) && !("id" in cond)) {
     return Object.entries(cond).every(([op, arg]: [string, any]) => {
       if (op === "$ne") return str(value) !== str(arg);
-      if (op === "$in") return arg.some((a: any) => str(value) === str(a));
+      if (op === "$in") return arg.some((a: any) => (a instanceof RegExp ? a.test(str(value)) : str(value) === str(a)));
       throw new Error(`unsupported op ${op}`);
     });
   }
@@ -97,14 +97,20 @@ jest.mock("@/lib/mongodb", () => ({
   },
 }));
 
-// require (not import) so ADMIN_EMAIL above is set before ADMIN_EMAILS is computed.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const actions = require("../actions") as typeof import("../actions");
+
+const originalAdminEmail = process.env.ADMIN_EMAIL;
+afterEach(() => {
+  if (originalAdminEmail === undefined) delete process.env.ADMIN_EMAIL;
+  else process.env.ADMIN_EMAIL = originalAdminEmail;
+});
 
 const oid = (id: string) => ({ id, toString: () => id });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  process.env.ADMIN_EMAIL = ENV_ADMIN_EMAIL;
   mongoDown = false;
   sessionUserId = ME;
   updates = [];
@@ -114,7 +120,7 @@ beforeEach(() => {
     users: [
       { _id: oid(ME), name: "Me", email: "me@x.com", isAdmin: true, emailVerified: true, createdAt: new Date() },
       { _id: oid(OTHER), name: "Other Admin", email: "other@x.com", isAdmin: true },
-      { _id: oid(ENVU), name: "Env", email: ENV_ADMIN_EMAIL },
+      { _id: oid(ENVU), name: "Env", email: ENV_ADMIN_EMAIL, emailVerified: true },
       { _id: oid(PLAIN), name: SENT, email: SENT, emailVerified: true },
     ],
     topics: [],
@@ -162,17 +168,52 @@ describe("setUserAdmin", () => {
     expect(updates).toHaveLength(0);
     expect(lastCountFilter).toEqual({
       _id: { $ne: expect.anything() },
-      $or: [{ isAdmin: true }, { email: { $in: [ENV_ADMIN_EMAIL] } }],
+      $or: [{ isAdmin: true }, { email: { $in: [expect.any(RegExp)] }, emailVerified: true }],
     });
+    const [re] = (lastCountFilter as any).$or[1].email.$in as RegExp[];
+    expect(re.test(ENV_ADMIN_EMAIL)).toBe(true);
+    expect(re.test(ENV_ADMIN_EMAIL.toUpperCase())).toBe(true);
+    expect(re.test("x" + ENV_ADMIN_EMAIL)).toBe(false);
   });
 
-  it("counts an env admin as another admin", async () => {
-    db.users = [
-      { _id: oid(ENVU), name: "Env", email: ENV_ADMIN_EMAIL },
-      { _id: oid(OTHER), name: "Other", email: "other@x.com", isAdmin: true },
-    ];
-    sessionUserId = ENVU;
-    expect((await actions.setUserAdmin(OTHER, false)).success).toBe(true);
+  it("omits the email clause from the count when ADMIN_EMAIL is unset", async () => {
+    delete process.env.ADMIN_EMAIL;
+    countOverride = 0;
+    const res = await actions.setUserAdmin(OTHER, false);
+    expect(res).toEqual({ success: false, error: "You can't remove the last admin." });
+    expect(lastCountFilter).toEqual({ _id: { $ne: expect.anything() }, $or: [{ isAdmin: true }] });
+  });
+
+  it("with ADMIN_EMAIL unset the env user is a normal member and can be demoted", async () => {
+    delete process.env.ADMIN_EMAIL;
+    // ENVU has no isAdmin flag: removal proceeds as a plain write, not the env refusal.
+    const res = await actions.setUserAdmin(ENVU, false);
+    expect(res).toEqual({ success: true });
+  });
+
+  it("refuses removing a mixed-case stored env admin", async () => {
+    db.users.find((u) => str(u._id) === ENVU)!.email = "Boss@Env-Admin.com";
+    const res = await actions.setUserAdmin(ENVU, false);
+    expect(res.error).toContain("ADMIN_EMAIL");
+    expect(updates).toHaveLength(0);
+  });
+
+  it("does not treat an unverified env-matching user as an env admin", async () => {
+    db.users.find((u) => str(u._id) === ENVU)!.emailVerified = false;
+    const res = await actions.setUserAdmin(ENVU, false);
+    expect(res).toEqual({ success: true });
+  });
+
+  it("an unverified env-matching user does not satisfy the last-admin count filter", async () => {
+    await actions.setUserAdmin(OTHER, false);
+    const filter = lastCountFilter as Doc;
+    expect(filter).not.toBeNull();
+    const unverified = { _id: oid(ENVU), email: ENV_ADMIN_EMAIL, emailVerified: false };
+    const missing = { _id: oid(ENVU), email: ENV_ADMIN_EMAIL };
+    const verified = { _id: oid(ENVU), email: ENV_ADMIN_EMAIL.toUpperCase(), emailVerified: true };
+    expect(matches(unverified, { $or: filter.$or })).toBe(false);
+    expect(matches(missing, { $or: filter.$or })).toBe(false);
+    expect(matches(verified, { $or: filter.$or })).toBe(true);
   });
 
   it("promotes a user, stamps updatedAt and revalidates the admin layout", async () => {
@@ -227,6 +268,30 @@ describe("getAllUsersForAdmin / getAdminStats", () => {
   it("also sets isEnvAdmin on recentUsers", async () => {
     const stats = await actions.getAdminStats();
     expect(stats.recentUsers.find((u) => u._id === ENVU)?.isEnvAdmin).toBe(true);
+  });
+
+  it("matches case-insensitively", async () => {
+    process.env.ADMIN_EMAIL = ENV_ADMIN_EMAIL.toUpperCase();
+    const users = await actions.getAllUsersForAdmin();
+    expect(users.find((u) => u._id === ENVU)?.isEnvAdmin).toBe(true);
+  });
+
+  it("with ADMIN_EMAIL unset isEnvAdmin is false for everyone and DB admins keep isAdmin", async () => {
+    delete process.env.ADMIN_EMAIL;
+    const users = await actions.getAllUsersForAdmin();
+    expect(users.every((u) => u.isEnvAdmin === false)).toBe(true);
+    expect(users.find((u) => u._id === ME)?.isAdmin).toBe(true);
+    expect(users.find((u) => u._id === ENVU)?.isAdmin).toBe(false);
+    const stats = await actions.getAdminStats();
+    expect(stats.recentUsers.every((u) => u.isEnvAdmin === false)).toBe(true);
+  });
+
+  it("an unverified env-matching user has isEnvAdmin false in both views", async () => {
+    db.users.find((u) => str(u._id) === ENVU)!.emailVerified = false;
+    const users = await actions.getAllUsersForAdmin();
+    expect(users.find((u) => u._id === ENVU)).toMatchObject({ isEnvAdmin: false, isAdmin: false });
+    const stats = await actions.getAdminStats();
+    expect(stats.recentUsers.find((u) => u._id === ENVU)).toMatchObject({ isEnvAdmin: false, isAdmin: false });
   });
 
   it("does not log the sentinel email on a database failure", async () => {

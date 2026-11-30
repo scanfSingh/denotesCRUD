@@ -10,6 +10,7 @@ import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, s
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { logger, logError } from "@/lib/logger";
+import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
 import { createPendingFriendRequest } from "@/lib/friends/requests";
@@ -2627,10 +2628,9 @@ export async function isUserInFamily(familyId: string, userId: string): Promise<
 
 // ========== ADMIN OPERATIONS ==========
 
-// Admin emails - users with these emails have admin access
-const ADMIN_EMAILS = [
-  process.env.ADMIN_EMAIL || "admin@example.com",
-];
+// Env admins come from ADMIN_EMAIL (see lib/admin/adminEmails.ts): no default,
+// verified email required. Users with isAdmin: true are admins regardless.
+let warnedNoAdmin = false;
 
 // Check if current user is an admin
 export async function isCurrentUserAdmin(): Promise<boolean> {
@@ -2651,8 +2651,22 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
       return false;
     }
 
-    // Check if user is admin by email or isAdmin flag
-    return ADMIN_EMAILS.includes(user.email) || user.isAdmin === true;
+    // Check if user is admin by (verified) email or isAdmin flag
+    const isAdmin = isEnvAdminUser(user) || user.isAdmin === true;
+    if (!isAdmin && !warnedNoAdmin && getAdminEmails().length === 0) {
+      warnedNoAdmin = true; // set first so it runs at most once per process
+      try {
+        if ((await usersCollection.countDocuments({ isAdmin: true })) === 0) {
+          logger.warn(
+            "action/isCurrentUserAdmin",
+            "No admin exists: set ADMIN_EMAIL or isAdmin in the users collection"
+          );
+        }
+      } catch {
+        // best-effort warning only
+      }
+    }
+    return isAdmin;
   } catch (error) {
     logError("action/isCurrentUserAdmin", error, { userId: logUserId });
     return false;
@@ -2700,6 +2714,7 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
     // Get counts for each user
     const usersWithStats = await Promise.all(
       users.map(async (user) => {
+        const isEnvAdmin = isEnvAdminUser(user);
         const [topicsCount, notesCount, tasksCount] = await Promise.all([
           topicsCollection.countDocuments({ userId: user._id }),
           notesCollection.countDocuments({ userId: user._id }),
@@ -2719,8 +2734,8 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
           emailVerified: user.emailVerified,
           createdAt: user.createdAt,
           lastLoginAt: user.lastLoginAt,
-          isAdmin: ADMIN_EMAILS.includes(user.email) || user.isAdmin === true,
-          isEnvAdmin: ADMIN_EMAILS.includes(user.email),
+          isAdmin: isEnvAdmin || user.isAdmin === true,
+          isEnvAdmin,
           topicsCount,
           notesCount,
           tasksCount,
@@ -2780,8 +2795,8 @@ export async function getAdminStats(): Promise<{
       provider: user.provider,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
-      isAdmin: ADMIN_EMAILS.includes(user.email) || user.isAdmin === true,
-      isEnvAdmin: ADMIN_EMAILS.includes(user.email),
+      isAdmin: isEnvAdminUser(user) || user.isAdmin === true,
+      isEnvAdmin: isEnvAdminUser(user),
     }));
 
     return {
@@ -2806,7 +2821,7 @@ export async function getAdminStats(): Promise<{
 }
 
 // Grant or remove admin access. Removal is refused for the caller themself,
-// for env-configured admins (ADMIN_EMAIL keeps them admin regardless) and for
+// for env-configured admins (a verified ADMIN_EMAIL match keeps them admin regardless) and for
 // the last remaining admin. The last-admin check is not atomic: two admins
 // removing each other at the same moment could both pass it. Accepted.
 export async function setUserAdmin(
@@ -2834,7 +2849,7 @@ export async function setUserAdmin(
     }
 
     if (!makeAdmin) {
-      if (ADMIN_EMAILS.includes(targetUser.email)) {
+      if (isEnvAdminUser(targetUser)) {
         return {
           success: false,
           error: "This user is an admin through the ADMIN_EMAIL setting and can't be changed here.",
@@ -2849,9 +2864,14 @@ export async function setUserAdmin(
         };
       }
 
+      const adminClauses: Record<string, unknown>[] = [{ isAdmin: true }];
+      const emailRegexes = adminEmailQuery();
+      if (emailRegexes.length > 0) {
+        adminClauses.push({ email: { $in: emailRegexes }, emailVerified: true });
+      }
       const otherAdmins = await usersCollection.countDocuments({
         _id: { $ne: targetId },
-        $or: [{ isAdmin: true }, { email: { $in: ADMIN_EMAILS } }],
+        $or: adminClauses,
       });
       if (otherAdmins === 0) {
         return { success: false, error: "You can't remove the last admin." };
