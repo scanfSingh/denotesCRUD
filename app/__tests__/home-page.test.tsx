@@ -181,12 +181,23 @@ describe("Home page (guest)", () => {
     expect(container.querySelector('a[href*="register"], a[href*="signup"], a[href*="app-demo"]')).toBeNull();
   });
 
-  it("treats the loading state as a guest and still shows the guest page", () => {
+});
+
+describe("Home page (loading)", () => {
+  it("shows only the loader: no guest or signed-in UI", () => {
     mockStatus = "loading";
-    mockInterviewFlags = jobReadyInterview;
     render(<Home />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Get job ready,");
+    expect(screen.getByRole("status")).toHaveTextContent("Checking your session…");
+    expect(screen.queryByRole("link", { name: /sign in/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: /get started/i })).toBeNull();
     expect(screen.queryByTestId("global-nav")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  });
+
+  it("shows no loader for guests", () => {
+    render(<Home />);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getAllByRole("link", { name: /sign in/i }).length).toBeGreaterThan(0);
   });
 });
 

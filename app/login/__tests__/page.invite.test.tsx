@@ -5,12 +5,16 @@ const TOKEN = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ";
 let params = new URLSearchParams();
 const mockPush = jest.fn();
 const mockRefresh = jest.fn();
+const mockReplace = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
+  useRouter: () => ({ push: mockPush, refresh: mockRefresh, replace: mockReplace }),
   useSearchParams: () => params,
 }));
 const mockSignIn = jest.fn();
-jest.mock("next-auth/react", () => ({ signIn: (...a: unknown[]) => mockSignIn(...a) }));
+jest.mock("next-auth/react", () => ({
+  signIn: (...a: unknown[]) => mockSignIn(...a),
+  useSession: () => ({ data: null, status: "unauthenticated" }),
+}));
 const mockRegister = jest.fn();
 jest.mock("../../actions", () => ({
   registerUser: (...a: unknown[]) => mockRegister(...a),

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useEffect, Suspense } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { registerUser, resendVerificationEmail } from "../actions";
 import { redeemInviteAction, stashInviteForOAuth } from "../invite-actions";
 import { featureFlags } from "@/lib/featureFlags";
 import Navigation from "../components/Navigation";
+import AuthLoader from "../components/AuthLoader";
 
 // Mirrors INVITE_TOKEN_RE in lib/invites/token.ts (that module is server-only: it uses node crypto).
 const INVITE_PARAM_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -18,7 +19,7 @@ interface ValidationErrors {
   name?: string;
 }
 
-function LoginForm() {
+function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: boolean) => void }) {
   const [isLogin, setIsLogin] = useState(true);
   const [formData, setFormData] = useState({
     email: "",
@@ -34,6 +35,13 @@ function LoginForm() {
   const [resendLoading, setResendLoading] = useState(false);
   const router = useRouter();
   const searchParams = useSearchParams();
+  const submitting = loading || googleLoading;
+
+  // Lets the page hold off its signed-in redirect while a submit is in flight.
+  useEffect(() => {
+    onSubmittingChange?.(submitting);
+  }, [submitting, onSubmittingChange]);
+
   const inviteParam = searchParams.get("invite");
   const invite =
     featureFlags.social.invites && inviteParam && INVITE_PARAM_RE.test(inviteParam) ? inviteParam : null;
@@ -464,15 +472,37 @@ function LoginFormFallback() {
   );
 }
 
+function LoginContent() {
+  const { status } = useSession();
+  const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
+
+  // signIn(..., { redirect: false }) flips status to authenticated before the invite
+  // is redeemed and the form pushes "/", so never redirect mid-submit.
+  useEffect(() => {
+    if (status === "authenticated" && !submitting) {
+      router.replace("/");
+    }
+  }, [status, submitting, router]);
+
+  if (status === "loading" || (status === "authenticated" && !submitting)) {
+    return <AuthLoader />;
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-black dark:to-gray-900 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <Suspense fallback={<LoginFormFallback />}>
+        <LoginForm onSubmittingChange={setSubmitting} />
+      </Suspense>
+    </div>
+  );
+}
+
 export default function LoginPage() {
   return (
     <>
       <Navigation />
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-black dark:to-gray-900 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-        <Suspense fallback={<LoginFormFallback />}>
-          <LoginForm />
-        </Suspense>
-      </div>
+      <LoginContent />
     </>
   );
 }

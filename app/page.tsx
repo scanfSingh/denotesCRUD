@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import Logo from "./components/Logo";
 import Navigation from "./components/Navigation";
+import AuthLoader from "./components/AuthLoader";
 import GuestHome from "./components/home/GuestHome";
 import SignedInHome from "./components/home/SignedInHome";
 
 export default function Home() {
   const { data: session, status } = useSession();
 
-  // Guests (including the loading state) get the marketing page with its own nav.
-  if (status !== "authenticated") return <GuestHome />;
+  // Don't show signed-out UI to a signed-in user while the session resolves.
+  if (status === "loading") return <AuthLoader />;
+  if (status === "unauthenticated") return <GuestHome />;
 
   return (
     <>
