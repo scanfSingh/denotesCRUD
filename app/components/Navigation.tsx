@@ -304,6 +304,8 @@ export default function Navigation() {
                 </div>
                 )}
               </div>
+            ) : status === "loading" ? (
+              <span aria-hidden="true" className="ml-2 inline-block w-[76px] h-9 invisible" />
             ) : (
               <Link
                 href="/login"
@@ -451,7 +453,7 @@ export default function Navigation() {
                   <span>Logout</span>
                 </button>
               </>
-            ) : (
+            ) : status === "loading" ? null : (
               <Link
                 href="/login"
                 className="flex items-center gap-3 px-4 py-3 rounded-lg text-base font-medium bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg transition-all duration-200"

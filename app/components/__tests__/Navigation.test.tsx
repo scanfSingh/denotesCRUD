@@ -1,10 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import Navigation from "@/app/components/Navigation";
 
+let mockStatus: "authenticated" | "unauthenticated" | "loading" = "authenticated";
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Test User", email: "t@example.com" } },
-    status: "authenticated",
+    data: mockStatus === "authenticated" ? { user: { name: "Test User", email: "t@example.com" } } : null,
+    status: mockStatus,
   }),
   signOut: jest.fn(),
 }));
@@ -21,7 +22,29 @@ jest.mock("@/app/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => jest.requireActual("@/lib/featureFlags").featureFlags,
 }));
 
+beforeEach(() => {
+  mockStatus = "authenticated";
+});
+
 describe("Navigation", () => {
+  it("shows no Login link and no account controls while loading", () => {
+    mockStatus = "loading";
+    render(<Navigation />);
+    expect(screen.queryByRole("link", { name: /login/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /logout/i })).toBeNull();
+  });
+
+  it("shows a Login link to /login when unauthenticated", () => {
+    mockStatus = "unauthenticated";
+    render(<Navigation />);
+    expect(screen.getByRole("link", { name: /login/i })).toHaveAttribute("href", "/login");
+  });
+
+  it("hides Login when authenticated", () => {
+    render(<Navigation />);
+    expect(screen.queryByRole("link", { name: /login/i })).toBeNull();
+  });
+
   it("renders no Blog link", () => {
     render(<Navigation />);
     expect(screen.queryAllByRole("link", { name: /blog/i })).toHaveLength(0);
