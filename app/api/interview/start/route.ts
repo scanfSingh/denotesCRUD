@@ -8,6 +8,7 @@ import { interviewConfig } from "@/lib/interview/config";
 import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
 import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
 import { logError } from "@/lib/logger";
+import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -107,6 +108,8 @@ export async function POST(request: NextRequest) {
     const skills =
       typedSkills.length === 0 && !resumeFile && cvTopicTitles.length > 0 ? cvTopicTitles : typedSkills;
 
+    await enforceAiLimit(userId, "interview");
+
     const firstTurn = await generateInterviewTurn(
       {
         resumeText,
@@ -144,6 +147,7 @@ export async function POST(request: NextRequest) {
       ...(withCvTopics ? { resumeSource, cvTopicCount: cvTopicTitles.length } : {}),
     });
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitResponse(error);
     logError("api/interview/start", error, { status: 400 });
     const message = error instanceof Error ? error.message : "Failed to start the interview";
     return NextResponse.json({ error: message }, { status: 400 });

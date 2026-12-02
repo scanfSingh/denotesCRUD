@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import OpenAI from "openai";
 import { logError, logWarn } from "@/lib/logger";
+import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
 
 function getOpenAIClient() {
   const apiKey = process.env.OPENAI_API_KEY;
@@ -71,6 +72,9 @@ export async function POST(request: NextRequest) {
         aiProcessed: false,
       });
     }
+
+    // Only the OpenAI path is metered; the basic-note paths above are free.
+    await enforceAiLimit(String(session.user?.id ?? ""), "audio");
 
     try {
       // Process transcription with AI to create structured notes
@@ -146,6 +150,7 @@ Please respond in the following JSON format:
       });
     }
   } catch (error: any) {
+    if (error instanceof AiLimitError) return aiLimitResponse(error);
     logError("api/audio/process", error, { status: 500 });
     return NextResponse.json(
       {

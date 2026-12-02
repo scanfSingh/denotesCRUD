@@ -2,6 +2,7 @@
 
 import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
+import { AiLimitError, aiLimitActionResult, enforceAiLimit } from "@/lib/aiLimits/guard";
 import { generateInterviewTurn, type InterviewTurn } from "@/lib/interview/generator";
 import {
   getInterviewSession,
@@ -80,6 +81,8 @@ export async function submitInterviewAnswer(
     if (!doc) return { success: false, error: "Interview not found" };
     if (doc.status === "completed") return { success: false, error: "This interview already ended" };
 
+    await enforceAiLimit(userId, "interview");
+
     await answerLastTurn(sessionId, trimmed);
 
     const turns: InterviewTurn[] = [
@@ -118,6 +121,7 @@ export async function submitInterviewAnswer(
     await appendQuestion(sessionId, result.question);
     return { success: true, done: false, question: result.question };
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitActionResult(error);
     logError("action/submitInterviewAnswer", error, { userId: logUserId });
     return {
       success: false,
@@ -154,6 +158,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
       await completeInterviewWithoutFeedback(sessionId);
       return { success: true, noAnswers: true };
     }
+    await enforceAiLimit(userId, "interview");
     const result = await generateInterviewTurn(
       {
         resumeText: doc.resumeText,
@@ -183,6 +188,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
     }
     return { success: true, feedback };
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitActionResult(error);
     logError("action/endInterviewEarly", error, { userId: logUserId });
     return {
       success: false,
@@ -292,6 +298,7 @@ export async function generateMyLearningInsights(): Promise<GenerateInsightsResu
       return { success: false, error: "Finish at least one interview first to get a learning plan." };
     }
 
+    await enforceAiLimit(userId, "interview");
     const result = await generateLearningInsights(sessions);
     await saveUserInsights(userId, {
       overallSummary: result.overallSummary,
@@ -309,6 +316,7 @@ export async function generateMyLearningInsights(): Promise<GenerateInsightsResu
       },
     };
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitActionResult(error);
     logError("action/generateMyLearningInsights", error, { userId: logUserId });
     return {
       success: false,

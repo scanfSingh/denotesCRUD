@@ -37,6 +37,15 @@ import { POST as ingestPOST } from "../rag/ingest/route";
 import { GET as resumeGET } from "../interview/resume/route";
 import { GET as nextAuthGET } from "../auth/[...nextauth]/route";
 
+// The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
+jest.mock("@/lib/aiLimits/guard", () => ({
+  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  AiLimitError: class AiLimitError extends Error {},
+  aiLimitResponse: jest.fn(),
+  aiLimitActionResult: jest.fn(),
+}));
+
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.mockResolvedValue({ user: { id: "user-1" } });

@@ -12,6 +12,7 @@ import OpenAI from "openai";
 import { ragConfig } from "./config";
 import type { RetrievedChunk } from "./vectorStore";
 import { logError, logWarn } from "@/lib/logger";
+import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -61,11 +62,11 @@ async function generateWithGemini(
     { role: "user", parts: [{ text: `Context:\n${contextBlock}\n\nQuestion: ${question}` }] },
   ];
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${ragConfig.gemini.model}:generateContent?key=${ragConfig.gemini.apiKey}`;
+  const url = geminiUrl(ragConfig.gemini.model);
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: geminiHeaders(ragConfig.gemini.apiKey),
     body: JSON.stringify({
       contents,
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -76,9 +77,9 @@ async function generateWithGemini(
   const bodyText = await res.text();
   if (!res.ok) {
     if (isGeminiQuotaError(res.status, bodyText)) {
-      throw new GeminiQuotaError(bodyText.slice(0, 300));
+      throw new GeminiQuotaError(redactSecret(bodyText, ragConfig.gemini.apiKey).slice(0, 300));
     }
-    throw new Error(`Gemini request failed (${res.status}): ${bodyText.slice(0, 300)}`);
+    throw new Error(`Gemini request failed (${res.status}): ${redactSecret(bodyText, ragConfig.gemini.apiKey).slice(0, 300)}`);
   }
 
   const data = JSON.parse(bodyText);

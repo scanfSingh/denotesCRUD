@@ -10,6 +10,7 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import { getWhisperPaths, verifyWhisperSetup } from "@/lib/whisper-fix";
 import { logger, logError, logWarn } from "@/lib/logger";
+import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
 
 const execAsync = promisify(exec);
 
@@ -41,6 +42,8 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    await enforceAiLimit(String(session.user?.id ?? ""), "audio");
 
     // Get the audio file as a buffer
     const arrayBuffer = await audioFile.arrayBuffer();
@@ -187,6 +190,7 @@ export async function POST(request: NextRequest) {
       transcription: transcriptionText,
     });
   } catch (error: any) {
+    if (error instanceof AiLimitError) return aiLimitResponse(error);
     // Clean up temp files on error
     try {
       if (tempInputPath) {

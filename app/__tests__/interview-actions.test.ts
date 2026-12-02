@@ -24,6 +24,15 @@ import * as scoreStoreModule from "@/lib/interview/answerScoreStore";
 import { featureFlags } from "@/lib/featureFlags";
 import { endInterviewEarly, getMyInterviewDetail, getMyInterviewSessions, submitInterviewAnswer } from "../interview-actions";
 
+// The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
+jest.mock("@/lib/aiLimits/guard", () => ({
+  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  AiLimitError: class AiLimitError extends Error {},
+  aiLimitResponse: jest.fn(),
+  aiLimitActionResult: jest.fn(),
+}));
+
+
 const getCurrentUserId = getCurrentUserIdFn as jest.Mock;
 const generateInterviewTurn = generateInterviewTurnFn as jest.Mock;
 const scoreStore = scoreStoreModule as unknown as Record<string, jest.Mock>;
