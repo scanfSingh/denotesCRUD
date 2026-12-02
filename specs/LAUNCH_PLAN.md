@@ -9,7 +9,7 @@ Five daily releases. Each one goes through the `/feature` pipeline and is merged
 
 | Day | Date | Change name | Scope | Status |
 |---|---|---|---|---|
-| 1 | Wed 2 Dec | `launch-safety` | Daily per-user limits on AI features (interview, CV analysis, RAG chat, audio) · Gemini API key in a header, not the URL · admin-only or removed `/api/audio/test` · enable `NEXT_PUBLIC_FF_INTERVIEW` in production | in progress |
+| 1 | Wed 2 Dec | `launch-safety` | Daily per-user limits on AI features (interview, CV analysis, RAG chat, audio) · Gemini API key in a header, not the URL · admin-only or removed `/api/audio/test` · enable `NEXT_PUBLIC_FF_INTERVIEW` in production | done |
 | 2 | Thu 3 Dec | `account-security` | Password sign-in requires a verified email · Google sign-in doesn't land on a squatted, unverified password account · Content-Security-Policy header · email via Resend, with Gmail SMTP as fallback | pending |
 | 3 | Fri 4 Dec | `reliability-cleanup` | Hosted OpenAI transcription in place of local whisper-node · delete the legacy pages and their actions · DB indexes (interviewAnswerScores, cvKey and other hot queries) · fix N+1 counts on the admin Users page | pending |
 | 4 | Sat 5 Dec | `daily-practice` | Daily practice question with streaks · "you haven't practised" reminder emails sent by a Vercel cron job (opt-out, rate-limited) | pending |
