@@ -6,7 +6,8 @@ import { planCv, runBatch } from "@/lib/jobReady/generation";
 import { acquireLock, getState, releaseLock } from "@/lib/jobReady/stateStore";
 import { isAiConfigured, isJobReadyEnabled, loadJobReadyView } from "@/lib/jobReady/view";
 import { logError } from "@/lib/logger";
-import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

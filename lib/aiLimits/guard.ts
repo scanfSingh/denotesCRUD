@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { isCurrentUserAdmin } from "@/app/actions";
 import { AI_LIMIT_ERROR_CODE, type AiFeature, type AiLimitInfo } from "@/types/aiLimits";
 import { AI_FEATURE_LABELS, getAiLimit } from "./config";
@@ -43,20 +42,6 @@ export async function enforceAiLimit(
   const used = await incrementUsage(userId, feature, day, resetsAt);
   if (used > limit) throw new AiLimitError(feature, limit, resetsAt);
   return { limit, used, remaining: limit - used };
-}
-
-/** 429 response for route handlers. */
-export function aiLimitResponse(error: AiLimitError): NextResponse {
-  const retryAfter = Math.max(1, Math.ceil((error.resetsAt.getTime() - Date.now()) / 1000));
-  return NextResponse.json(
-    {
-      error: error.message,
-      code: AI_LIMIT_ERROR_CODE,
-      feature: error.feature,
-      resetsAt: error.resetsAt.toISOString(),
-    },
-    { status: 429, headers: { "Retry-After": String(retryAfter) } }
-  );
 }
 
 /** Result shape for server actions. */

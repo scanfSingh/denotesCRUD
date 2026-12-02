@@ -8,7 +8,8 @@ import { interviewConfig } from "@/lib/interview/config";
 import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
 import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
 import { logError } from "@/lib/logger";
-import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;

@@ -8,10 +8,10 @@ import {
   AiLimitError,
   aiLimitActionResult,
   aiLimitMessage,
-  aiLimitResponse,
   enforceAiLimit,
   nextUtcMidnight,
 } from "../guard";
+import { aiLimitResponse } from "../response";
 import { AI_FEATURES, AI_FEATURE_LABELS } from "../config";
 
 const counts = new Map<string, number>();

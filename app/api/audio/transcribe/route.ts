@@ -10,7 +10,8 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import { getWhisperPaths, verifyWhisperSetup } from "@/lib/whisper-fix";
 import { logger, logError, logWarn } from "@/lib/logger";
-import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 const execAsync = promisify(exec);
 

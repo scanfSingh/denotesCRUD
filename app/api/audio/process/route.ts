@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import OpenAI from "openai";
 import { logError, logWarn } from "@/lib/logger";
-import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 function getOpenAIClient() {
   const apiKey = process.env.OPENAI_API_KEY;

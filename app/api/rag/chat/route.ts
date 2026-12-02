@@ -3,7 +3,8 @@ import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth";
 import { chat } from "@/lib/rag/pipeline";
 import { logError } from "@/lib/logger";
-import { AiLimitError, aiLimitResponse, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
