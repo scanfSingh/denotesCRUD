@@ -22,6 +22,15 @@ import * as cvMod from "@/lib/jobReady/cvTopicStore";
 import { featureFlags } from "@/lib/featureFlags";
 import { getMyInterviewProgress } from "../interview-progress-actions";
 
+// The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
+jest.mock("@/lib/aiLimits/guard", () => ({
+  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  AiLimitError: class AiLimitError extends Error {},
+  aiLimitResponse: jest.fn(),
+  aiLimitActionResult: jest.fn(),
+}));
+
+
 const actions = actionsMod as unknown as Record<string, jest.Mock>;
 const store = storeMod as unknown as Record<string, jest.Mock>;
 const scores = scoreMod as unknown as Record<string, jest.Mock>;

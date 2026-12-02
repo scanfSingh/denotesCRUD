@@ -30,6 +30,15 @@ import * as scoreModule from "@/lib/interview/answerScoreStore";
 import { appendInterviewFeedback as appendFn } from "@/lib/jobReady/feedbackStore";
 import { endInterviewEarly, submitInterviewAnswer } from "../interview-actions";
 
+// The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
+jest.mock("@/lib/aiLimits/guard", () => ({
+  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  AiLimitError: class AiLimitError extends Error {},
+  aiLimitResponse: jest.fn(),
+  aiLimitActionResult: jest.fn(),
+}));
+
+
 const getCurrentUserId = getCurrentUserIdFn as jest.Mock;
 const generate = generateFn as jest.Mock;
 const append = appendFn as jest.Mock;

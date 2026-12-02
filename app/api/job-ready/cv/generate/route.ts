@@ -6,6 +6,8 @@ import { planCv, runBatch } from "@/lib/jobReady/generation";
 import { acquireLock, getState, releaseLock } from "@/lib/jobReady/stateStore";
 import { isAiConfigured, isJobReadyEnabled, loadJobReadyView } from "@/lib/jobReady/view";
 import { logError } from "@/lib/logger";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -42,6 +44,7 @@ export async function POST() {
         return NextResponse.json({ view: await loadJobReadyView(userId) });
       }
       try {
+        await enforceAiLimit(userId, "cv");
         await planCv(userId, resume.resumeText, resume.contentHash ?? "");
       } finally {
         await releaseLock(userId);
@@ -51,6 +54,7 @@ export async function POST() {
         return NextResponse.json({ view: await loadJobReadyView(userId) });
       }
       try {
+        await enforceAiLimit(userId, "cv");
         await runBatch(userId);
       } finally {
         await releaseLock(userId);
@@ -60,6 +64,7 @@ export async function POST() {
     revalidatePath("/topics");
     return NextResponse.json({ view: await loadJobReadyView(userId) });
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitResponse(error);
     logError("api/job-ready/cv/generate", error, { userId: logUserId, status: 500 });
     return NextResponse.json({ error: "Something went wrong creating your topics." }, { status: 500 });
   }

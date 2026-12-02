@@ -33,7 +33,7 @@ export default function AudioNotesPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [selectedNote, setSelectedNote] = useState<Note | null>(null);
-  const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "not_ready">("checking");
+  const [apiStatus, setApiStatus] = useState<"checking" | "ready" | "not_ready" | "hidden">("checking");
 
   // Feature flags
   const showApiStatus = featureFlags.ui.apiStatusIndicator;
@@ -57,13 +57,20 @@ export default function AudioNotesPage() {
     
     try {
       const response = await fetch("/api/audio/test");
+      // The endpoint is admin-only: signed-out or non-admin users get 401/403,
+      // so hide the indicator instead of showing a false "not ready" banner.
+      if (response.status === 401 || response.status === 403) {
+        setApiStatus("hidden");
+        return;
+      }
+      if (!response.ok) {
+        setApiStatus("not_ready");
+        return;
+      }
       const data = await response.json();
-      setApiStatus(data.status === "ready" ? "ready" : "not_ready");
-      if (data.status !== "ready") {
-        console.warn("Audio API not fully configured:", data);
-        if (!data.checks.mongodbUri) {
-          setError("MongoDB connection is not configured. Audio transcription will not work.");
-        }
+      setApiStatus(data.ready === true ? "ready" : "not_ready");
+      if (data.ready !== true && data.checks?.mongodbUri === false) {
+        setError("MongoDB connection is not configured. Audio transcription will not work.");
       }
     } catch (err) {
       console.error("Failed to check API status:", err);
@@ -108,6 +115,7 @@ export default function AudioNotesPage() {
       let noteTitle: string;
       let noteContent: string;
       let noteSummary = "";
+      let limitMessage: string | null = null;
 
       if (enableAiProcessing) {
         // Process with AI
@@ -123,7 +131,12 @@ export default function AudioNotesPage() {
           noteContent = processedNote.content || transcription;
           noteSummary = processedNote.summary || "";
         } else {
-          // Fallback to basic note if AI fails
+          // Fallback to basic note if AI fails. A 429 means today's AI limit
+          // is used up: still save the basic note, but tell the user why.
+          if (processResponse.status === 429) {
+            const limitBody = await processResponse.json().catch(() => null);
+            limitMessage = limitBody?.error ?? "You've reached today's AI limit. It resets at 00:00 UTC.";
+          }
           const words = transcription.trim().split(/\s+/);
           const titleWords = words.slice(0, 6).join(" ");
           noteTitle = titleWords.length > 50 
@@ -152,6 +165,7 @@ export default function AudioNotesPage() {
 
       if (result.success) {
         setSuccess("Note saved successfully!");
+        if (limitMessage) setError(limitMessage);
         await loadNotes();
         // Pre-fill form with the created note for editing
         setFormData({

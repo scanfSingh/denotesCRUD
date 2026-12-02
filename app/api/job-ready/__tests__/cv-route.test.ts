@@ -42,6 +42,15 @@ import { featureFlags } from "@/lib/featureFlags";
 import { interviewConfig } from "@/lib/interview/config";
 import { POST } from "../cv/route";
 
+// The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
+jest.mock("@/lib/aiLimits/guard", () => ({
+  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  AiLimitError: class AiLimitError extends Error {},
+  aiLimitResponse: jest.fn(),
+  aiLimitActionResult: jest.fn(),
+}));
+
+
 const parser = parserMod as unknown as Record<string, jest.Mock>;
 const resume = resumeMod as unknown as Record<string, jest.Mock>;
 const llm = llmMod as unknown as Record<string, jest.Mock>;

@@ -2,6 +2,7 @@
 
 import { getCurrentUserId, getTopics } from "./actions";
 import { logError } from "@/lib/logger";
+import { AiLimitError, aiLimitActionResult, enforceAiLimit } from "@/lib/aiLimits/guard";
 import { featureFlags } from "@/lib/featureFlags";
 import {
   getCompletedInterviewFeedbacks,
@@ -127,6 +128,7 @@ export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResu
       weakTopics = buildWeakTopicInput(view.suggestions, view.topics, answers);
     }
 
+    await enforceAiLimit(userId, "interview");
     const result = await generateLearningInsights(sessions, weakTopics);
     const previous = await getUserInsights(userId);
     const topics = mergeDoneState(previous?.topics, result.topics);
@@ -149,6 +151,7 @@ export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResu
       stale: false,
     };
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitActionResult(error);
     logError("action/generateMyLearningPlan", error, { userId: logUserId });
     return {
       success: false,

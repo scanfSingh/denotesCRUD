@@ -100,6 +100,25 @@ Bootstrap a new deployment, either:
 
 After the first admin exists, grant further admins from the admin console; `ADMIN_EMAIL` can then be removed. If no admin can exist, a one-time warning is logged on the first admin check by a non-admin.
 
+## Production checklist
+
+- Set `NEXT_PUBLIC_FF_INTERVIEW=true` in the production environment. The mock interview is off by default, and because `NEXT_PUBLIC_` variables are inlined at build time you must **redeploy** after changing it. See FEATURE_FLAGS.md.
+- Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` (and `OPENAI_API_KEY` only if you use audio AI processing). The Gemini key is sent in the `x-goog-api-key` header, never in a URL.
+- Set `ADMIN_EMAIL` so at least one admin exists (admins are exempt from AI limits and can open `/api/audio/test`).
+
+## AI usage limits
+
+Paid-AI features are limited per user per UTC day. Defaults can be overridden with server-side env vars (optional):
+
+| Env var | Default |
+|---------|---------|
+| `AI_LIMIT_INTERVIEW_PER_DAY` | `60` |
+| `AI_LIMIT_CV_PER_DAY` | `20` |
+| `AI_LIMIT_RAG_PER_DAY` | `50` |
+| `AI_LIMIT_AUDIO_PER_DAY` | `30` |
+
+Past the limit users get "You've reached today's limit for ... It resets at 00:00 UTC." (HTTP 429). Admins are not limited. Details in FEATURE_FLAGS.md.
+
 ## Brand assets
 
 The "denotes" mark geometry lives in `lib/brand/logo.ts` and is rendered by `app/components/Logo.tsx`. The static files (`app/icon.svg`, `app/apple-icon.svg`) are hand-authored from the same numbers. The raster outputs (`public/icons/*.png`, `public/apple-touch-icon.png`, `app/favicon.ico`, `public/favicon.ico`) and `public/icon.svg` are generated and committed. After changing the mark, regenerate them with:

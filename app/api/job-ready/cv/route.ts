@@ -9,6 +9,8 @@ import { planCv } from "@/lib/jobReady/generation";
 import { startUpload } from "@/lib/jobReady/stateStore";
 import { isAiConfigured, isJobReadyEnabled, loadJobReadyView } from "@/lib/jobReady/view";
 import { logError } from "@/lib/logger";
+import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { aiLimitResponse } from "@/lib/aiLimits/response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -106,10 +108,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await enforceAiLimit(userId, "cv");
     await planCv(userId, text, resumeHash);
     revalidatePath("/topics");
     return NextResponse.json({ view: await loadJobReadyView(userId) });
   } catch (error) {
+    if (error instanceof AiLimitError) return aiLimitResponse(error);
     logError("api/job-ready/cv", error, { userId: logUserId, status: 500 });
     return NextResponse.json({ error: "Something went wrong saving your CV." }, { status: 500 });
   }

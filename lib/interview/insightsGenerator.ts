@@ -16,6 +16,7 @@ import type { CompletedInterviewSummary } from "./store";
 import { normalizeTopicKey } from "./progress";
 import type { WeakTopicInput } from "./learningPlan";
 import { logError, logWarn } from "@/lib/logger";
+import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 
 export interface LearningTopic {
   topic: string;
@@ -147,11 +148,11 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
     throw new Error("GEMINI_API_KEY is not set.");
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${interviewConfig.gemini.model}:generateContent?key=${interviewConfig.gemini.apiKey}`;
+  const url = geminiUrl(interviewConfig.gemini.model);
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: geminiHeaders(interviewConfig.gemini.apiKey),
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
@@ -162,9 +163,9 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
   const bodyText = await res.text();
   if (!res.ok) {
     if (isGeminiQuotaError(res.status, bodyText)) {
-      throw new GeminiQuotaError(bodyText.slice(0, 300));
+      throw new GeminiQuotaError(redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300));
     }
-    throw new Error(`Gemini request failed (${res.status}): ${bodyText.slice(0, 300)}`);
+    throw new Error(`Gemini request failed (${res.status}): ${redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300)}`);
   }
 
   const data = JSON.parse(bodyText);

@@ -7,6 +7,7 @@
 import OpenAI from "openai";
 import { interviewConfig } from "@/lib/interview/config";
 import { logError, logWarn } from "@/lib/logger";
+import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 
 const SCOPE = "lib/jobReady/llm";
 
@@ -20,10 +21,10 @@ export class AiUnavailableError extends Error {
 class GeminiQuotaError extends Error {}
 
 async function generateWithGemini(system: string, user: string): Promise<string> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${interviewConfig.gemini.model}:generateContent?key=${interviewConfig.gemini.apiKey}`;
+  const url = geminiUrl(interviewConfig.gemini.model);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: geminiHeaders(interviewConfig.gemini.apiKey),
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: user }] }],
       systemInstruction: { parts: [{ text: system }] },

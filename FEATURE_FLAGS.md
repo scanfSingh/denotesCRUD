@@ -61,6 +61,19 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | `NEXT_PUBLIC_FF_DARK_MODE` | `true` | Enable dark mode toggle |
 | `NEXT_PUBLIC_FF_API_STATUS` | `true` | Show API status indicator |
 
+### Mock Interview (base flag)
+- `NEXT_PUBLIC_FF_INTERVIEW` (`interview.enabled`, default **off**; only the exact value `"true"` turns it on): shows the mock interview feature. **Must be `true` in production** or the feature stays hidden. It is a `NEXT_PUBLIC_` variable inlined at build time, so redeploy after changing it. Requires `GEMINI_API_KEY` or `GROQ_API_KEY`. See MOCK_INTERVIEW_SETUP.md.
+
+### AI usage limits (always on, no flag)
+Every paid-AI user action is counted per user, per feature, per UTC day (MongoDB collection `ai_usage`, old counters expire automatically). Admins are exempt. When the limit is reached the API returns HTTP 429 with code `AI_LIMIT_REACHED` and the UI shows "You've reached today's limit for ... It resets at 00:00 UTC." If the counter store fails, the request is refused. A blocked attempt still counts. These are server-side env vars (not `NEXT_PUBLIC_`); a missing, non-numeric or non-positive value falls back to the default.
+
+| Env var | Default (requests/user/day) | Covers |
+|---------|-----------------------------|--------|
+| `AI_LIMIT_INTERVIEW_PER_DAY` | `60` | Interview start, each answer, ending early, learning plan/insights, revision tips |
+| `AI_LIMIT_CV_PER_DAY` | `20` | CV analysis and topic generation (`/api/job-ready/cv`, `/cv/generate`) |
+| `AI_LIMIT_RAG_PER_DAY` | `50` | RAG chat messages |
+| `AI_LIMIT_AUDIO_PER_DAY` | `30` | Audio AI processing (OpenAI path) and transcription |
+
 ### Mock Interview Video (Level 1)
 - `NEXT_PUBLIC_FF_INTERVIEW_VIDEO` (`interview.video`, default **on**; set to `"false"` to turn off): shows a local webcam self-view and speaks each interview question aloud. Requires `interview.enabled`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.
 - `NEXT_PUBLIC_FF_INTERVIEW_PROGRESS` (`interview.progressTracking`, default **on**; set to `"false"` to turn off): stores a score per answered interview question and shows a "Progress" tab (score trend, per-topic breakdown, revision suggestions with optional AI tips) on /mock-interview. Requires `interview.enabled`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.

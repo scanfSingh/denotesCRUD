@@ -1,46 +1,34 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { isCurrentUserAdmin } from "@/app/actions";
 import { logError } from "@/lib/logger";
 
 /**
- * Test endpoint to verify audio API setup
- * GET /api/audio/test - Check if OpenAI API key is configured
+ * Admin-only setup check for the audio API.
+ * GET /api/audio/test - booleans only; never returns env values or error text.
  */
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    // Check authentication
     const session = await auth();
     if (!session) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      );
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!(await isCurrentUserAdmin())) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const checks = {
       whisperNode: true, // whisper-node runs locally, no API key needed
-      mongodbUri: !!process.env.MONGODB_URI,
-      authenticated: true,
+      mongodbUri: Boolean(process.env.MONGODB_URI),
+      openaiKey: Boolean(process.env.OPENAI_API_KEY),
     };
 
-    const allChecksPass = checks.whisperNode && checks.mongodbUri;
-
     return NextResponse.json({
-      status: allChecksPass ? "ready" : "not_ready",
+      ready: checks.whisperNode && checks.mongodbUri,
       checks,
-      message: allChecksPass
-        ? "Audio API is ready to use"
-        : "Some configuration is missing. Please check your environment variables.",
     });
-  } catch (error: any) {
+  } catch (error) {
     logError("api/audio/test", error, { status: 500 });
-    return NextResponse.json(
-      {
-        status: "error",
-        error: error.message || "Unknown error",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
-
