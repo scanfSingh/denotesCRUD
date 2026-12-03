@@ -82,6 +82,23 @@ AUTH_SECRET=<generated value>      # or NEXTAUTH_SECRET
 - Production: if the secret is missing, or is a known placeholder (for example `your-secret-key-change-in-production`, `changeme`), auth requests fail with a clear error. Secrets shorter than 32 characters log a one-time warning.
 - Vercel: Project Settings > Environment Variables, add `AUTH_SECRET` for both **Production** and **Preview** (preview builds run with `NODE_ENV=production`). The build itself does not need it; the check runs on auth requests.
 
+## Email (Resend)
+
+Transactional email (verification, password reset, invites, notifications) goes through Resend when `RESEND_API_KEY` is set, otherwise through Gmail SMTP (EMAIL_SETUP.md).
+
+1. Create an account at resend.com.
+2. Add the domain `denotes.co.in` under Domains and create the DNS records Resend shows (SPF and DKIM, plus the optional DMARC record) at your DNS provider. Wait until the domain shows **Verified**.
+3. Create an API key (sending access).
+4. Set the env vars below locally in `.env.local` and in Vercel (Production and Preview), then redeploy.
+
+```bash
+RESEND_API_KEY=...                       # enables Resend
+EMAIL_FROM_RESEND=noreply@denotes.co.in  # sender on the verified domain; falls back to EMAIL_FROM
+EMAIL_FROM=your-gmail-address@gmail.com  # Gmail fallback sender; required when RESEND_API_KEY is unset
+```
+
+Gmail fallback: leave `RESEND_API_KEY` unset and keep `EMAIL_FROM` plus `EMAIL_PASSWORD` or `EMAIL_APP_PASSWORD` set. Password sign-in requires a verified email, so working email delivery is needed for new accounts.
+
 ## Admin access
 
 Admins can open `/admin` (users, feature flags, RAG health). There are two ways to be an admin:

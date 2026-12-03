@@ -147,7 +147,12 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
       });
 
       if (result?.error) {
-        setError("Invalid email or password");
+        if (result.code === "email_not_verified") {
+          setError("Please verify your email first");
+          setShowResendVerification(true);
+        } else {
+          setError("Invalid email or password");
+        }
         setLoading(false);
       } else {
         if (invite) {
@@ -261,7 +266,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
                   if (result.success) {
                     setError(null);
                     setShowResendVerification(false);
-                    setSuccess("Verification email sent! Please check your inbox.");
+                    setSuccess(result.message || "If an account exists and is unverified, a verification email has been sent.");
                   } else {
                     setError(result.error || "Failed to send verification email");
                   }

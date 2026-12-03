@@ -20,6 +20,7 @@ jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: jest.fn() }));
 jest.mock("@/lib/rag/vectorStore", () => ({ vectorStoreStats: jest.fn() }));
 jest.mock("next-auth", () => ({
   __esModule: true,
+  CredentialsSignin: class extends Error {},
   default: () => ({
     handlers: {
       GET: jest.fn().mockRejectedValue(new Error("nextauth boom")),

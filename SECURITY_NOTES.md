@@ -18,8 +18,16 @@
 - No data migration: stored descriptions are sanitised on render.
 - Jest: `sanitize-html` depends on ESM-only `htmlparser2`; `jest.config.ts` lets those nested packages through the transform.
 
-## Follow-up (not done)
-Content-Security-Policy. A safe policy needs per-request nonces (Next.js inline hydration scripts, the JSON-LD script), and testing against Vercel Analytics, Google OAuth and the kokoro worker/WASM. Start with `Content-Security-Policy-Report-Only`; `X-Content-Type-Options: nosniff` and `Referrer-Policy` could ship in the same change.
+## Content-Security-Policy and headers
+Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__tests__/nextConfig.headers.test.ts`.
+- Enforcing CSP (no Report-Only phase): `default-src 'self'`; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net` (jsDelivr serves onnxruntime-web for the Kokoro worker); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data: blob: https:`; `font-src 'self' data:`; `media-src 'self' blob: data:`; `connect-src` for self, huggingface.co (+ subdomains), jsDelivr and Vercel Analytics; `worker-src 'self' blob:`; `form-action 'self' https://accounts.google.com`; `frame-ancestors 'none'`; `object-src 'none'`; `base-uri 'self'`.
+- Development adds `'unsafe-eval'` (React refresh); production has no `unsafe-eval` and adds `upgrade-insecure-requests`.
+- Also: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()` (camera stays for the interview media hook).
+- Decision: static headers, not nonces. Nonces need middleware and fully dynamic rendering of every page.
+
+### Follow-up (not done)
+- Move to nonce-based `script-src` and drop `'unsafe-inline'` for scripts. Residual risk is limited because every raw-HTML sink is sanitised (`SafeHtml`, guard test).
+- Browser behaviour of the CSP (Google sign-in, Kokoro download, analytics) is covered by a manual smoke check only.
 
 ## Auth secret
 
@@ -37,6 +45,10 @@ Content-Security-Policy. A safe policy needs per-request nonces (Next.js inline 
 - Bootstrap steps are in QUICK_START.md ("Admin access").
 - No feature flag: this is a security fix and must not be switchable off.
 
-### Follow-up (not done)
-- Credentials login does not check `emailVerified` in general: an unverified credentials account can still sign in.
-- Google-sign-in squatter case: an unverified credentials account registered with the admin address becomes admin when the real owner later signs in with Google (the account is marked verified), and the squatter's password still works.
+## Verified sign-in and Google squatter handling (resolved)
+- Credentials `authorize` throws `EmailNotVerifiedError` (`code = "email_not_verified"`) only after the password is correct and `emailVerified !== true` (legacy users without the field count as unverified). Every other failure still returns `null`, so nothing leaks without the password. The login page shows "Please verify your email first" and a resend button.
+- `resendVerificationEmail` is enumeration-safe (same generic result for unknown, verified and unverified addresses) and rate limited by hashed IP (10/hour) and hashed email (3/hour) in `auth_rate_limits` (`lib/security/authRateLimit.ts`, fails closed).
+- Google sign-in: a verified or password-less existing user is linked as before. An unverified account that has a password is **replaced**: the old user document and its `passwordResets` are deleted and a new verified Google user (new `_id`, no password, no `isAdmin`) is inserted. Merging would hand the squatter's data and credential to the real owner. The squatter's orphaned data is not deleted yet (future cleanup job).
+
+## Email provider
+- `lib/email.ts` uses Resend (`RESEND_API_KEY`, sender `EMAIL_FROM_RESEND` falling back to `EMAIL_FROM`) or Gmail SMTP (`EMAIL_FROM`). No default sender address. Logs carry only provider, status and message id, never keys, passwords or recipients.

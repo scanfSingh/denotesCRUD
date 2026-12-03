@@ -12,10 +12,11 @@ describe("admin email docs", () => {
     expect(doc).toContain("isAdmin");
   });
 
-  it("SECURITY_NOTES.md records both follow-ups", () => {
+  it("SECURITY_NOTES.md records both former follow-ups as resolved", () => {
     const doc = read("SECURITY_NOTES.md");
-    expect(doc).toContain("Credentials login does not check `emailVerified`");
+    expect(doc).toContain("email_not_verified");
     expect(doc).toMatch(/squatter/i);
+    expect(doc).toMatch(/\(resolved\)/);
   });
 
   it("SKILL.md lists ADMIN_EMAIL", () => {
