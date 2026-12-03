@@ -126,6 +126,13 @@ export function createFakeDb(seed: Record<string, Doc[]> = {}) {
         if (i >= 0) rows().splice(i, 1);
         return { deletedCount: i >= 0 ? 1 : 0 };
       },
+      async deleteMany(filter: Doc) {
+        rec("deleteMany", filter);
+        const keep = rows().filter((d) => !matches(d, filter));
+        const deletedCount = rows().length - keep.length;
+        rows().splice(0, rows().length, ...keep);
+        return { deletedCount };
+      },
       async createIndex(spec: Doc, opts?: Doc) { rec("createIndex"); state.indexes.push({ spec, opts }); return "ok"; },
     };
   }

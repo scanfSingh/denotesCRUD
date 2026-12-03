@@ -2,9 +2,27 @@ import nodemailer from "nodemailer";
 import { logger, logError } from "@/lib/logger";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 
+const DISPLAY_NAME = "Denotes App";
+
+/**
+ * Sender address per provider. Resend needs an address on the verified domain (EMAIL_FROM_RESEND, falling
+ * back to EMAIL_FROM); Gmail needs the Gmail account address (EMAIL_FROM). There is no default address.
+ */
+function resolveSender(provider: "resend" | "gmail"): string {
+  const from = provider === "resend" ? process.env.EMAIL_FROM_RESEND || process.env.EMAIL_FROM : process.env.EMAIL_FROM;
+  if (!from) {
+    throw new Error(
+      provider === "resend"
+        ? "EMAIL_FROM_RESEND or EMAIL_FROM environment variable is not set"
+        : "EMAIL_FROM environment variable is not set"
+    );
+  }
+  return from;
+}
+
 // Create reusable transporter object using Gmail SMTP
 function createTransporter() {
-  const email = process.env.EMAIL_FROM || "scanfvaibhav@gmail.com";
+  const email = resolveSender("gmail");
   const password = process.env.EMAIL_PASSWORD || process.env.EMAIL_APP_PASSWORD;
 
   if (!password) {
@@ -55,13 +73,54 @@ export interface EmailOptions {
   text?: string;
 }
 
+async function sendViaResend(apiKey: string, options: EmailOptions): Promise<boolean> {
+  const from = resolveSender("resend");
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: `${DISPLAY_NAME} <${from}>`,
+      to: [options.to],
+      subject: options.subject,
+      html: options.html,
+      text: options.text || htmlToText(options.html),
+    }),
+  });
+
+  if (response.status < 200 || response.status > 299) {
+    // Status only: the response body may echo the recipient.
+    logger.warn("provider/resend", "Email send failed", { provider: "resend", operation: "send", status: response.status });
+    return false;
+  }
+
+  let id: string | undefined;
+  try {
+    const body = (await response.json()) as { id?: unknown };
+    if (typeof body?.id === "string") id = body.id;
+  } catch {
+    // id is optional
+  }
+  logger.info("provider/resend", "Email sent successfully", { provider: "resend", operation: "send", status: response.status, id });
+  return true;
+}
+
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
+  const resendKey = process.env.RESEND_API_KEY;
+  if (resendKey) {
+    try {
+      return await sendViaResend(resendKey, options);
+    } catch (error) {
+      logError("provider/resend", error, { provider: "resend", operation: "send" });
+      return false;
+    }
+  }
+
   try {
     const transporter = createTransporter();
-    const emailFrom = process.env.EMAIL_FROM || "scanfvaibhav@gmail.com";
+    const emailFrom = resolveSender("gmail");
 
     const mailOptions = {
-      from: `"Denotes App" <${emailFrom}>`,
+      from: `"${DISPLAY_NAME}" <${emailFrom}>`,
       to: options.to,
       subject: options.subject,
       text: options.text || htmlToText(options.html), // Plain text fallback
@@ -369,9 +428,9 @@ export async function sendVerificationEmail(
 }
 
 
-/** True when SMTP credentials are present (same env vars `createTransporter` reads). */
+/** True when a provider is configured: Resend key, or SMTP credentials (same env vars `createTransporter` reads). */
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.EMAIL_PASSWORD || process.env.EMAIL_APP_PASSWORD);
+  return Boolean(process.env.RESEND_API_KEY || process.env.EMAIL_PASSWORD || process.env.EMAIL_APP_PASSWORD);
 }
 
 /** Flattens control characters (including CR/LF) so user text cannot inject headers into the subject. */

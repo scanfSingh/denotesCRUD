@@ -4,7 +4,7 @@ This guide explains how to configure email sending for the password reset functi
 
 ## Gmail Setup
 
-The application is configured to send emails from `scanfvaibhav@gmail.com` using Gmail SMTP.
+Gmail SMTP is the fallback sender when `RESEND_API_KEY` is not set (see QUICK_START.md, "Email (Resend)"). `EMAIL_FROM` is required for the Gmail path and has no default address.
 
 ### Step 1: Enable 2-Step Verification
 
@@ -27,7 +27,7 @@ Add the following environment variables to your `.env.local` file:
 
 ```env
 # Email Configuration
-EMAIL_FROM=scanfvaibhav@gmail.com
+EMAIL_FROM=your-gmail-address@gmail.com   # required, no default
 EMAIL_PASSWORD=your-16-character-app-password-here
 # OR use EMAIL_APP_PASSWORD instead
 EMAIL_APP_PASSWORD=your-16-character-app-password-here

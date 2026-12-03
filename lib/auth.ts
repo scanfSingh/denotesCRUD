@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
 import client from "./mongodb";
@@ -25,6 +25,11 @@ async function redeemInvitesForGoogleSignIn(userId: string, email: string) {
     logError("lib/auth/signIn", error, { operation: "redeem-invite-cookie" });
   }
   await redeemEmailInvitesForUser({ userId, email });
+}
+
+/** Thrown only after a correct password for an unverified account; the client reads `code`. */
+export class EmailNotVerifiedError extends CredentialsSignin {
+  code = "email_not_verified";
 }
 
 export const authOptions = {
@@ -71,13 +76,18 @@ export const authOptions = {
             return null;
           }
 
+          if (user.emailVerified !== true) {
+            throw new EmailNotVerifiedError();
+          }
+
           return {
             id: user._id.toString(),
             email: user.email,
             name: user.name || user.email,
-            emailVerified: user.emailVerified || false,
+            emailVerified: true,
           };
         } catch (error) {
+          if (error instanceof EmailNotVerifiedError) throw error;
           logError("lib/auth/authorize", error, { operation: "credentials-authorize" });
           return null;
         }
@@ -103,8 +113,7 @@ export const authOptions = {
             email: user.email,
           });
 
-          if (!existingUser) {
-            // Create new user for Google OAuth
+          const insertGoogleUser = async () => {
             const result = await usersCollection.insertOne({
               email: user.email,
               name: user.name || user.email,
@@ -116,6 +125,17 @@ export const authOptions = {
               createdAt: new Date(),
             });
             user.id = result.insertedId.toString();
+          };
+
+          if (!existingUser) {
+            // Create new user for Google OAuth
+            await insertGoogleUser();
+          } else if (existingUser.password && existingUser.emailVerified !== true) {
+            // Unverified password account: the email owner was never proven, so it may be a squatter.
+            // Replace it (new _id, no password/isAdmin) instead of merging; see specs/changes/account-security.
+            await usersCollection.deleteOne({ _id: existingUser._id });
+            await db.collection("passwordResets").deleteMany({ userId: existingUser._id });
+            await insertGoogleUser();
           } else {
             // Update existing user with Google info if needed
             const updateFields: Record<string, any> = {

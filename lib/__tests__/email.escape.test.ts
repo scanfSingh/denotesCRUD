@@ -20,6 +20,7 @@ const sent = () => mockSendMail.mock.calls[0][0] as { html: string; text: string
 beforeEach(() => {
   jest.clearAllMocks();
   process.env.EMAIL_PASSWORD = "pw";
+  process.env.EMAIL_FROM = "sender@example.org";
 });
 
 function expectEscaped(html: string) {

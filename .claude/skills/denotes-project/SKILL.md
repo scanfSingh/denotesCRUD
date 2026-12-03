@@ -11,7 +11,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - Next.js 15 (App Router), React 19, TypeScript, Tailwind v4 (+ typography plugin)
 - MongoDB via the `mongodb` driver (`lib/mongodb.ts` exports a lazy proxy client; use `client.connect()` then `.db()`)
 - Auth: next-auth v5 beta (`lib/auth.ts`), Google OAuth + email/password credentials (bcryptjs), MongoDB adapter, email verification and password reset
-- Email: nodemailer (`lib/email.ts`; see EMAIL_SETUP.md)
+- Email: Resend via fetch when `RESEND_API_KEY` is set, else nodemailer Gmail SMTP (`lib/email.ts`; see EMAIL_SETUP.md, QUICK_START.md)
 - Rich text: Tiptap (`app/components/RichTextEditor.tsx`)
 - Audio notes: whisper-node + ffmpeg-static + optional OpenAI processing
 - RAG chat: Upstash Vector (embeddings and search) + Gemini (primary) with Groq fallback
@@ -42,7 +42,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 7. **Emails** go through helpers in `lib/email.ts`; add a new helper there rather than calling nodemailer inline.
 
 ## Environment variables (names only; never print or commit values)
-`MONGODB_URI`, `NEXTAUTH_SECRET` (or `AUTH_SECRET`; production refuses to run auth without one, see QUICK_START.md), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio AI processing only), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `ADMIN_EMAIL` (one address or comma list; no default, unset means no env admins; account must be email-verified; see QUICK_START.md), `NEXT_PUBLIC_FF_*` flags, `AI_LIMIT_INTERVIEW_PER_DAY` / `AI_LIMIT_CV_PER_DAY` / `AI_LIMIT_RAG_PER_DAY` / `AI_LIMIT_AUDIO_PER_DAY` (optional daily AI limits; see FEATURE_FLAGS.md), optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
+`MONGODB_URI`, `NEXTAUTH_SECRET` (or `AUTH_SECRET`; production refuses to run auth without one, see QUICK_START.md), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM_RESEND`, `EMAIL_FROM` (required for Gmail, no default), other SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio AI processing only), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `ADMIN_EMAIL` (one address or comma list; no default, unset means no env admins; account must be email-verified; see QUICK_START.md), `NEXT_PUBLIC_FF_*` flags, `AI_LIMIT_INTERVIEW_PER_DAY` / `AI_LIMIT_CV_PER_DAY` / `AI_LIMIT_RAG_PER_DAY` / `AI_LIMIT_AUDIO_PER_DAY` (optional daily AI limits; see FEATURE_FLAGS.md), optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
 
 ## Common pitfalls
 - "Whisper model not found": run `npm run download-whisper`. FFmpeg problems: ensure `ffmpeg-static` is installed. Whisper and ffmpeg don't work in Vercel serverless the same as locally; check SETUP_WHISPER.md first.

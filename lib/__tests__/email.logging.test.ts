@@ -13,6 +13,7 @@ import { sendEmail } from "../email";
 
 it("logs smtp failures without recipient or body and returns false", async () => {
   process.env.EMAIL_PASSWORD = "pw-SECRET";
+  process.env.EMAIL_FROM = "sender@example.org";
   const ok = await sendEmail({ to: "victim@example.com", subject: "SUBJ-SENTINEL", html: "<p>BODY-SENTINEL</p>" });
   expect(ok).toBe(false);
   expect(mockLogError).toHaveBeenCalledTimes(1);

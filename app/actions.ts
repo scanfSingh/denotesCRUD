@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import crypto from "crypto";
+import { headers } from "next/headers";
+import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
@@ -198,27 +200,42 @@ export async function registerUser(formData: FormData) {
   }
 }
 
-// Resend verification email
+// Resend verification email. Enumeration-safe: the same generic result for unknown, verified and unverified
+// addresses; rate limited per IP and per email (hashed counters) before the users collection is touched.
+const RESEND_GENERIC_MESSAGE = "If an account exists and is unverified, a verification email has been sent.";
+const RESEND_RATE_LIMITED = "Too many requests. Please try again later.";
+const RESEND_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RESEND_WINDOW_MS = 60 * 60 * 1000;
+
 export async function resendVerificationEmail(email: string) {
   try {
+    const normalized = typeof email === "string" ? email.trim() : "";
+    if (!normalized || normalized.length > 254 || !RESEND_EMAIL_RE.test(normalized)) {
+      return { success: false, error: "Please enter a valid email address" };
+    }
+
+    const forwarded = (await headers()).get("x-forwarded-for");
+    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+
+    const ipLimit = await consumeAuthLimit(`resend:ip:${hashKey(ip)}`, 10, RESEND_WINDOW_MS);
+    if (!ipLimit.allowed) return { success: false, error: RESEND_RATE_LIMITED };
+    const emailLimit = await consumeAuthLimit(`resend:email:${hashKey(normalized)}`, 3, RESEND_WINDOW_MS);
+    if (!emailLimit.allowed) return { success: false, error: RESEND_RATE_LIMITED };
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
 
-    const user = await usersCollection.findOne({ email: email.trim() });
-    
-    if (!user) {
-      return { success: false, error: "User not found" };
+    const user = await usersCollection.findOne({ email: normalized });
+
+    if (!user || user.emailVerified === true) {
+      return { success: true, message: RESEND_GENERIC_MESSAGE };
     }
-    
-    if (user.emailVerified) {
-      return { success: false, error: "Email is already verified" };
-    }
-    
+
     // Generate new verification token
     const verificationToken = crypto.randomBytes(32).toString("hex");
     const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-    
+
     await usersCollection.updateOne(
       { _id: user._id },
       {
@@ -228,15 +245,10 @@ export async function resendVerificationEmail(email: string) {
         },
       }
     );
-    
-    // Send verification email
-    await sendVerificationEmail(
-      email,
-      user.name || email,
-      verificationToken
-    );
-    
-    return { success: true, message: "Verification email sent successfully" };
+
+    await sendVerificationEmail(normalized, user.name || normalized, verificationToken);
+
+    return { success: true, message: RESEND_GENERIC_MESSAGE };
   } catch (error) {
     logError("action/resendVerificationEmail", error);
     return { success: false, error: "Failed to send verification email" };

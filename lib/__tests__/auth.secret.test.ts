@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 
 const mockNextAuth = jest.fn((_config: unknown) => ({ auth: jest.fn() }));
-jest.mock("next-auth", () => ({ __esModule: true, default: (c: unknown) => mockNextAuth(c) }));
+jest.mock("next-auth", () => ({ __esModule: true, default: (c: unknown) => mockNextAuth(c), CredentialsSignin: class extends Error {} }));
 jest.mock("next-auth/providers/credentials", () => ({ __esModule: true, default: (o: unknown) => o }));
 jest.mock("next-auth/providers/google", () => ({ __esModule: true, default: (o: unknown) => o }));
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { compare: jest.fn() } }));

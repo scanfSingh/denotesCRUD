@@ -21,7 +21,7 @@ const OLD = { ...process.env };
 beforeEach(() => {
   jest.clearAllMocks();
   mockSendMail.mockResolvedValue({ messageId: "m" });
-  process.env = { ...OLD, EMAIL_PASSWORD: "pw" };
+  process.env = { ...OLD, EMAIL_PASSWORD: "pw", EMAIL_FROM: "sender@example.org" };
   delete process.env.EMAIL_APP_PASSWORD;
 });
 afterAll(() => {
