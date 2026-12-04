@@ -56,7 +56,6 @@ export const featureFlags = {
     /** Show "Shared with me" in Topics, plus the home section and tile */
     sharedTopics: process.env.NEXT_PUBLIC_FF_SHARED_TOPICS !== "false",
     
-    /** Families = separate app; disabled here */
 
     /** Invite people who aren't on Denotes yet (email invite + personal link) */
     invites: process.env.NEXT_PUBLIC_FF_INVITES !== "false",
@@ -151,7 +150,6 @@ export const featureFlags = {
     /** Show Home link */
     home: process.env.NEXT_PUBLIC_FF_NAV_HOME !== "false",
 
-    /** Inventory = separate app; hidden by default */
     
     /** Show Tasks link */
     tasks: process.env.NEXT_PUBLIC_FF_NAV_TASKS !== "false",
@@ -168,7 +166,6 @@ export const featureFlags = {
     /** Show Friends link */
     friends: process.env.NEXT_PUBLIC_FF_NAV_FRIENDS !== "false",
     
-    /** Families = separate app; hidden by default */
     
     /** Show Profile link */
     profile: process.env.NEXT_PUBLIC_FF_NAV_PROFILE !== "false",
