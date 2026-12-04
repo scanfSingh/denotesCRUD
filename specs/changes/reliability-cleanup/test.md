@@ -1,0 +1,32 @@
+# Test Plan: reliability-cleanup
+
+## Coverage Map
+| # | Acceptance criterion | Behaviour to assert | Test file | Mocks needed |
+| - | -------------------- | ------------------- | --------- | ------------ |
+| 1 | 401 signed out; 400 no file | Signed-out POST gives 401 and never calls OpenAI. A POST with no `audio` gives 400. | app/api/audio/__tests__/transcribe.test.ts | `@/lib/auth`, `openai`, `@/lib/aiLimits/guard`, `@/lib/logger` |
+| 2 | Primary model call | Valid upload calls `audio.transcriptions.create` with `model: "gpt-4o-mini-transcribe"`, returns `{ transcription }` as 200. | transcribe.test.ts | `openai` |
+| 3 | Fallback to `whisper-1` | A 404 / `model_not_found` error on the first call triggers exactly one second call with `whisper-1` and a 200. A 429 or 500 error is not retried (1 call, generic 500/error). | transcribe.test.ts, lib/audio/__tests__/transcribe.test.ts | `openai` |
+| 4 | Daily limit guard first | `enforceAiLimit` is called with `(userId, "audio")` before `create`. When it throws `AiLimitError` the response is 429 and `create` is never called. | app/api/audio/__tests__/limits.test.ts (updated) | `@/lib/aiLimits/guard`, `openai` |
+| 5 | Size cap | Declared `Content-Length` above 4 MiB gives 413, and file size above the cap gives 413. Neither calls the guard or OpenAI. Empty file gives 400. | transcribe.test.ts | same |
+| 6 | Duration cap | `durationSeconds=301` gives 413 and `300` is accepted. A non-numeric value is ignored or rejected with 400 (as implemented). Constants are exported from `lib/audio/limits.ts`. | transcribe.test.ts | same |
+| 7 | Missing key | With `OPENAI_API_KEY` unset the response is 503 and the OpenAI constructor/create is not called. | transcribe.test.ts | env, `openai` |
+| 8 | Generic errors and no sensitive logging | When `create` rejects with a message containing a sentinel secret, the response body does not contain it. No `logger`/`logError`/`logWarn` argument contains the transcript text, the key or the audio bytes/filename. | transcribe.test.ts | `@/lib/logger`, `openai` |
+| 9 | Whisper artefacts removed | A repo-scan test (fs read of package.json and `app`, `lib`) asserts no dependency or import of `whisper-node`, `fluent-ffmpeg` or `ffmpeg-static`, and that `lib/whisper-fix.ts` does not exist. | lib/__tests__/no-local-whisper.test.ts | none (real fs, read-only) |
+| 10 | `/api/audio/test` admin-only booleans | 401 signed out, 403 non-admin. An admin gets exactly `{ ready, checks: { mongodbUri, openaiKey } }` with only booleans. `ready` is false when either is missing. No env value appears in the body. | app/api/audio/__tests__/test-route.test.ts (updated) | `@/lib/auth`, `@/app/actions`, `@/lib/logger` |
+| 11 | Legacy dirs deleted, `/crud` kept | An fs-based test asserts `app/inventory`, `app/families` and `app/app-demo` do not exist and `app/crud/page.tsx` does. | lib/__tests__/legacy-pages-removed.test.ts | none |
+| 12 | Inventory/family actions removed | `import * as actions from "@/app/actions"` has none of the removed export names, and still exports `getTasks`. | app/__tests__/actions.legacy-removed.test.ts | `@/lib/mongodb`, `@/lib/auth` (as in actions.admin.test.ts) |
+| 13 | Nav and sitemap cleanup, Tasks kept | Rendering Navigation (flags mocked on) has no link to `/inventory` or `/families` (desktop and mobile) and still has `/crud`. `sitemap()` has no `/app-demo` and keeps `/crud`. `featureFlags` has no `social.families`, `navigation.inventory` or `navigation.families`. | app/components/__tests__/Navigation.legacy.test.tsx, app/__tests__/sitemap.test.ts | `next/navigation`, `next-auth/react`, FeatureFlagsProvider as in existing nav tests |
+| 14 | Home still has tasks pieces | Existing GuestHome, home-page and Open Tasks tests still pass unchanged. | existing app/components/home/__tests__/*, app/__tests__/home-page.test.tsx | existing |
+| 15 | `ensureAppIndexes` creates the listed indexes, once | A fake db records `createIndex` calls: the nine indexes from design.md (including the unique `interviewAnswerScores` one) are created. A second call makes no more calls. | lib/db/__tests__/indexes.test.ts | fake db (`lib/invites/__testutils__/fakeDb.ts` or a small stub), `@/lib/logger` |
+| 16 | Failure is logged, not thrown, not blocking | When one `createIndex` rejects, the promise resolves, `logger.warn` is called once for it without secrets, and the other indexes are still attempted. After a failure a later call retries. | indexes.test.ts | same |
+| 17 | No duplicate of existing indexes | The recorded `createIndex` collections do not include `ai_usage`, `auth_rate_limits` or `invites`. | indexes.test.ts | same |
+| 18 | Admin counts: constant queries | With 1 user and with 50 users, the users collection `find` is called once, `aggregate` is called 3 times (topics, notes, tasks), `countDocuments` is never called, and each pipeline has a `$match` with `$in` of the user ids and a `$group`. | app/__tests__/actions.admin.test.ts | fake db with `aggregate` spy |
+| 19 | Admin counts: same output | Users with topics/notes/tasks get the right counts. Users without data get 0. A task with `createdBy=A` and `userId=B` counts for both. A task with both fields equal to A counts once for A. Other fields (`isAdmin`, `isEnvAdmin`, `name`, ...) are unchanged. | actions.admin.test.ts, actions.email-privacy.test.ts | same |
+| 20 | Docs and plan updated | A scan test asserts LAUNCH_PLAN.md Day 3 row ends in `done` and mentions `/crud`, QUICK_START.md does not contain `download-whisper` or `whisper-node download`, and SKILL.md does not contain `whisper-node`. | lib/__tests__/docs-reliability.test.ts | none (real fs, read-only) |
+
+## Notes
+- Tests mock Mongo and the OpenAI SDK only. They never call real services.
+- Criterion 6 duration: the server cannot measure duration without decoding, so the test covers the declared `durationSeconds` field and the byte cap, not real audio length.
+- Criteria 11 and 20 are file-system and doc checks. If the team prefers not to keep repo-scan tests long term, the reviewer can verify them by `ls` and grep and record them as manual checks.
+- Real index creation and the real aggregation semantics ($setUnion/$unwind on a live MongoDB) cannot be unit-tested with fakes. The reviewer should record them as gaps that need a manual check against a dev database (run the admin Users page and confirm the counts match the old behaviour).
+- Real OpenAI behaviour (model access, billing, actual transcription quality) is a manual post-deploy check.
