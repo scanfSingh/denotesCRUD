@@ -285,3 +285,39 @@ body {
     scroll-behavior: smooth;
   }
 }
+
+/* Auth loader: the pen writes the logo (see specs/changes/auth-loader-animation). */
+@keyframes logo-draw {
+  0% { stroke-dashoffset: 60; }
+  55%, 80% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -60; }
+}
+
+@keyframes logo-pen {
+  0% { transform: translate(-14px, 10px) rotate(-8deg); }
+  55% { transform: translate(0, 0) rotate(0); }
+  80% { transform: translate(0, 0) rotate(0); }
+  100% { transform: translate(-14px, 10px) rotate(-8deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .logo-anim-bowl {
+    stroke-dasharray: 60;
+    stroke-dashoffset: 60;
+    animation: logo-draw 2.4s ease-in-out infinite;
+  }
+
+  .logo-anim-pen {
+    transform-origin: 40px 40px;
+    animation: logo-pen 2.4s ease-in-out infinite;
+  }
+}
+
+/* The Tailwind `mono:` variant is not defined, so the Logo tile swap needs explicit rules. */
+.mono .logo-tile-gradient {
+  display: none;
+}
+
+.mono .logo-tile-solid {
+  display: block;
+}

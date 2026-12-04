@@ -17,6 +17,8 @@ interface LogoProps {
   showWordmark?: boolean;
   className?: string;
   wordmarkClassName?: string;
+  /** Draws the bowl on and glides the pen (CSS, motion-safe only); omits the tip dot. */
+  animated?: boolean;
 }
 
 export default function Logo({
@@ -25,17 +27,26 @@ export default function Logo({
   showWordmark = false,
   className = "",
   wordmarkClassName = "",
+  animated = false,
 }: LogoProps) {
   const gradientId = useId();
   const v = variant ?? variantForSize(size);
   const g = LOGO_GEOMETRY[v];
-  const showDot = g.dot !== null && showDotForSize(size);
+  const showDot = !animated && g.dot !== null && showDotForSize(size);
   const c = LOGO_COLORS;
   const mid = LOGO_VIEWBOX / 2;
 
   const a11y = showWordmark
     ? ({ "aria-hidden": true, focusable: "false" } as const)
     : ({ role: "img", "aria-label": "denotes" } as const);
+
+  const pen = (
+    <>
+      {g.body ? <rect {...g.body} fill={c.glyph} /> : null}
+      {g.cap ? <rect {...g.cap} fill={c.cap} className="mono:fill-white" /> : null}
+      <path d={g.penPath} fill={c.glyph} />
+    </>
+  );
 
   const svg = (
     <svg
@@ -58,20 +69,24 @@ export default function Logo({
         height={LOGO_VIEWBOX}
         rx={TILE_RADIUS}
         fill={`url(#${gradientId})`}
-        className="mono:hidden"
+        className="logo-tile-gradient mono:hidden"
       />
       <rect
         width={LOGO_VIEWBOX}
         height={LOGO_VIEWBOX}
         rx={TILE_RADIUS}
         fill={c.mono}
-        className="hidden mono:block"
+        className="logo-tile-solid hidden mono:block"
       />
       <g transform={`translate(${mid} ${mid}) scale(${GLYPH_SCALE}) translate(${-mid} ${-mid})`}>
-        <path d={BOWL_PATH} stroke={c.glyph} strokeWidth={g.bowlStrokeWidth} strokeLinecap="round" />
-        {g.body ? <rect {...g.body} fill={c.glyph} /> : null}
-        {g.cap ? <rect {...g.cap} fill={c.cap} className="mono:fill-white" /> : null}
-        <path d={g.penPath} fill={c.glyph} />
+        <path
+          d={BOWL_PATH}
+          stroke={c.glyph}
+          strokeWidth={g.bowlStrokeWidth}
+          strokeLinecap="round"
+          className={animated ? "logo-anim-bowl" : undefined}
+        />
+        {animated ? <g className="logo-anim-pen">{pen}</g> : pen}
         {showDot && g.dot ? <circle {...g.dot} fill={c.dot} className="mono:fill-black" /> : null}
       </g>
     </svg>

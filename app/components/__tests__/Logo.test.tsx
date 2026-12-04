@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { render, screen } from "@testing-library/react";
 import Logo from "@/app/components/Logo";
 
@@ -86,5 +88,75 @@ describe("Logo", () => {
     expect(Number(container.querySelector("rect")?.getAttribute("rx"))).toBeCloseTo(14.08);
     const ids = Array.from(container.querySelectorAll("linearGradient")).map((g) => g.id);
     expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  describe("animated", () => {
+    it("adds the bowl class hook and wraps the pen in g.logo-anim-pen", () => {
+      const { container } = render(<Logo size={96} animated />);
+      expect(bowl(container)).toHaveClass("logo-anim-bowl");
+      const pen = container.querySelector("g.logo-anim-pen");
+      expect(pen).not.toBeNull();
+      expect(pen?.querySelectorAll("rect")).toHaveLength(2);
+      expect(pen?.querySelector('rect[fill="#C4B5FD"]')).not.toBeNull();
+      expect(pen?.querySelector('path[d="M35 38h9l-4.5 10z"]')).not.toBeNull();
+      expect(pen?.querySelector(`path[d="${BOWL}"]`)).toBeNull();
+    });
+
+    it("never draws the tip dot", () => {
+      const { container } = render(<Logo size={96} animated />);
+      expect(container.querySelector("circle")).toBeNull();
+    });
+
+    it("default output has no animation hooks or pen wrapper", () => {
+      const { container } = render(<Logo size={64} />);
+      expect(container.innerHTML).not.toContain("logo-anim-");
+      expect(container.querySelector("g g")).toBeNull();
+      expect(container.querySelector("circle")).not.toBeNull();
+    });
+  });
+
+  describe("animation CSS", () => {
+    const css = fs.readFileSync(path.join(process.cwd(), "styles/globals.css"), "utf8");
+    const compact = css.replace(/\s+/g, " ");
+
+    it("defines logo-draw keyframes", () => {
+      const m = compact.match(/@keyframes logo-draw \{(.*?)\} \}/);
+      expect(m).not.toBeNull();
+      expect(m![1]).toContain("stroke-dashoffset: 60");
+      expect(m![1]).toContain("55%, 80% { stroke-dashoffset: 0; }");
+      expect(m![1]).toContain("stroke-dashoffset: -60");
+      expect(compact).toContain("stroke-dasharray: 60");
+      expect(compact).toContain("logo-draw 2.4s ease-in-out infinite");
+    });
+
+    it("defines logo-pen keyframes and origin", () => {
+      expect(compact).toContain("translate(-14px, 10px) rotate(-8deg)");
+      expect(compact).toContain("transform-origin: 40px 40px");
+      expect(compact).toContain("logo-pen 2.4s ease-in-out infinite");
+    });
+
+    it("applies animations only inside prefers-reduced-motion: no-preference", () => {
+      const start = css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", css.indexOf(".logo-anim-bowl {"));
+      expect(start).toBeGreaterThan(-1);
+      let depth = 0;
+      let end = -1;
+      for (let i = css.indexOf("{", start); i < css.length; i++) {
+        if (css[i] === "{") depth++;
+        if (css[i] === "}" && --depth === 0) {
+          end = i;
+          break;
+        }
+      }
+      const outside = css.slice(0, start) + css.slice(end + 1);
+      expect(outside).not.toMatch(/animation\s*:/);
+      expect(outside).not.toContain("stroke-dasharray");
+      expect(css.slice(start, end)).toContain(".logo-anim-bowl");
+      expect(css.slice(start, end)).toContain(".logo-anim-pen");
+    });
+
+    it("has scoped mono fallback rules for the tile", () => {
+      expect(compact).toContain(".mono .logo-tile-gradient { display: none; }");
+      expect(compact).toContain(".mono .logo-tile-solid { display: block; }");
+    });
   });
 });
