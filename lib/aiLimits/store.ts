@@ -1,6 +1,7 @@
 import type { Collection, ObjectId } from "mongodb";
 import client from "@/lib/mongodb";
 import type { AiFeature } from "@/types/aiLimits";
+import { logger } from "@/lib/logger";
 
 const COLLECTION = "ai_usage";
 
@@ -78,4 +79,18 @@ export async function incrementUsage(
     throw new Error("AI usage counter returned no document");
   }
   return doc.count;
+}
+
+/** Best-effort refund of one counted request (floored at 0). Never throws. */
+export async function decrementUsage(
+  userId: string,
+  feature: AiFeature,
+  day: string
+): Promise<void> {
+  try {
+    const collection = await getCollection();
+    await collection.updateOne({ userId, feature, day, count: { $gt: 0 } }, { $inc: { count: -1 } });
+  } catch (error) {
+    logger.warn("lib/aiLimits/store", "Could not refund AI usage", { feature, operation: "decrementUsage" }, error);
+  }
 }

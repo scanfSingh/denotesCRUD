@@ -2,9 +2,11 @@ import { render, screen, within } from "@testing-library/react";
 
 const mockStats = jest.fn();
 const mockFlags = jest.fn();
+const mockAiSpend = jest.fn();
 jest.mock("../data", () => ({
   getAdminStatsCached: () => mockStats(),
   getFlagDashboardCached: () => mockFlags(),
+  getAiSpendDashboardCached: () => mockAiSpend(),
 }));
 const mockRag = jest.fn();
 jest.mock("@/app/rag-actions", () => ({ getRagAdminStats: () => mockRag() }));
@@ -38,6 +40,15 @@ beforeEach(() => {
   });
   mockFlags.mockResolvedValue({ success: true, flags: [flag("ui.darkMode", false), flag("ui.apiStatusIndicator", null), flag("navigation.home", null)] });
   mockRag.mockResolvedValue({ configured: true, vectorCount: 120 });
+  mockAiSpend.mockResolvedValue({
+    success: true,
+    month: "2026-12",
+    providers: [
+      { provider: "openai", label: "OpenAI", monthSpendUsd: 1.5, cap: 5, capSource: "default", requests: 3, lastMonthUsd: 0, billingUrl: "x" },
+      { provider: "gemini", label: "Gemini", monthSpendUsd: 0, cap: 20, capSource: "env", requests: 0, lastMonthUsd: 0, billingUrl: "y" },
+      { provider: "groq", label: "Groq", monthSpendUsd: 6, cap: 5, capSource: "override", requests: 9, lastMonthUsd: 1, billingUrl: "z" },
+    ],
+  });
 });
 
 describe("Overview page", () => {
@@ -71,5 +82,19 @@ describe("Overview page", () => {
     mockFlags.mockResolvedValue({ success: false, error: "x" });
     render(await AdminOverviewPage());
     expect(screen.getByText("Flags unavailable")).toBeInTheDocument();
+  });
+  it("shows the AI spend summary with a link", async () => {
+    render(await AdminOverviewPage());
+    const section = screen.getByRole("region", { name: "AI spend" });
+    expect(within(section).getByText("OpenAI: $1.50 of $5.00")).toBeInTheDocument();
+    expect(within(section).getByText("Groq: $6.00 of $5.00")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: "Manage AI spend" })).toHaveAttribute("href", "/admin/ai-spend");
+  });
+
+  it("shows 'Status unavailable' in the AI spend card when it fails to load", async () => {
+    mockAiSpend.mockResolvedValue({ success: false, error: "x" });
+    render(await AdminOverviewPage());
+    const section = screen.getByRole("region", { name: "AI spend" });
+    expect(within(section).getByText("Status unavailable")).toBeInTheDocument();
   });
 });

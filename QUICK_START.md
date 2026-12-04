@@ -88,7 +88,7 @@ After the first admin exists, grant further admins from the admin console; `ADMI
 
 - Set `NEXT_PUBLIC_FF_INTERVIEW=true` in the production environment. The mock interview is off by default, and because `NEXT_PUBLIC_` variables are inlined at build time you must **redeploy** after changing it. See FEATURE_FLAGS.md.
 - Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` and `OPENAI_API_KEY` (audio transcription and audio AI processing). The Gemini key is sent in the `x-goog-api-key` header, never in a URL.
-- Set `ADMIN_EMAIL` so at least one admin exists (admins are exempt from AI limits and can open `/api/audio/test`).
+- Set `ADMIN_EMAIL` so at least one admin exists (admins are exempt from the daily AI limits, but not from the monthly AI budget, and can open `/api/audio/test`).
 
 ## AI usage limits
 
@@ -101,7 +101,23 @@ Paid-AI features are limited per user per UTC day. Defaults can be overridden wi
 | `AI_LIMIT_RAG_PER_DAY` | `50` |
 | `AI_LIMIT_AUDIO_PER_DAY` | `30` |
 
-Past the limit users get "You've reached today's limit for ... It resets at 00:00 UTC." (HTTP 429). Admins are not limited. Details in FEATURE_FLAGS.md.
+Past the limit users get "You've reached today's limit for ... It resets at 00:00 UTC." (HTTP 429). Admins are not limited by the daily limits. Details in FEATURE_FLAGS.md.
+
+## AI spend caps
+
+Every successful paid AI call (OpenAI, Gemini, Groq) adds its estimated cost to a per-provider, per-UTC-month meter in MongoDB (`ai_spend`). Before a paid call the app checks the provider's monthly cap. Set the defaults with server-side env vars (optional):
+
+| Env var | Default (USD/month) |
+|---------|---------------------|
+| `AI_BUDGET_OPENAI_USD` | `5` |
+| `AI_BUDGET_GEMINI_USD` | `20` |
+| `AI_BUDGET_GROQ_USD` | `5` |
+
+- A value is a number from 0 to 10000, or `off` (same as `0`, which switches that provider off). An invalid value falls back to the default. There is no "unlimited": use `10000` for a very high cap.
+- An admin can override each cap at `/admin/ai-spend` (no redeploy; takes effect within about 60 s on every instance, immediately on the one that saved). "Reset to default" removes the override.
+- Gemini over its cap falls back to Groq, like a quota error. When every provider a feature needs is over its cap, users get HTTP 503 with code `AI_BUDGET_REACHED` and "AI features are paused for the rest of the month. Please try again after 1 <next month>." A request blocked this way does not use up the user's daily quota.
+- Admins are not exempt from the monthly budget (they are metered and blocked like everyone else).
+- Figures are estimates (token usage or audio length times published prices; see FEATURE_FLAGS.md). It is a soft cap: calls already in flight can overshoot it slightly. The provider dashboards are authoritative: platform.openai.com/settings/organization/limits, aistudio.google.com, console.groq.com.
 
 ## Brand assets
 

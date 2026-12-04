@@ -20,14 +20,14 @@ describe("isModelNotFound", () => {
 describe("transcribeAudio", () => {
   it("uses the primary model", async () => {
     create.mockResolvedValue({ text: " hello " });
-    expect(await run()).toBe("hello");
+    expect(await run()).toEqual({ text: "hello", model: PRIMARY_TRANSCRIBE_MODEL });
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0][0].model).toBe(PRIMARY_TRANSCRIBE_MODEL);
   });
 
   it("retries once with whisper-1 on 404", async () => {
     create.mockRejectedValueOnce({ status: 404 }).mockResolvedValueOnce({ text: "ok" });
-    expect(await run()).toBe("ok");
+    expect(await run()).toEqual({ text: "ok", model: FALLBACK_TRANSCRIBE_MODEL });
     expect(create).toHaveBeenCalledTimes(2);
     expect(create.mock.calls[1][0].model).toBe(FALLBACK_TRANSCRIBE_MODEL);
   });

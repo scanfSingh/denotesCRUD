@@ -3,7 +3,7 @@ import { getRagAdminStats, type RagAdminStats } from "@/app/rag-actions";
 import { changedCount } from "@/lib/admin/flags";
 import { formatJoined } from "@/lib/admin/users";
 import { FOCUS } from "./components/ui";
-import { getAdminStatsCached, getFlagDashboardCached } from "./data";
+import { getAdminStatsCached, getAiSpendDashboardCached, getFlagDashboardCached } from "./data";
 
 const CARD = "rounded-xl border border-slate-800 bg-slate-900 p-4";
 const LINK = `inline-flex min-h-11 items-center text-sm font-medium text-indigo-300 underline hover:text-indigo-100 ${FOCUS}`;
@@ -17,7 +17,12 @@ async function loadRag(): Promise<RagAdminStats | null> {
 }
 
 export default async function AdminOverviewPage() {
-  const [stats, flags, rag] = await Promise.all([getAdminStatsCached(), getFlagDashboardCached(), loadRag()]);
+  const [stats, flags, rag, aiSpend] = await Promise.all([
+    getAdminStatsCached(),
+    getFlagDashboardCached(),
+    loadRag(),
+    getAiSpendDashboardCached(),
+  ]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -68,6 +73,24 @@ export default async function AdminOverviewPage() {
           </p>
           <Link href="/admin/knowledge" className={LINK}>
             Manage knowledge base
+          </Link>
+        </section>
+
+        <section aria-labelledby="ov-ai-spend" className={CARD}>
+          <h2 id="ov-ai-spend" className="text-base font-bold">
+            AI spend
+          </h2>
+          {aiSpend.success ? (
+            <ul className="mt-2 text-sm text-slate-300">
+              {aiSpend.providers.map((p) => (
+                <li key={p.provider}>{`${p.label}: $${p.monthSpendUsd.toFixed(2)} of $${p.cap.toFixed(2)}`}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-slate-300">Status unavailable</p>
+          )}
+          <Link href="/admin/ai-spend" className={LINK}>
+            Manage AI spend
           </Link>
         </section>
 

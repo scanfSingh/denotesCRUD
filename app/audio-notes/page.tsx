@@ -132,10 +132,16 @@ export default function AudioNotesPage() {
           noteSummary = processedNote.summary || "";
         } else {
           // Fallback to basic note if AI fails. A 429 means today's AI limit
-          // is used up: still save the basic note, but tell the user why.
+          // is used up and a 503 AI_BUDGET_REACHED means the monthly budget is:
+          // still save the basic note, but tell the user why.
           if (processResponse.status === 429) {
             const limitBody = await processResponse.json().catch(() => null);
             limitMessage = limitBody?.error ?? "You've reached today's AI limit. It resets at 00:00 UTC.";
+          } else if (processResponse.status === 503) {
+            const budgetBody = await processResponse.json().catch(() => null);
+            if (budgetBody?.code === "AI_BUDGET_REACHED") {
+              limitMessage = budgetBody.error ?? "AI features are paused for the rest of the month.";
+            }
           }
           const words = transcription.trim().split(/\s+/);
           const titleWords = words.slice(0, 6).join(" ");

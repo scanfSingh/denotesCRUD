@@ -36,7 +36,7 @@ jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
-  return { ...actual, enforceAiLimit: jest.fn() };
+  return { ...actual, enforceAiUse: jest.fn() };
 });
 
 import * as actionsMod from "../actions";
@@ -45,7 +45,8 @@ import * as scoreMod from "@/lib/interview/answerScoreStore";
 import { generateInterviewTurn } from "@/lib/interview/generator";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { generateRevisionTip } from "@/lib/interview/revisionTipGenerator";
-import { AiLimitError, aiLimitMessage, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard";
+import { AiBudgetError } from "@/lib/ai/budget";
 import { endInterviewEarly, generateMyLearningInsights, submitInterviewAnswer } from "../interview-actions";
 import { generateMyLearningPlan } from "../interview-learning-plan-actions";
 import { getMyRevisionTip } from "../interview-progress-actions";
@@ -53,7 +54,7 @@ import { getMyRevisionTip } from "../interview-progress-actions";
 const actions = actionsMod as unknown as Record<string, jest.Mock>;
 const store = storeMod as unknown as Record<string, jest.Mock>;
 const scores = scoreMod as unknown as Record<string, jest.Mock>;
-const enforce = enforceAiLimit as jest.Mock;
+const enforce = enforceAiUse as jest.Mock;
 
 const blocked = {
   success: false,
@@ -119,5 +120,49 @@ describe("interview AI limit", () => {
     enforce.mockResolvedValue({ limit: 60, used: 1, remaining: 59 });
     (generateRevisionTip as jest.Mock).mockResolvedValue("a tip");
     await expect(getMyRevisionTip("React")).resolves.toEqual({ success: true, tip: "a tip" });
+  });
+});
+
+describe("interview AI budget", () => {
+  const budgetBlocked = {
+    success: false,
+    error: "AI features are paused for the rest of the month. Please try again after 1 January.",
+    code: "AI_BUDGET_REACHED",
+  };
+  beforeEach(() => {
+    enforce.mockRejectedValue(new AiBudgetError(new Date("2026-12-04T10:00:00Z")));
+  });
+
+  it("submitInterviewAnswer returns the budget result before saving or calling the LLM", async () => {
+    await expect(submitInterviewAnswer(SESSION_ID, "my answer")).resolves.toEqual(budgetBlocked);
+    expect(store.answerLastTurn).not.toHaveBeenCalled();
+    expect(generateInterviewTurn).not.toHaveBeenCalled();
+  });
+
+  it("endInterviewEarly returns the budget result", async () => {
+    store.getInterviewSession.mockResolvedValue({
+      status: "in_progress",
+      turns: [{ question: "Q", answer: "A" }],
+      resumeText: "r",
+      skills: [],
+      role: "dev",
+      difficulty: "easy",
+    });
+    await expect(endInterviewEarly(SESSION_ID)).resolves.toEqual(budgetBlocked);
+    expect(generateInterviewTurn).not.toHaveBeenCalled();
+  });
+
+  it("generateMyLearningInsights, generateMyLearningPlan and getMyRevisionTip return the budget result", async () => {
+    await expect(generateMyLearningInsights()).resolves.toEqual(budgetBlocked);
+    await expect(generateMyLearningPlan()).resolves.toEqual(budgetBlocked);
+    await expect(getMyRevisionTip("React")).resolves.toEqual(budgetBlocked);
+    expect(generateLearningInsights).not.toHaveBeenCalled();
+    expect(generateRevisionTip).not.toHaveBeenCalled();
+  });
+
+  it("returns the budget result when a generator throws AiBudgetError mid-request", async () => {
+    enforce.mockResolvedValue({ limit: 60, used: 1, remaining: 59 });
+    (generateRevisionTip as jest.Mock).mockRejectedValue(new AiBudgetError(new Date("2026-12-04T10:00:00Z")));
+    await expect(getMyRevisionTip("React")).resolves.toEqual(budgetBlocked);
   });
 });

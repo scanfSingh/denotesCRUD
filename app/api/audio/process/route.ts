@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getOpenAIClient } from "@/lib/audio/openaiClient";
 import { logError, logWarn } from "@/lib/logger";
-import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
+import { AiBudgetError } from "@/lib/ai/budget";
+import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
+import { recordTokenSpend } from "@/lib/ai/spend";
 
 // Generate a basic note without AI
 function createBasicNote(transcription: string, topicId?: string) {
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Only the OpenAI path is metered; the basic-note paths above are free.
-    await enforceAiLimit(String(session.user?.id ?? ""), "audio");
+    await enforceAiUse(String(session.user?.id ?? ""), "audio");
 
     try {
       // Process transcription with AI to create structured notes
@@ -103,6 +106,14 @@ Please respond in the following JSON format:
         ],
         response_format: { type: "json_object" },
         temperature: 0.7,
+      });
+
+      await recordTokenSpend({
+        provider: "openai",
+        model: "gpt-4o-mini",
+        usage: completion.usage,
+        inputText: prompt,
+        outputText: completion.choices[0]?.message?.content ?? "",
       });
 
       const responseText = completion.choices[0]?.message?.content || "{}";
@@ -144,6 +155,7 @@ Please respond in the following JSON format:
     }
   } catch (error: any) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
+    if (error instanceof AiBudgetError) return aiBudgetResponse(error);
     logError("api/audio/process", error, { status: 500 });
     return NextResponse.json(
       {

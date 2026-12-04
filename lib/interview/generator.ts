@@ -13,6 +13,8 @@ import OpenAI from "openai";
 import { interviewConfig } from "./config";
 import { logError, logWarn } from "@/lib/logger";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
+import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
+import { recordTokenSpend } from "@/lib/ai/spend";
 
 export interface InterviewTurn {
   question: string;
@@ -144,6 +146,8 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
     throw new Error("GEMINI_API_KEY is not set.");
   }
 
+  if (await isProviderOverCap("gemini")) throw new AiBudgetError();
+
   const url = geminiUrl(interviewConfig.gemini.model);
 
   const res = await fetch(url, {
@@ -167,6 +171,13 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
   const data = JSON.parse(bodyText);
   const text =
     data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") ?? "";
+  await recordTokenSpend({
+    provider: "gemini",
+    model: interviewConfig.gemini.model,
+    usage: data?.usageMetadata,
+    inputText: SYSTEM_PROMPT + userPrompt,
+    outputText: text,
+  });
   return text.trim();
 }
 
@@ -183,6 +194,8 @@ function getGroqClient(): OpenAI {
 }
 
 async function generateWithGroq(userPrompt: string): Promise<string> {
+  if (await isProviderOverCap("groq")) throw new AiBudgetError();
+
   const completion = await getGroqClient().chat.completions.create({
     model: interviewConfig.groq.model,
     messages: [
@@ -191,7 +204,15 @@ async function generateWithGroq(userPrompt: string): Promise<string> {
     ],
     temperature: interviewConfig.groq.temperature,
   });
-  return completion.choices[0]?.message?.content?.trim() || "";
+  const text = completion.choices[0]?.message?.content?.trim() || "";
+  await recordTokenSpend({
+    provider: "groq",
+    model: interviewConfig.groq.model,
+    usage: completion.usage,
+    inputText: SYSTEM_PROMPT + userPrompt,
+    outputText: text,
+  });
+  return text;
 }
 
 export async function generateInterviewTurn(
@@ -200,12 +221,15 @@ export async function generateInterviewTurn(
 ): Promise<InterviewResult> {
   const userPrompt = buildUserPrompt(input, isFinal);
 
+  let geminiBlocked = false;
+
   if (interviewConfig.gemini.apiKey) {
     try {
       const raw = await generateWithGemini(userPrompt);
       if (raw) return parseResult(raw);
     } catch (err) {
-      if (err instanceof GeminiQuotaError) {
+      if (err instanceof AiBudgetError) geminiBlocked = true;
+      if (err instanceof GeminiQuotaError || err instanceof AiBudgetError) {
         logWarn("lib/interview/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       } else {
         logError("lib/interview/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
@@ -219,6 +243,8 @@ export async function generateInterviewTurn(
       if (raw) return parseResult(raw);
       throw new Error("Empty response from Groq");
     } catch (err) {
+      // Both providers over budget: surface the friendly error, not a generic failure.
+      if (err instanceof AiBudgetError && (geminiBlocked || !interviewConfig.gemini.apiKey)) throw err;
       logError("lib/interview/generator", err, { provider: "groq", operation: "generate" });
       throw new Error(
         "Could not reach Gemini or Groq to continue the interview. Check GEMINI_API_KEY/GROQ_API_KEY and try again."
@@ -226,5 +252,6 @@ export async function generateInterviewTurn(
     }
   }
 
+  if (geminiBlocked) throw new AiBudgetError();
   throw new Error("No generation provider configured. Set GEMINI_API_KEY and/or GROQ_API_KEY.");
 }

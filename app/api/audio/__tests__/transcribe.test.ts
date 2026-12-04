@@ -19,15 +19,15 @@ jest.mock("openai", () => ({
 }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
-  return { ...actual, enforceAiLimit: jest.fn() };
+  return { ...actual, enforceAiUse: jest.fn() };
 });
 
 import { NextRequest } from "next/server";
-import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS } from "@/lib/audio/limits";
 import { POST } from "../transcribe/route";
 
-const enforce = enforceAiLimit as jest.Mock;
+const enforce = enforceAiUse as jest.Mock;
 
 function req(opts: { bytes?: number; duration?: string; noFile?: boolean; contentLength?: string } = {}) {
   const fd = new FormData();

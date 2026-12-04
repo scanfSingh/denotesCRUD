@@ -19,14 +19,15 @@ jest.mock("@/lib/interview/resumeStore", () => ({
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
-  return { ...actual, enforceAiLimit: jest.fn() };
+  return { ...actual, enforceAiUse: jest.fn() };
 });
 
 import { NextRequest } from "next/server";
 import { generateInterviewTurn } from "@/lib/interview/generator";
 import { createInterviewSession } from "@/lib/interview/store";
-import { AiLimitError, aiLimitMessage, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard";
 import { POST } from "../start/route";
+import { AiBudgetError } from "@/lib/ai/budget";
 
 const req = () => ({ formData: async () => ({ get: () => null }) }) as unknown as NextRequest;
 
@@ -36,7 +37,7 @@ beforeEach(() => {
 });
 
 it("returns 429 with the limit body and does not call the LLM", async () => {
-  (enforceAiLimit as jest.Mock).mockRejectedValue(new AiLimitError("interview", 60, new Date(Date.now() + 3600_000)));
+  (enforceAiUse as jest.Mock).mockRejectedValue(new AiLimitError("interview", 60, new Date(Date.now() + 3600_000)));
   const res = await POST(req());
   expect(res.status).toBe(429);
   expect(res.headers.get("Retry-After")).toBeTruthy();
@@ -47,7 +48,7 @@ it("returns 429 with the limit body and does not call the LLM", async () => {
 });
 
 it("proceeds when allowed", async () => {
-  (enforceAiLimit as jest.Mock).mockResolvedValue({ limit: 60, used: 1, remaining: 59 });
+  (enforceAiUse as jest.Mock).mockResolvedValue({ limit: 60, used: 1, remaining: 59 });
   (generateInterviewTurn as jest.Mock).mockResolvedValue({ type: "question", question: "Hi?" });
   (createInterviewSession as jest.Mock).mockResolvedValue({
     _id: { toString: () => "sid" },
@@ -57,4 +58,14 @@ it("proceeds when allowed", async () => {
   const res = await POST(req());
   expect(res.status).toBe(200);
   expect(generateInterviewTurn).toHaveBeenCalledTimes(1);
+});
+
+it("returns 503 AI_BUDGET_REACHED and does not call the LLM when the budget is reached", async () => {
+  (enforceAiUse as jest.Mock).mockRejectedValue(new AiBudgetError(new Date("2026-12-04T10:00:00Z")));
+  const res = await POST(req());
+  expect(res.status).toBe(503);
+  expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+  expect(await res.json()).toMatchObject({ code: "AI_BUDGET_REACHED" });
+  expect(generateInterviewTurn).not.toHaveBeenCalled();
+  expect(createInterviewSession).not.toHaveBeenCalled();
 });

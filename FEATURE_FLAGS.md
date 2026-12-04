@@ -65,7 +65,7 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 - `NEXT_PUBLIC_FF_INTERVIEW` (`interview.enabled`, default **off**; only the exact value `"true"` turns it on): shows the mock interview feature. **Must be `true` in production** or the feature stays hidden. It is a `NEXT_PUBLIC_` variable inlined at build time, so redeploy after changing it. Requires `GEMINI_API_KEY` or `GROQ_API_KEY`. See MOCK_INTERVIEW_SETUP.md.
 
 ### AI usage limits (always on, no flag)
-Every paid-AI user action is counted per user, per feature, per UTC day (MongoDB collection `ai_usage`, old counters expire automatically). Admins are exempt. When the limit is reached the API returns HTTP 429 with code `AI_LIMIT_REACHED` and the UI shows "You've reached today's limit for ... It resets at 00:00 UTC." If the counter store fails, the request is refused. A blocked attempt still counts. These are server-side env vars (not `NEXT_PUBLIC_`); a missing, non-numeric or non-positive value falls back to the default.
+Every paid-AI user action is counted per user, per feature, per UTC day (MongoDB collection `ai_usage`, old counters expire automatically). Admins are exempt from these daily limits (but not from the monthly AI budget below). When the limit is reached the API returns HTTP 429 with code `AI_LIMIT_REACHED` and the UI shows "You've reached today's limit for ... It resets at 00:00 UTC." If the counter store fails, the request is refused. A blocked attempt still counts. These are server-side env vars (not `NEXT_PUBLIC_`); a missing, non-numeric or non-positive value falls back to the default.
 
 | Env var | Default (requests/user/day) | Covers |
 |---------|-----------------------------|--------|
@@ -73,6 +73,19 @@ Every paid-AI user action is counted per user, per feature, per UTC day (MongoDB
 | `AI_LIMIT_CV_PER_DAY` | `20` | CV analysis and topic generation (`/api/job-ready/cv`, `/cv/generate`) |
 | `AI_LIMIT_RAG_PER_DAY` | `50` | RAG chat messages |
 | `AI_LIMIT_AUDIO_PER_DAY` | `30` | Audio AI processing (OpenAI path) and transcription |
+
+### AI spend caps (always on, no flag)
+Each successful paid AI call adds its estimated cost to a per-provider monthly meter (MongoDB collection `ai_spend`, one doc per provider per UTC month, integer micro-USD). Before a paid call the provider's month-to-date spend is compared with its cap. Order of checks: auth, input validation, daily limit, monthly budget, paid call. A request blocked by the budget gives the daily-limit counter back. This is a safety control, so it cannot be switched off by a flag. Admins are not exempt. Gemini over its cap falls back to Groq; when every provider a feature needs is over cap the API returns HTTP 503 with code `AI_BUDGET_REACHED` (with `Retry-After`) and the UI shows "AI features are paused for the rest of the month. Please try again after 1 <next month>." If the spend read fails the call is allowed (logged); metering failures never change the user-facing result. Figures are estimates; the provider dashboards are authoritative.
+
+Cap order: admin override at `/admin/ai-spend`, then env, then built-in default. A cap of `0` (or env `off`) disables the provider. The override is cached in each server instance for 60 s.
+
+| Env var | Default (USD/month) | Covers |
+|---------|---------------------|--------|
+| `AI_BUDGET_OPENAI_USD` | `5` | Audio AI processing (`gpt-4o-mini`) and transcription |
+| `AI_BUDGET_GEMINI_USD` | `20` | Gemini calls (RAG chat, interview, CV, learning plan, revision tips) |
+| `AI_BUDGET_GROQ_USD` | `5` | Groq fallback calls for the same features |
+
+Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against provider pages). Gemini Flash is $0.75 / $3.75 per 1M input/output tokens through 2026-12-31 UTC and $1.50 / $7.50 from 2027-01-01. Optional overrides (USD numbers; an invalid value is ignored; an override replaces the whole date schedule): `AI_PRICE_GEMINI_FLASH_INPUT_PER_M`, `AI_PRICE_GEMINI_FLASH_OUTPUT_PER_M`, `AI_PRICE_GROQ_GPT_OSS_120B_INPUT_PER_M` / `_OUTPUT_PER_M`, `AI_PRICE_GROQ_LLAMA_8B_INPUT_PER_M` / `_OUTPUT_PER_M`, `AI_PRICE_GROQ_LLAMA_70B_INPUT_PER_M` / `_OUTPUT_PER_M`, `AI_PRICE_OPENAI_GPT_4O_MINI_INPUT_PER_M` / `_OUTPUT_PER_M`, `AI_PRICE_OPENAI_TRANSCRIBE_MINI_PER_MIN`, `AI_PRICE_OPENAI_WHISPER_PER_MIN`.
 
 ### Mock Interview Video (Level 1)
 - `NEXT_PUBLIC_FF_INTERVIEW_VIDEO` (`interview.video`, default **on**; set to `"false"` to turn off): shows a local webcam self-view and speaks each interview question aloud. Requires `interview.enabled`. Also toggleable from the admin flag dashboard. See MOCK_INTERVIEW_SETUP.md.

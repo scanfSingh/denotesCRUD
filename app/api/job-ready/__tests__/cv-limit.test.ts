@@ -26,17 +26,18 @@ jest.mock("@/lib/jobReady/view", () => ({
 }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
-  return { ...actual, enforceAiLimit: jest.fn() };
+  return { ...actual, enforceAiUse: jest.fn() };
 });
 
 import { NextRequest } from "next/server";
 import { planCv, runBatch } from "@/lib/jobReady/generation";
 import { getState, releaseLock } from "@/lib/jobReady/stateStore";
-import { AiLimitError, aiLimitMessage, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard";
 import { POST as upload } from "../cv/route";
 import { POST as generate } from "../cv/generate/route";
+import { AiBudgetError } from "@/lib/ai/budget";
 
-const enforce = enforceAiLimit as jest.Mock;
+const enforce = enforceAiUse as jest.Mock;
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d, 0x31];
 const uploadReq = () => {
   const file = { name: "cv.pdf", type: "application/pdf", size: PDF.length, arrayBuffer: async () => new Uint8Array(PDF).buffer };
@@ -91,5 +92,28 @@ describe("POST /api/job-ready/cv/generate", () => {
     enforce.mockResolvedValue({ limit: 20, used: 1, remaining: 19 });
     expect((await generate()).status).toBe(200);
     expect(runBatch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("budget reached", () => {
+  const budgetErr = () => new AiBudgetError(new Date("2026-12-04T10:00:00Z"));
+  async function expect503(res: Response) {
+    expect(res.status).toBe(503);
+    expect(Number(res.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await res.json()).toMatchObject({ code: "AI_BUDGET_REACHED", error: expect.stringContaining("paused for the rest of the month") });
+  }
+
+  it("POST /cv returns 503 before planCv", async () => {
+    enforce.mockRejectedValue(budgetErr());
+    await expect503(await upload(uploadReq()));
+    expect(planCv).not.toHaveBeenCalled();
+  });
+
+  it("POST /cv/generate returns 503 before planCv/runBatch and releases the lock", async () => {
+    enforce.mockRejectedValue(budgetErr());
+    (getState as jest.Mock).mockResolvedValue({ generation: { status: "planned", items: [] } });
+    await expect503(await generate());
+    expect(runBatch).not.toHaveBeenCalled();
+    expect(releaseLock).toHaveBeenCalled();
   });
 });
