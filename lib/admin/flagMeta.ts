@@ -46,7 +46,6 @@ export const FLAG_META: Record<string, FlagMeta> = {
 
   "social.friends": { label: "Friends" },
   "social.sharedTopics": { label: "Shared with me" },
-  "social.families": { label: "Families" },
   "social.invites": { label: "Friend invites" },
 
   "ragChat.enabled": {
@@ -82,12 +81,10 @@ export const FLAG_META: Record<string, FlagMeta> = {
   "ui.apiStatusIndicator": { label: "API status indicator" },
 
   "navigation.home": { label: "Home link" },
-  "navigation.inventory": { label: "Inventory link" },
   "navigation.tasks": { label: "Tasks link" },
   "navigation.topics": { label: "Topics link" },
   "navigation.audioNotes": { label: "Audio notes link" },
   "navigation.interview": { label: "Mock interview link" },
   "navigation.friends": { label: "Friends link" },
-  "navigation.families": { label: "Families link" },
   "navigation.profile": { label: "Profile link" },
 };

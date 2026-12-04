@@ -1,17 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import OpenAI from "openai";
+import { getOpenAIClient } from "@/lib/audio/openaiClient";
 import { logError, logWarn } from "@/lib/logger";
 import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
-
-function getOpenAIClient() {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    return null;
-  }
-  return new OpenAI({ apiKey });
-}
 
 // Generate a basic note without AI
 function createBasicNote(transcription: string, topicId?: string) {

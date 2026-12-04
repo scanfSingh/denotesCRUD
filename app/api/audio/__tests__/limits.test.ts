@@ -7,14 +7,8 @@ const mockCreate = jest.fn();
 jest.mock("openai", () => ({
   __esModule: true,
   default: jest.fn().mockImplementation(() => ({ chat: { completions: { create: mockCreate } } })),
+  toFile: jest.fn(),
 }));
-jest.mock("whisper-node", () => ({ __esModule: true, default: jest.fn() }));
-const mockFfmpeg = jest.fn();
-jest.mock("fluent-ffmpeg", () => ({ __esModule: true, default: Object.assign((...a: unknown[]) => mockFfmpeg(...a), { setFfmpegPath: jest.fn() }) }));
-jest.mock("ffmpeg-static", () => ({ __esModule: true, default: "/ffmpeg" }));
-const mockWriteFile = jest.fn();
-jest.mock("fs/promises", () => ({ writeFile: (...a: unknown[]) => mockWriteFile(...a), unlink: jest.fn().mockResolvedValue(undefined), mkdir: jest.fn() }));
-jest.mock("@/lib/whisper-fix", () => ({ getWhisperPaths: jest.fn(), verifyWhisperSetup: jest.fn() }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
   return { ...actual, enforceAiLimit: jest.fn() };
@@ -61,14 +55,18 @@ describe("POST /api/audio/process", () => {
 });
 
 describe("POST /api/audio/transcribe", () => {
-  it("returns 429 before reading or transcribing the audio", async () => {
+  it("returns 429 before reading the audio or calling OpenAI", async () => {
     enforce.mockRejectedValue(blockedErr());
     const arrayBuffer = jest.fn();
-    const req = { formData: async () => ({ get: () => ({ arrayBuffer }) }) } as unknown as NextRequest;
+    const file = Object.assign(new Blob(["x"]), { arrayBuffer });
+    const req = {
+      headers: new Headers(),
+      formData: async () => ({ get: (k: string) => (k === "audio" ? file : null) }),
+    } as unknown as NextRequest;
     const res = await transcribe(req);
     expect(res.status).toBe(429);
+    expect(enforce).toHaveBeenCalledWith("u1", "audio");
     expect(arrayBuffer).not.toHaveBeenCalled();
-    expect(mockWriteFile).not.toHaveBeenCalled();
-    expect(mockFfmpeg).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

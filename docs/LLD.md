@@ -7,7 +7,7 @@ Mermaid diagrams render on GitHub and in most Markdown viewers.
 ```mermaid
 flowchart TB
     subgraph Client["Client (Next.js App Router, React 19)"]
-        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin (/admin, /admin/users, /admin/flags, /admin/knowledge), inventory, login"]
+        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin (/admin, /admin/users, /admin/flags, /admin/knowledge), login"]
         Comps["Components: Navigation, ProtectedRoute,<br/>RichTextEditor (Tiptap), AudioRecorder,<br/>RagChatWidget, FeatureFlagsProvider, ThemeProvider"]
         Hook["lib/useRagChat.ts"]
     end
@@ -22,7 +22,7 @@ flowchart TB
         Flags["featureFlags.ts<br/>featureFlagOverrides.ts"]
         Mail["email.ts<br/>(nodemailer)"]
         Mongo["mongodb.ts<br/>(lazy client proxy)"]
-        Whisper["whisper-fix.ts"]
+        AudioLib["audio/*<br/>limits, openaiClient, transcribe"]
         RAG["rag/*<br/>config, loader, notesLoader, chunker,<br/>vectorStore, generator, pipeline, history, ingest"]
         Interview["interview/*<br/>config, resumeParser, resumeStore,<br/>generator, store, insightsGenerator, insightsStore"]
     end
@@ -32,10 +32,9 @@ flowchart TB
         Upstash[("Upstash Vector")]
         Gemini["Gemini (primary LLM)"]
         Groq["Groq (fallback LLM)"]
-        OpenAI["OpenAI (audio AI processing)"]
+        OpenAI["OpenAI (audio transcription and processing)"]
         SMTP["SMTP server"]
         Google["Google OAuth"]
-        FF["ffmpeg + whisper-node (local binaries)"]
     end
 
     Pages --> Comps
@@ -52,7 +51,7 @@ flowchart TB
     API --> Auth
     API --> RAG
     API --> Interview
-    API --> Whisper
+    API --> AudioLib
 
     Auth --> Mongo
     Auth --> Google
@@ -65,7 +64,7 @@ flowchart TB
     Interview --> Gemini
     Interview -. fallback .-> Groq
     Interview --> Mongo
-    Whisper --> FF
+    AudioLib --> OpenAI
     API -->|audio/process| OpenAI
 ```
 
@@ -103,7 +102,7 @@ flowchart TD
     SA --> U{getCurrentUserId}
     U -->|null| Err[Return error / redirect to login]
     U -->|userId| V[Validate input]
-    V --> Q["MongoDB op scoped by userId<br/>(topics, notes, subjects, tasks,<br/>sharedTopics, friendRequests, users, inventory)"]
+    V --> Q["MongoDB op scoped by userId<br/>(topics, notes, subjects, tasks,<br/>sharedTopics, friendRequests, users)"]
     Q --> S{Mutation touching topics or notes?}
     S -->|Yes| R["scheduleUserContentReindex(userId)"]
     S -->|No| T
@@ -125,12 +124,14 @@ flowchart TD
     C --> D["POST /api/audio/transcribe"]
     D --> E{auth session?}
     E -->|No| E1[401]
-    E -->|Yes| F[Write temp file in tmpdir]
-    F --> G[ffmpeg converts to wav]
-    G --> H[whisper-node transcribes<br/>paths from whisper-fix.ts]
-    H --> I{Success?}
-    I -->|No, fallback| J[Run whisper via exec]
-    I -->|Yes| K[Delete temp files, return text]
+    E -->|Yes| F{Within 4 MiB and 300 s?}
+    F -->|No| F1[413]
+    F -->|Yes| G{Daily audio limit left?}
+    G -->|No| G1[429]
+    G -->|Yes| H[OpenAI gpt-4o-mini-transcribe]
+    H --> I{Model not found?}
+    I -->|Yes, retry once| J[OpenAI whisper-1]
+    I -->|No| K[Return text]
     J --> K
     K --> L{FF_AI_PROCESSING enabled?}
     L -->|Yes| M["POST /api/audio/process<br/>OpenAI structures title, content, action items"]
@@ -214,4 +215,4 @@ flowchart LR
 
 ## 8. MongoDB collections
 
-`users`, `topics`, `notes`, `subjects`, `tasks`, `sharedTopics`, `friendRequests`, `passwordResets`, `inventory`, `families` (feature disabled by default). RAG chat history and interview sessions, resumes and insights are stored through `lib/rag/history.ts` and `lib/interview/*Store.ts`.
+`users`, `topics`, `notes`, `subjects`, `tasks`, `sharedTopics`, `friendRequests`, `passwordResets`. The legacy `inventory` and `families` collections remain in MongoDB but are no longer used. RAG chat history and interview sessions, resumes and insights are stored through `lib/rag/history.ts` and `lib/interview/*Store.ts`.

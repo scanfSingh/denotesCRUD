@@ -6,6 +6,7 @@
  */
 import { ObjectId } from "mongodb";
 import client from "@/lib/mongodb";
+import { ensureAppIndexes } from "@/lib/db/indexes";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { CV_SUBJECT_TITLE } from "./config";
 import { sha256Hex } from "./cvPlanner";
@@ -13,7 +14,9 @@ import { isCvTopicUnedited } from "./feedbackSection";
 
 async function getDb() {
   const mongoClient = await client.connect();
-  return mongoClient.db();
+  const db = mongoClient.db();
+  await ensureAppIndexes(db);
+  return db;
 }
 
 /**

@@ -1,6 +1,7 @@
 "use server";
 
 import client from "@/lib/mongodb";
+import { ensureAppIndexes } from "@/lib/db/indexes";
 import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
@@ -72,22 +73,6 @@ export interface Topic {
   subjectId?: string; // Optional subject this topic belongs to
   source?: "cv"; // Set on topics generated from the user's CV
   cvKey?: string; // Stable key of a CV-generated topic
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export interface InventoryItem {
-  _id?: string;
-  name: string;
-  amount: number;
-  unit?: string;
-  category?: string;
-  userId?: string;
-  familyId?: string;
-  familyName?: string;
-  finished?: boolean;
-  finishedAt?: Date;
-  finishedBy?: string;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -502,6 +487,7 @@ export async function getTasks(): Promise<Task[]> {
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
+    await ensureAppIndexes(db);
     const collection = db.collection("tasks");
     const usersCollection = db.collection("users");
 
@@ -781,241 +767,6 @@ export async function toggleTask(taskId: string, completed: boolean) {
   }
 }
 
-// ========== HOME INVENTORY CRUD OPERATIONS ==========
-
-export async function getInventoryItems(familyId?: string): Promise<InventoryItem[]> {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return [];
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const collection = db.collection("inventory");
-    const familiesCollection = db.collection("families");
-
-    let query: Record<string, unknown>;
-    const userFamilies = await familiesCollection
-      .find({ members: new ObjectId(userId) })
-      .toArray();
-    const familyIds = userFamilies.map((f) => f._id);
-    const familyNames: Record<string, string> = {};
-    for (const f of userFamilies) {
-      familyNames[f._id.toString()] = f.name;
-    }
-
-    if (familyId) {
-      const family = await familiesCollection.findOne({
-        _id: new ObjectId(familyId),
-        members: new ObjectId(userId),
-      });
-      if (!family) return [];
-      query = { familyId: new ObjectId(familyId) };
-    } else {
-      query = {
-        $or: [
-          { userId: new ObjectId(userId) },
-          ...(familyIds.length > 0
-            ? [{ familyId: { $in: familyIds } }]
-            : []),
-        ],
-      };
-    }
-
-    const items = await collection
-      .find(query)
-      .sort({ category: 1, name: 1 })
-      .toArray();
-
-    return items.map((item: any) => {
-      const fid = item.familyId?.toString();
-      return {
-        _id: item._id.toString(),
-        name: item.name,
-        amount: item.amount,
-        unit: item.unit,
-        category: item.category,
-        userId: item.userId?.toString(),
-        familyId: fid,
-        familyName: fid ? familyNames[fid] : undefined,
-        finished: item.finished,
-        finishedAt: item.finishedAt,
-        finishedBy: item.finishedBy?.toString(),
-        createdAt: item.createdAt,
-        updatedAt: item.updatedAt,
-      };
-    });
-  } catch (error) {
-    logError("action/getInventoryItems", error, { userId: logUserId });
-    return [];
-  }
-}
-
-export async function createInventoryItem(formData: FormData) {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const name = (formData.get("name") as string)?.trim();
-    const amount = parseFloat((formData.get("amount") as string) || "0");
-    const unit = (formData.get("unit") as string)?.trim() || undefined;
-    const category = (formData.get("category") as string)?.trim() || undefined;
-    const familyId = (formData.get("familyId") as string)?.trim() || undefined;
-
-    if (!name) return { success: false, error: "Name is required" };
-    if (isNaN(amount) || amount < 0) return { success: false, error: "Amount must be a valid number" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const collection = db.collection("inventory");
-    const familiesCollection = db.collection("families");
-
-    const doc: Record<string, unknown> = {
-      name,
-      amount,
-      unit,
-      category,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    if (familyId) {
-      const family = await familiesCollection.findOne({
-        _id: new ObjectId(familyId),
-        members: new ObjectId(userId),
-      });
-      if (!family) return { success: false, error: "Family not found or access denied" };
-      doc.familyId = new ObjectId(familyId);
-    } else {
-      doc.userId = new ObjectId(userId);
-    }
-
-    await collection.insertOne(doc);
-
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/createInventoryItem", error, { userId: logUserId });
-    return { success: false, error: "Failed to create item" };
-  }
-}
-
-async function canModifyInventoryItem(itemId: string, userId: string): Promise<boolean> {
-  const mongoClient = await client.connect();
-  const db = mongoClient.db();
-  const collection = db.collection("inventory");
-  const item = await collection.findOne({ _id: new ObjectId(itemId) });
-  if (!item) return false;
-  if (item.userId && item.userId.toString() === userId) return true;
-  if (item.familyId) {
-    const family = await db.collection("families").findOne({
-      _id: item.familyId,
-      members: new ObjectId(userId),
-    });
-    return !!family;
-  }
-  return false;
-}
-
-export async function updateInventoryItem(itemId: string, formData: FormData) {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const name = (formData.get("name") as string)?.trim();
-    const amount = parseFloat((formData.get("amount") as string) || "0");
-    const unit = (formData.get("unit") as string)?.trim() || undefined;
-    const category = (formData.get("category") as string)?.trim() || undefined;
-
-    if (!name) return { success: false, error: "Name is required" };
-    if (isNaN(amount) || amount < 0) return { success: false, error: "Amount must be a valid number" };
-
-    const canModify = await canModifyInventoryItem(itemId, userId);
-    if (!canModify) return { success: false, error: "Item not found" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const collection = db.collection("inventory");
-
-    const result = await collection.updateOne(
-      { _id: new ObjectId(itemId) },
-      { $set: { name, amount, unit, category, updatedAt: new Date() } }
-    );
-
-    if (result.matchedCount === 0) return { success: false, error: "Item not found" };
-
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/updateInventoryItem", error, { userId: logUserId });
-    return { success: false, error: "Failed to update item" };
-  }
-}
-
-export async function deleteInventoryItem(itemId: string) {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const canModify = await canModifyInventoryItem(itemId, userId);
-    if (!canModify) return { success: false, error: "Item not found" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const collection = db.collection("inventory");
-
-    const result = await collection.deleteOne({ _id: new ObjectId(itemId) });
-
-    if (result.deletedCount === 0) return { success: false, error: "Item not found" };
-
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/deleteInventoryItem", error, { userId: logUserId });
-    return { success: false, error: "Failed to delete item" };
-  }
-}
-
-export async function markInventoryItemFinished(itemId: string, finished: boolean) {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const canModify = await canModifyInventoryItem(itemId, userId);
-    if (!canModify) return { success: false, error: "Item not found" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const collection = db.collection("inventory");
-
-    const updateDoc = finished
-      ? { $set: { finished: true, finishedAt: new Date(), finishedBy: new ObjectId(userId), updatedAt: new Date() } }
-      : { $set: { finished: false, updatedAt: new Date() }, $unset: { finishedAt: "", finishedBy: "" } };
-
-    const result = await collection.updateOne(
-      { _id: new ObjectId(itemId) },
-      updateDoc
-    );
-
-    if (result.matchedCount === 0) return { success: false, error: "Item not found" };
-
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/markInventoryItemFinished", error, { userId: logUserId });
-    return { success: false, error: "Failed to update item" };
-  }
-}
-
 // ========== TOPIC CRUD OPERATIONS ==========
 
 // CREATE - Add a new topic
@@ -1080,6 +831,7 @@ export async function getTopics(): Promise<Topic[]> {
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
+    await ensureAppIndexes(db);
     const collection = db.collection("topics");
 
     const topics = await collection
@@ -1945,6 +1697,7 @@ export async function getNotes(): Promise<Note[]> {
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
+    await ensureAppIndexes(db);
     const collection = db.collection("notes");
 
     const notes = await collection
@@ -2462,182 +2215,6 @@ export async function searchUsers(query: string): Promise<User[]> {
   }
 }
 
-// ========== FAMILY OPERATIONS ==========
-
-export interface Family {
-  _id: string;
-  name: string;
-  members: { userId: string; name: string; maskedEmail: string }[];
-  createdBy: string;
-  createdAt?: Date;
-}
-
-export async function createFamily(name: string) {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const trimmedName = name.trim();
-    if (!trimmedName) return { success: false, error: "Family name is required" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const familiesCollection = db.collection("families");
-    const usersCollection = db.collection("users");
-
-    const creator = await usersCollection.findOne({ _id: new ObjectId(userId) });
-    if (!creator) return { success: false, error: "User not found" };
-
-    const result = await familiesCollection.insertOne({
-      name: trimmedName,
-      members: [new ObjectId(userId)],
-      createdBy: new ObjectId(userId),
-      createdAt: new Date(),
-    });
-
-    revalidatePath("/families");
-    revalidatePath("/inventory");
-    return { success: true, id: result.insertedId.toString() };
-  } catch (error) {
-    logError("action/createFamily", error, { userId: logUserId });
-    return { success: false, error: "Failed to create family" };
-  }
-}
-
-export async function getFamilies(): Promise<Family[]> {
-  let logUserId: string | null = null;
-  try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return [];
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const familiesCollection = db.collection("families");
-    const usersCollection = db.collection("users");
-
-    const families = await familiesCollection
-      .find({ members: new ObjectId(userId) })
-      .sort({ createdAt: -1 })
-      .toArray();
-
-    const result: Family[] = [];
-    for (const fam of families) {
-      const memberIds = (fam.members || []).map((m: ObjectId) => m.toString());
-      const users = await usersCollection
-        .find({ _id: { $in: fam.members } })
-        .toArray();
-      const memberDetails = users.map((u: any) => {
-        const pub = toPublicUser(u);
-        return { userId: pub._id, name: pub.name, maskedEmail: pub.maskedEmail };
-      });
-      result.push({
-        _id: fam._id.toString(),
-        name: fam.name,
-        members: memberDetails,
-        createdBy: fam.createdBy.toString(),
-        createdAt: fam.createdAt,
-      });
-    }
-    return result;
-  } catch (error) {
-    logError("action/getFamilies", error, { userId: logUserId });
-    return [];
-  }
-}
-
-export async function addMemberToFamily(familyId: string, userId: string) {
-  try {
-    const currentUserId = await getCurrentUserId();
-    if (!currentUserId) return { success: false, error: "Unauthorized" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const familiesCollection = db.collection("families");
-
-    const family = await familiesCollection.findOne({
-      _id: new ObjectId(familyId),
-      members: new ObjectId(currentUserId),
-    });
-    if (!family) return { success: false, error: "Family not found or access denied" };
-
-    const newMemberId = new ObjectId(userId);
-    if (family.members.some((m: ObjectId) => m.equals(newMemberId))) {
-      return { success: false, error: "User is already in this family" };
-    }
-
-    await familiesCollection.updateOne(
-      { _id: new ObjectId(familyId) },
-      { $addToSet: { members: newMemberId } }
-    );
-
-    revalidatePath("/families");
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/addMemberToFamily", error);
-    return { success: false, error: "Failed to add member" };
-  }
-}
-
-export async function removeMemberFromFamily(familyId: string, userId: string) {
-  try {
-    const currentUserId = await getCurrentUserId();
-    if (!currentUserId) return { success: false, error: "Unauthorized" };
-
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const familiesCollection = db.collection("families");
-
-    const family = await familiesCollection.findOne({
-      _id: new ObjectId(familyId),
-      members: new ObjectId(currentUserId),
-    });
-    if (!family) return { success: false, error: "Family not found or access denied" };
-
-    // Only creator or the member themselves can remove
-    const isCreator = family.createdBy.toString() === currentUserId;
-    const isLeavingSelf = userId === currentUserId;
-    if (!isCreator && !isLeavingSelf) {
-      return { success: false, error: "Only the family creator can remove members" };
-    }
-
-    await familiesCollection.updateOne(
-      { _id: new ObjectId(familyId) },
-      { $pull: { members: new ObjectId(userId) } } as any
-    );
-
-    // If family has no members left, delete it
-    const updated = await familiesCollection.findOne({ _id: new ObjectId(familyId) });
-    if (updated && (!updated.members || updated.members.length === 0)) {
-      await familiesCollection.deleteOne({ _id: new ObjectId(familyId) });
-    }
-
-    revalidatePath("/families");
-    revalidatePath("/inventory");
-    return { success: true };
-  } catch (error) {
-    logError("action/removeMemberFromFamily", error);
-    return { success: false, error: "Failed to remove member" };
-  }
-}
-
-export async function isUserInFamily(familyId: string, userId: string): Promise<boolean> {
-  try {
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const family = await db.collection("families").findOne({
-      _id: new ObjectId(familyId),
-      members: new ObjectId(userId),
-    });
-    return !!family;
-  } catch {
-    return false;
-  }
-}
-
 // ========== ADMIN OPERATIONS ==========
 
 // Env admins come from ADMIN_EMAIL (see lib/admin/adminEmails.ts): no default,
@@ -2713,6 +2290,7 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
+    await ensureAppIndexes(db);
     const usersCollection = db.collection("users");
     const topicsCollection = db.collection("topics");
     const notesCollection = db.collection("notes");
@@ -2723,37 +2301,56 @@ export async function getAllUsersForAdmin(): Promise<AdminUser[]> {
       .sort({ createdAt: -1 })
       .toArray();
 
-    // Get counts for each user
-    const usersWithStats = await Promise.all(
-      users.map(async (user) => {
-        const isEnvAdmin = isEnvAdminUser(user);
-        const [topicsCount, notesCount, tasksCount] = await Promise.all([
-          topicsCollection.countDocuments({ userId: user._id }),
-          notesCollection.countDocuments({ userId: user._id }),
-          tasksCollection.countDocuments({
-            $or: [
-              { userId: user._id },
-              { createdBy: user._id },
-            ],
-          }),
-        ]);
+    // Three grouped aggregations instead of three counts per user.
+    const ids = users.map((u) => u._id);
+    const toMap = (rows: { _id: unknown; n: number }[]) =>
+      new Map(rows.map((r) => [String(r._id), r.n]));
+    const [topicRows, noteRows, taskRows] = await Promise.all([
+      topicsCollection
+        .aggregate<{ _id: unknown; n: number }>([
+          { $match: { userId: { $in: ids } } },
+          { $group: { _id: "$userId", n: { $sum: 1 } } },
+        ])
+        .toArray(),
+      notesCollection
+        .aggregate<{ _id: unknown; n: number }>([
+          { $match: { userId: { $in: ids } } },
+          { $group: { _id: "$userId", n: { $sum: 1 } } },
+        ])
+        .toArray(),
+      // A task counts once for each of its userId / createdBy owners.
+      tasksCollection
+        .aggregate<{ _id: unknown; n: number }>([
+          { $match: { $or: [{ userId: { $in: ids } }, { createdBy: { $in: ids } }] } },
+          { $project: { owners: { $setUnion: [["$userId"], ["$createdBy"]] } } },
+          { $unwind: "$owners" },
+          { $match: { owners: { $in: ids } } },
+          { $group: { _id: "$owners", n: { $sum: 1 } } },
+        ])
+        .toArray(),
+    ]);
+    const topicCounts = toMap(topicRows);
+    const noteCounts = toMap(noteRows);
+    const taskCounts = toMap(taskRows);
 
-        return {
-          _id: user._id.toString(),
-          email: user.email,
-          name: user.name || user.email,
-          provider: user.provider,
-          emailVerified: user.emailVerified,
-          createdAt: user.createdAt,
-          lastLoginAt: user.lastLoginAt,
-          isAdmin: isEnvAdmin || user.isAdmin === true,
-          isEnvAdmin,
-          topicsCount,
-          notesCount,
-          tasksCount,
-        };
-      })
-    );
+    const usersWithStats = users.map((user) => {
+      const isEnvAdmin = isEnvAdminUser(user);
+      const key = user._id.toString();
+      return {
+        _id: key,
+        email: user.email,
+        name: user.name || user.email,
+        provider: user.provider,
+        emailVerified: user.emailVerified,
+        createdAt: user.createdAt,
+        lastLoginAt: user.lastLoginAt,
+        isAdmin: isEnvAdmin || user.isAdmin === true,
+        isEnvAdmin,
+        topicsCount: topicCounts.get(key) ?? 0,
+        notesCount: noteCounts.get(key) ?? 0,
+        tasksCount: taskCounts.get(key) ?? 0,
+      };
+    });
 
     return usersWithStats;
   } catch (error) {
