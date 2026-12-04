@@ -2,15 +2,32 @@
 const mockIsAdmin = jest.fn();
 jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: () => mockIsAdmin() }));
 const mockIncrement = jest.fn();
-jest.mock("../store", () => ({ incrementUsage: (...a: unknown[]) => mockIncrement(...a) }));
+const mockDecrement = jest.fn();
+jest.mock("../store", () => ({
+  incrementUsage: (...a: unknown[]) => mockIncrement(...a),
+  decrementUsage: (...a: unknown[]) => mockDecrement(...a),
+}));
+const mockBudget = jest.fn();
+jest.mock("@/lib/ai/budget", () => ({
+  AiBudgetError: class AiBudgetError extends Error {
+    readonly code = "AI_BUDGET_REACHED";
+    constructor() {
+      super("AI features are paused for the rest of the month. Please try again after 1 January.");
+    }
+  },
+  enforceAiBudget: (...a: unknown[]) => mockBudget(...a),
+}));
 
 import {
   AiLimitError,
   aiLimitActionResult,
   aiLimitMessage,
+  aiBudgetActionResult,
   enforceAiLimit,
+  enforceAiUse,
   nextUtcMidnight,
 } from "../guard";
+import { AiBudgetError } from "@/lib/ai/budget";
 import { aiLimitResponse } from "../response";
 import { AI_FEATURES, AI_FEATURE_LABELS } from "../config";
 
@@ -19,6 +36,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   counts.clear();
   mockIsAdmin.mockResolvedValue(false);
+  mockBudget.mockResolvedValue(undefined);
+  mockDecrement.mockResolvedValue(undefined);
   process.env.AI_LIMIT_RAG_PER_DAY = "3";
   mockIncrement.mockImplementation(async (u: string, f: string, day: string) => {
     const k = `${u}|${f}|${day}`;
@@ -88,6 +107,57 @@ describe("responses", () => {
       success: false,
       error: aiLimitMessage("cv"),
       code: "AI_LIMIT_REACHED",
+    });
+  });
+});
+
+describe("enforceAiUse", () => {
+  it("runs the daily limit, then the budget check", async () => {
+    const order: string[] = [];
+    mockIncrement.mockImplementation(async () => {
+      order.push("limit");
+      return 1;
+    });
+    mockBudget.mockImplementation(async () => {
+      order.push("budget");
+    });
+    await expect(enforceAiUse("u1", "rag", DAY1)).resolves.toMatchObject({ used: 1 });
+    expect(order).toEqual(["limit", "budget"]);
+    expect(mockBudget).toHaveBeenCalledWith("rag", DAY1);
+  });
+
+  it("skips the budget check when the daily limit blocks", async () => {
+    process.env.AI_LIMIT_RAG_PER_DAY = "1";
+    await enforceAiUse("u1", "rag", DAY1);
+    mockBudget.mockClear();
+    await expect(enforceAiUse("u1", "rag", DAY1)).rejects.toBeInstanceOf(AiLimitError);
+    expect(mockBudget).not.toHaveBeenCalled();
+  });
+
+  it("refunds the counter and rethrows when the budget blocks", async () => {
+    mockBudget.mockRejectedValue(new AiBudgetError());
+    await expect(enforceAiUse("u1", "rag", DAY1)).rejects.toBeInstanceOf(AiBudgetError);
+    expect(mockDecrement).toHaveBeenCalledWith("u1", "rag", "2026-03-01");
+  });
+
+  it("does not exempt admins from the budget, and has nothing to refund", async () => {
+    mockIsAdmin.mockResolvedValue(true);
+    mockBudget.mockRejectedValue(new AiBudgetError());
+    await expect(enforceAiUse("a", "rag", DAY1)).rejects.toBeInstanceOf(AiBudgetError);
+    expect(mockDecrement).not.toHaveBeenCalled();
+  });
+
+  it("does not refund for non-budget errors", async () => {
+    mockBudget.mockRejectedValue(new Error("boom"));
+    await expect(enforceAiUse("u1", "rag", DAY1)).rejects.toThrow("boom");
+    expect(mockDecrement).not.toHaveBeenCalled();
+  });
+
+  it("builds the action result shape", () => {
+    expect(aiBudgetActionResult(new AiBudgetError())).toEqual({
+      success: false,
+      error: "AI features are paused for the rest of the month. Please try again after 1 January.",
+      code: "AI_BUDGET_REACHED",
     });
   });
 });

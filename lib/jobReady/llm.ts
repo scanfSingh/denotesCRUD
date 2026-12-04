@@ -8,6 +8,8 @@ import OpenAI from "openai";
 import { interviewConfig } from "@/lib/interview/config";
 import { logError, logWarn } from "@/lib/logger";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
+import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
+import { recordTokenSpend } from "@/lib/ai/spend";
 
 const SCOPE = "lib/jobReady/llm";
 
@@ -21,6 +23,7 @@ export class AiUnavailableError extends Error {
 class GeminiQuotaError extends Error {}
 
 async function generateWithGemini(system: string, user: string): Promise<string> {
+  if (await isProviderOverCap("gemini")) throw new AiBudgetError();
   const url = geminiUrl(interviewConfig.gemini.model);
   const res = await fetch(url, {
     method: "POST",
@@ -45,6 +48,13 @@ async function generateWithGemini(system: string, user: string): Promise<string>
   const data = JSON.parse(bodyText);
   const text =
     data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") ?? "";
+  await recordTokenSpend({
+    provider: "gemini",
+    model: interviewConfig.gemini.model,
+    usage: data?.usageMetadata,
+    inputText: system + user,
+    outputText: text,
+  });
   return text.trim();
 }
 
@@ -57,6 +67,7 @@ function getGroq(): OpenAI {
 }
 
 async function generateWithGroq(system: string, user: string): Promise<string> {
+  if (await isProviderOverCap("groq")) throw new AiBudgetError();
   const completion = await getGroq().chat.completions.create({
     model: interviewConfig.groq.model,
     messages: [
@@ -66,18 +77,29 @@ async function generateWithGroq(system: string, user: string): Promise<string> {
     temperature: interviewConfig.groq.temperature,
     response_format: { type: "json_object" },
   });
-  return completion.choices[0]?.message?.content?.trim() || "";
+  const text = completion.choices[0]?.message?.content?.trim() || "";
+  await recordTokenSpend({
+    provider: "groq",
+    model: interviewConfig.groq.model,
+    usage: completion.usage,
+    inputText: system + user,
+    outputText: text,
+  });
+  return text;
 }
 
 /** Returns the model's raw JSON text. Throws AiUnavailableError if no provider answers. */
 export async function generateJsonText(system: string, user: string): Promise<string> {
+  let geminiBlocked = false;
+
   if (interviewConfig.gemini.apiKey) {
     try {
       const text = await generateWithGemini(system, user);
       if (text) return text;
     } catch (err) {
+      if (err instanceof AiBudgetError) geminiBlocked = true;
       const ctx = { provider: "gemini", operation: "generate", fallback: "groq" };
-      if (err instanceof GeminiQuotaError) logWarn(SCOPE, err, ctx);
+      if (err instanceof GeminiQuotaError || err instanceof AiBudgetError) logWarn(SCOPE, err, ctx);
       else logError(SCOPE, err, ctx);
     }
   }
@@ -88,9 +110,12 @@ export async function generateJsonText(system: string, user: string): Promise<st
       if (text) return text;
       throw new Error("Empty response from Groq");
     } catch (err) {
+      // Both providers over budget: surface the friendly error, not AiUnavailableError.
+      if (err instanceof AiBudgetError && (geminiBlocked || !interviewConfig.gemini.apiKey)) throw err;
       logError(SCOPE, err, { provider: "groq", operation: "generate" });
     }
   }
 
+  if (geminiBlocked) throw new AiBudgetError();
   throw new AiUnavailableError();
 }

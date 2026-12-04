@@ -10,6 +10,7 @@ import { buildNotesPrompt, buildPlannerPrompt, notesToHtml, parseNotes, parsePla
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { ensureCvSubject, insertCvTopic, listCvTopics } from "./cvTopicStore";
 import { generateJsonText } from "./llm";
+import { AiBudgetError } from "@/lib/ai/budget";
 import { getDismissedCvKeys, getState, savePlan, updateGeneration } from "./stateStore";
 import type { CvPlanItem, GenerationStatus } from "./types";
 
@@ -37,6 +38,8 @@ export async function planCv(userId: string, resumeText: string, resumeHash: str
     await savePlan(userId, { status, resumeHash, subjectId, items });
     return status;
   } catch (err) {
+    // Budget reached mid-request: let the route answer 503 and keep the CV re-plannable.
+    if (err instanceof AiBudgetError) throw err;
     logError(SCOPE, err, { userId, step: "plan", resumeLength: resumeText.length });
     await savePlan(userId, { status: "plan_failed", resumeHash, items: [] });
     return "plan_failed";
@@ -87,6 +90,7 @@ export async function runBatch(userId: string): Promise<GenerationStatus | null>
       html = notesToHtml(notes);
       if (!html) throw new Error("No usable notes");
     } catch (err) {
+      if (err instanceof AiBudgetError) throw err;
       logError(SCOPE, err, { userId, step: "notes", kind: item.kind });
       setItem(item.cvKey, { status: "failed" });
       continue;

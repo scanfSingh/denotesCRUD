@@ -44,7 +44,7 @@ import { POST } from "../cv/route";
 
 // The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
 jest.mock("@/lib/aiLimits/guard", () => ({
-  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  enforceAiUse: jest.fn().mockResolvedValue({ exempt: true }),
   AiLimitError: class AiLimitError extends Error {},
   aiLimitResponse: jest.fn(),
   aiLimitActionResult: jest.fn(),
@@ -177,6 +177,16 @@ describe("planning", () => {
     expect(res.status).toBe(200);
     expect(resume.saveUserResume).toHaveBeenCalledTimes(1);
     expect(state.savePlan.mock.calls[0][1]).toMatchObject({ status: "plan_failed", items: [] });
+  });
+
+  it("keeps the CV and returns 503 AI_BUDGET_REACHED when the budget runs out mid-request", async () => {
+    const { AiBudgetError } = jest.requireActual("@/lib/ai/budget");
+    llm.generateJsonText.mockRejectedValue(new AiBudgetError(new Date("2026-12-04T10:00:00Z")));
+    const res = await POST(req(file("cv.pdf", "application/pdf", PDF)));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ code: "AI_BUDGET_REACHED" });
+    expect(resume.saveUserResume).toHaveBeenCalledTimes(1);
+    expect(state.savePlan).not.toHaveBeenCalled();
   });
 
   it("saves the CV and returns 503 with the view when AI is not configured", async () => {

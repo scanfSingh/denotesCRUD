@@ -2,7 +2,8 @@
 
 import { getCurrentUserId, getTopics } from "./actions";
 import { logError } from "@/lib/logger";
-import { AiLimitError, aiLimitActionResult, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
+import { AiBudgetError } from "@/lib/ai/budget";
 import { featureFlags } from "@/lib/featureFlags";
 import { getCompletedSessionScores } from "@/lib/interview/store";
 import { getAnswerScoresForUser, getAnswerScoresForTopic } from "@/lib/interview/answerScoreStore";
@@ -85,7 +86,7 @@ export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult
     const weak = answers.filter((a) => a.score < threshold);
     const used = (weak.length > 0 ? weak : answers).slice(0, 5);
 
-    await enforceAiLimit(userId, "interview");
+    await enforceAiUse(userId, "interview");
     const tip = await generateRevisionTip({
       topic: answers[0].topic,
       weakAnswers: used.map((a) => ({ question: a.question, answer: a.answer, score: a.score })),
@@ -93,6 +94,7 @@ export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult
     return { success: true, tip };
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitActionResult(error);
+    if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
     logError("action/getMyRevisionTip", error, { userId: logUserId });
     return {
       success: false,

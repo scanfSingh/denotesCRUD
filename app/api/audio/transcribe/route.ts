@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { logError } from "@/lib/logger";
-import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
+import { AiBudgetError } from "@/lib/ai/budget";
+import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
+import { recordTranscriptionSpend } from "@/lib/ai/spend";
 import { getOpenAIClient } from "@/lib/audio/openaiClient";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS } from "@/lib/audio/limits";
 import { transcribeAudio } from "@/lib/audio/transcribe";
@@ -39,23 +42,27 @@ export async function POST(request: NextRequest) {
     if (audioFile.size > MAX_AUDIO_BYTES) return tooLarge();
 
     const durationRaw = formData.get("durationSeconds");
+    let durationSeconds: number | undefined;
     if (durationRaw !== null && durationRaw !== "") {
       const duration = Number(durationRaw);
+      durationSeconds = duration;
       if (!Number.isFinite(duration) || duration < 0) {
         return NextResponse.json({ error: "Invalid durationSeconds" }, { status: 400 });
       }
       if (duration > MAX_AUDIO_SECONDS) return tooLarge();
     }
 
-    await enforceAiLimit(String(session.user?.id ?? ""), "audio");
+    await enforceAiUse(String(session.user?.id ?? ""), "audio");
 
     const buffer = Buffer.from(await audioFile.arrayBuffer());
-    const transcription = await transcribeAudio(
+    const { text: transcription, model } = await transcribeAudio(
       client,
       buffer,
       "audio.webm",
       audioFile.type || "audio/webm"
     );
+
+    await recordTranscriptionSpend({ model, durationSeconds, bytes: audioFile.size });
 
     if (!transcription) {
       return NextResponse.json({ error: "No speech detected" }, { status: 422 });
@@ -64,6 +71,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ transcription });
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
+    if (error instanceof AiBudgetError) return aiBudgetResponse(error);
     // Log status only; upstream messages can echo key fragments, so drop them.
     const status = (error as { status?: unknown })?.status;
     logError("api/audio/transcribe", new Error("Transcription failed"), {

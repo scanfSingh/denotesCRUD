@@ -16,6 +16,16 @@ describe("admin docs", () => {
 
   it("LLD lists the admin sub-routes", () => {
     const lld = read("docs/LLD.md");
-    for (const r of ["/admin/users", "/admin/flags", "/admin/knowledge"]) expect(lld).toContain(r);
+    for (const r of ["/admin/users", "/admin/flags", "/admin/knowledge", "/admin/ai-spend"]) expect(lld).toContain(r);
+  });
+  it("QUICK_START.md, FEATURE_FLAGS.md and the project skill document the AI budget env vars and that admins are not exempt", () => {
+    const skill = read(".claude/skills/denotes-project/SKILL.md");
+    for (const doc of [read("QUICK_START.md"), read("FEATURE_FLAGS.md"), skill]) {
+      for (const v of ["AI_BUDGET_OPENAI_USD", "AI_BUDGET_GEMINI_USD", "AI_BUDGET_GROQ_USD"]) expect(doc).toContain(v);
+    }
+    expect(read("QUICK_START.md")).toMatch(/not exempt/);
+    expect(read("FEATURE_FLAGS.md")).toMatch(/not exempt/);
+    expect(read("FEATURE_FLAGS.md")).toContain("AI_PRICE_GEMINI_FLASH_INPUT_PER_M");
+    expect(skill).toMatch(/not exempt/);
   });
 });

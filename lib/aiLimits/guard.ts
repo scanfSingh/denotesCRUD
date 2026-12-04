@@ -1,7 +1,9 @@
 import { isCurrentUserAdmin } from "@/app/actions";
 import { AI_LIMIT_ERROR_CODE, type AiFeature, type AiLimitInfo } from "@/types/aiLimits";
 import { AI_FEATURE_LABELS, getAiLimit } from "./config";
-import { incrementUsage } from "./store";
+import { decrementUsage, incrementUsage } from "./store";
+import { AiBudgetError, enforceAiBudget } from "@/lib/ai/budget";
+import { AI_BUDGET_ERROR_CODE } from "@/types/aiSpend";
 
 export function nextUtcMidnight(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
@@ -51,4 +53,35 @@ export function aiLimitActionResult(error: AiLimitError): {
   code: typeof AI_LIMIT_ERROR_CODE;
 } {
   return { success: false, error: error.message, code: AI_LIMIT_ERROR_CODE };
+}
+
+/**
+ * Daily limit, then monthly budget. A request blocked by the budget made no
+ * paid call, so the daily counter increment is refunded (best-effort).
+ * Call after auth and input validation, before the paid call.
+ */
+export async function enforceAiUse(
+  userId: string,
+  feature: AiFeature,
+  now: Date = new Date()
+): Promise<AiLimitInfo> {
+  const info = await enforceAiLimit(userId, feature, now);
+  try {
+    await enforceAiBudget(feature, now);
+  } catch (error) {
+    if (error instanceof AiBudgetError && !info.exempt) {
+      await decrementUsage(userId, feature, now.toISOString().slice(0, 10));
+    }
+    throw error;
+  }
+  return info;
+}
+
+/** Result shape for server actions. */
+export function aiBudgetActionResult(error: AiBudgetError): {
+  success: false;
+  error: string;
+  code: typeof AI_BUDGET_ERROR_CODE;
+} {
+  return { success: false, error: error.message, code: AI_BUDGET_ERROR_CODE };
 }

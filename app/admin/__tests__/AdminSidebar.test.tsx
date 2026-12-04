@@ -5,7 +5,7 @@ let mockPath = "/admin/users";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 
 describe("AdminSidebar", () => {
-  it("is a navigation landmark (not a <nav>) with four links", () => {
+  it("is a navigation landmark (not a <nav>) with five links", () => {
     const { container } = render(<AdminSidebar userCount={128} changedFlags={3} />);
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
     expect(nav.tagName).toBe("DIV");
@@ -15,6 +15,7 @@ describe("AdminSidebar", () => {
       "Users128",
       "Feature flags3 changed",
       "Knowledge base",
+      "AI spend",
     ]);
   });
 
@@ -23,6 +24,7 @@ describe("AdminSidebar", () => {
     ["/admin/users", "Users"],
     ["/admin/flags", "Feature flags"],
     ["/admin/knowledge", "Knowledge base"],
+    ["/admin/ai-spend", "AI spend"],
   ])("marks only the current route (%s) with aria-current", (path, name) => {
     mockPath = path;
     render(<AdminSidebar userCount={1} changedFlags={0} />);
@@ -31,13 +33,14 @@ describe("AdminSidebar", () => {
     expect(current[0]).toHaveTextContent(name);
   });
 
-  it("links to the four routes", () => {
+  it("links to the five routes", () => {
     render(<AdminSidebar userCount={1} changedFlags={0} />);
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
       "/admin",
       "/admin/users",
       "/admin/flags",
       "/admin/knowledge",
+      "/admin/ai-spend",
     ]);
   });
 

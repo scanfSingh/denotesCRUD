@@ -13,6 +13,8 @@ import { ragConfig } from "./config";
 import type { RetrievedChunk } from "./vectorStore";
 import { logError, logWarn } from "@/lib/logger";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
+import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
+import { recordTokenSpend } from "@/lib/ai/spend";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -52,6 +54,7 @@ async function generateWithGemini(
   if (!ragConfig.gemini.apiKey) {
     throw new Error("GEMINI_API_KEY is not set.");
   }
+  if (await isProviderOverCap("gemini")) throw new AiBudgetError();
 
   // Gemini uses "model" instead of "assistant" for the AI turn.
   const contents = [
@@ -85,6 +88,13 @@ async function generateWithGemini(
   const data = JSON.parse(bodyText);
   const text =
     data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") ?? "";
+  await recordTokenSpend({
+    provider: "gemini",
+    model: ragConfig.gemini.model,
+    usage: data?.usageMetadata,
+    inputText: SYSTEM_PROMPT + contents.map((c) => c.parts[0].text).join("\n"),
+    outputText: text,
+  });
   return text.trim();
 }
 
@@ -105,6 +115,8 @@ async function generateWithGroq(
   contextBlock: string,
   history: ChatMessage[]
 ): Promise<string> {
+  if (await isProviderOverCap("groq")) throw new AiBudgetError();
+
   const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
     { role: "system", content: SYSTEM_PROMPT },
     ...history,
@@ -116,7 +128,15 @@ async function generateWithGroq(
     messages,
     temperature: ragConfig.groq.temperature,
   });
-  return completion.choices[0]?.message?.content?.trim() || "";
+  const text = completion.choices[0]?.message?.content?.trim() || "";
+  await recordTokenSpend({
+    provider: "groq",
+    model: ragConfig.groq.model,
+    usage: completion.usage,
+    inputText: messages.map((m) => String(m.content)).join("\n"),
+    outputText: text,
+  });
+  return text;
 }
 
 export async function generateAnswer(
@@ -126,12 +146,15 @@ export async function generateAnswer(
 ): Promise<string> {
   const contextBlock = buildContextBlock(chunks);
 
+  let geminiBlocked = false;
+
   if (ragConfig.gemini.apiKey) {
     try {
       const answer = await generateWithGemini(question, contextBlock, history);
       if (answer) return answer;
     } catch (err) {
-      if (err instanceof GeminiQuotaError) {
+      if (err instanceof AiBudgetError) geminiBlocked = true;
+      if (err instanceof GeminiQuotaError || err instanceof AiBudgetError) {
         logWarn("lib/rag/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
       } else {
         logError("lib/rag/generator", err, { provider: "gemini", operation: "generate", fallback: "groq" });
@@ -144,6 +167,8 @@ export async function generateAnswer(
       const answer = await generateWithGroq(question, contextBlock, history);
       return answer || "I couldn't generate a response.";
     } catch (err) {
+      // Both providers over budget: surface the friendly error, not a generic failure.
+      if (err instanceof AiBudgetError && (geminiBlocked || !ragConfig.gemini.apiKey)) throw err;
       logError("lib/rag/generator", err, { provider: "groq", operation: "generate" });
       throw new Error(
         "Could not reach Gemini or Groq to generate an answer. Check GEMINI_API_KEY/GROQ_API_KEY and try again."
@@ -151,5 +176,6 @@ export async function generateAnswer(
     }
   }
 
+  if (geminiBlocked) throw new AiBudgetError();
   throw new Error("No generation provider configured. Set GEMINI_API_KEY and/or GROQ_API_KEY.");
 }

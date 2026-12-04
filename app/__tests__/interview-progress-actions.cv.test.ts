@@ -24,7 +24,7 @@ import { getMyInterviewProgress } from "../interview-progress-actions";
 
 // The daily AI limit is covered in lib/aiLimits and the *-limit tests; here it never blocks.
 jest.mock("@/lib/aiLimits/guard", () => ({
-  enforceAiLimit: jest.fn().mockResolvedValue({ exempt: true }),
+  enforceAiUse: jest.fn().mockResolvedValue({ exempt: true }),
   AiLimitError: class AiLimitError extends Error {},
   aiLimitResponse: jest.fn(),
   aiLimitActionResult: jest.fn(),

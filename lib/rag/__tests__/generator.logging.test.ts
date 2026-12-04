@@ -1,4 +1,9 @@
 /** @jest-environment node */
+jest.mock("@/lib/ai/budget", () => ({
+  AiBudgetError: class AiBudgetError extends Error {},
+  isProviderOverCap: jest.fn().mockResolvedValue(false),
+}));
+jest.mock("@/lib/ai/spend", () => ({ recordTokenSpend: jest.fn().mockResolvedValue(undefined) }));
 const mockLogError = jest.fn();
 const mockLogWarn = jest.fn();
 jest.mock("@/lib/logger", () => ({

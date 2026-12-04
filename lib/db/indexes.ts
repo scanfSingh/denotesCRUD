@@ -8,7 +8,7 @@ interface IndexDef {
 }
 
 /**
- * Hot-path indexes. `ai_usage`, `auth_rate_limits` and `invites` create their
+ * Hot-path indexes. `ai_usage`, `ai_spend`, `auth_rate_limits` and `invites` create their
  * own indexes in their stores and are intentionally not repeated here.
  */
 export const APP_INDEXES: IndexDef[] = [

@@ -13,18 +13,19 @@ export function isModelNotFound(err: unknown): boolean {
 
 /**
  * Transcribe audio with OpenAI. Retries once with whisper-1 only when the
- * primary model is unavailable; other errors are rethrown unchanged.
+ * primary model is unavailable; other errors are rethrown unchanged. Returns
+ * the model that succeeded so the caller can price it.
  */
 export async function transcribeAudio(
   client: OpenAI,
   buffer: Buffer,
   name: string,
   type: string
-): Promise<string> {
+): Promise<{ text: string; model: string }> {
   const run = async (model: string) => {
     const file = await toFile(buffer, name, { type });
     const result = await client.audio.transcriptions.create({ file, model });
-    return (result.text ?? "").trim();
+    return { text: (result.text ?? "").trim(), model };
   };
   try {
     return await run(PRIMARY_TRANSCRIBE_MODEL);

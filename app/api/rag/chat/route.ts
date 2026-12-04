@@ -3,8 +3,10 @@ import { randomUUID } from "crypto";
 import { auth } from "@/lib/auth";
 import { chat } from "@/lib/rag/pipeline";
 import { logError } from "@/lib/logger";
-import { AiLimitError, enforceAiLimit } from "@/lib/aiLimits/guard";
+import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
+import { AiBudgetError } from "@/lib/ai/budget";
+import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,7 +35,7 @@ export async function POST(request: NextRequest) {
 
     const sessionId: string = body?.sessionId || randomUUID();
 
-    await enforceAiLimit(userId, "rag");
+    await enforceAiUse(userId, "rag");
 
     const result = await chat(userId, sessionId, message);
 
@@ -44,6 +46,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
+    if (error instanceof AiBudgetError) return aiBudgetResponse(error);
     logError("api/rag/chat", error, { userId: userIdForLog, status: 503 });
     const message = error instanceof Error ? error.message : "Internal server error";
     // Config/connectivity errors (e.g. missing GEMINI_API_KEY/GROQ_API_KEY)

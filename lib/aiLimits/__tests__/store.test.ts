@@ -1,17 +1,22 @@
 const mockFindOneAndUpdate = jest.fn();
 const mockCreateIndex = jest.fn();
+const mockUpdateOne = jest.fn();
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: {
     connect: async () => ({
       db: () => ({
-        collection: () => ({ findOneAndUpdate: mockFindOneAndUpdate, createIndex: mockCreateIndex }),
+        collection: () => ({
+          findOneAndUpdate: mockFindOneAndUpdate,
+          createIndex: mockCreateIndex,
+          updateOne: mockUpdateOne,
+        }),
       }),
     }),
   },
 }));
 
-import { ensureAiUsageIndexes, incrementUsage, resetAiUsageIndexesForTests } from "../store";
+import { decrementUsage, ensureAiUsageIndexes, incrementUsage, resetAiUsageIndexesForTests } from "../store";
 
 const RESETS = new Date("2026-03-02T00:00:00.000Z");
 
@@ -54,5 +59,22 @@ describe("ensureAiUsageIndexes", () => {
     expect(mockCreateIndex).toHaveBeenCalledTimes(2);
     expect(mockCreateIndex).toHaveBeenCalledWith({ userId: 1, feature: 1, day: 1 }, { unique: true });
     expect(mockCreateIndex).toHaveBeenCalledWith({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  });
+});
+
+describe("decrementUsage", () => {
+  it("decrements only a positive counter", async () => {
+    mockUpdateOne.mockResolvedValue({});
+    await decrementUsage("u1", "rag", "2026-03-01");
+    expect(mockUpdateOne).toHaveBeenCalledWith(
+      { userId: "u1", feature: "rag", day: "2026-03-01", count: { $gt: 0 } },
+      { $inc: { count: -1 } }
+    );
+  });
+
+  it("never throws", async () => {
+    mockUpdateOne.mockRejectedValue(new Error("down"));
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(decrementUsage("u1", "rag", "2026-03-01")).resolves.toBeUndefined();
   });
 });
