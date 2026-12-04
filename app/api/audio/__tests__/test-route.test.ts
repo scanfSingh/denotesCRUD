@@ -37,8 +37,18 @@ it("returns only booleans for an admin", async () => {
   expect(res.status).toBe(200);
   const body = await res.json();
   expect(allBooleans(body)).toBe(true);
-  expect(body).toEqual({ ready: true, checks: { whisperNode: true, mongodbUri: true, openaiKey: true } });
+  expect(body).toEqual({ ready: true, checks: { mongodbUri: true, openaiKey: true } });
   expect(JSON.stringify(body)).not.toContain("secret");
+});
+
+it("ready is false when either check is missing", async () => {
+  mockAuth.mockResolvedValue({ user: { id: "u" } });
+  mockIsAdmin.mockResolvedValue(true);
+  delete process.env.OPENAI_API_KEY;
+  expect(await (await GET()).json()).toEqual({ ready: false, checks: { mongodbUri: true, openaiKey: false } });
+  process.env.OPENAI_API_KEY = "sk-secret";
+  delete process.env.MONGODB_URI;
+  expect((await (await GET()).json()).ready).toBe(false);
 });
 
 it("500 is generic and does not echo the error message", async () => {

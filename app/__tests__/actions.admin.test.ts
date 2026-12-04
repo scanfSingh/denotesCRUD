@@ -64,6 +64,39 @@ let db: Record<string, Doc[]>;
 let updates: { filter: Doc; update: Doc }[];
 let countOverride: number | null = null;
 let lastCountFilter: Doc | null = null;
+const aggregateCalls: { name: string; pipeline: Doc[] }[] = [];
+const countCalls: string[] = [];
+const findCalls: string[] = [];
+// Minimal interpreter for the pipeline stages used by getAllUsersForAdmin.
+function runPipeline(docs: Doc[], pipeline: Doc[]): Doc[] {
+  let cur = docs;
+  for (const stage of pipeline) {
+    if (stage.$match) {
+      const m = stage.$match as Doc;
+      cur = cur.filter((d) => matches(d, m));
+    } else if (stage.$project) {
+      cur = cur.map((d) => {
+        const union: unknown[] = [];
+        for (const v of [d.userId, d.createdBy]) {
+          if (v !== undefined && !union.some((u) => str(u) === str(v))) union.push(v);
+        }
+        return { _id: d._id, owners: union };
+      });
+    } else if (stage.$unwind) {
+      cur = cur.flatMap((d) => (d.owners as unknown[]).map((o) => ({ ...d, owners: o })));
+    } else if (stage.$group) {
+      const field = String(stage.$group._id).slice(1);
+      const groups = new Map<string, Doc>();
+      for (const d of cur) {
+        const g = groups.get(str(d[field])) ?? { _id: d[field], n: 0 };
+        g.n += 1;
+        groups.set(str(d[field]), g);
+      }
+      cur = Array.from(groups.values());
+    } else throw new Error("unsupported stage");
+  }
+  return cur;
+}
 function collection(name: string) {
   const list = () => db[name] ?? [];
   const cursor = (docs: Doc[]) => {
@@ -71,9 +104,14 @@ function collection(name: string) {
     return c;
   };
   return {
-    find: (f: Doc = {}) => cursor(list().filter((d) => matches(d, f))),
+    find: (f: Doc = {}) => (findCalls.push(name), cursor(list().filter((d) => matches(d, f)))),
+    aggregate: (pipeline: Doc[]) => {
+      aggregateCalls.push({ name, pipeline });
+      return { toArray: async () => runPipeline(list(), pipeline) };
+    },
     findOne: async (f: Doc) => list().find((d) => matches(d, f)) ?? null,
     countDocuments: async (f: Doc = {}) => {
+      countCalls.push(name);
       if (f.$or && f._id) {
         lastCountFilter = f;
         if (countOverride !== null) return countOverride;
@@ -116,6 +154,9 @@ beforeEach(() => {
   updates = [];
   countOverride = null;
   lastCountFilter = null;
+  aggregateCalls.length = 0;
+  countCalls.length = 0;
+  findCalls.length = 0;
   db = {
     users: [
       { _id: oid(ME), name: "Me", email: "me@x.com", isAdmin: true, emailVerified: true, createdAt: new Date() },
@@ -292,6 +333,42 @@ describe("getAllUsersForAdmin / getAdminStats", () => {
     expect(users.find((u) => u._id === ENVU)).toMatchObject({ isEnvAdmin: false, isAdmin: false });
     const stats = await actions.getAdminStats();
     expect(stats.recentUsers.find((u) => u._id === ENVU)).toMatchObject({ isEnvAdmin: false, isAdmin: false });
+  });
+
+  it("uses a constant number of queries regardless of the user count", async () => {
+    for (const extra of [0, 50]) {
+      aggregateCalls.length = 0;
+      countCalls.length = 0;
+      findCalls.length = 0;
+      db.users = db.users.slice(0, 1).concat(
+        Array.from({ length: extra }, (_, i) => ({ _id: oid(`b${String(i).padStart(23, "0")}`), name: "U", email: `u${i}@x.com` }))
+      );
+      await actions.getAllUsersForAdmin();
+      expect(findCalls.filter((n) => n === "users")).toHaveLength(1);
+      expect(aggregateCalls.map((c) => c.name).sort()).toEqual(["notes", "tasks", "topics"]);
+      expect(countCalls).toHaveLength(0);
+      for (const c of aggregateCalls) {
+        expect(c.pipeline[0].$match).toBeDefined();
+        expect(JSON.stringify(c.pipeline)).toContain("$in");
+        expect(c.pipeline.some((st) => st.$group)).toBe(true);
+      }
+    }
+  });
+
+  it("reports per-user counts and defaults to zero", async () => {
+    db.topics = [{ _id: oid("t1"), userId: oid(ME) }, { _id: oid("t2"), userId: oid(ME) }, { _id: oid("t3"), userId: oid(OTHER) }];
+    db.notes = [{ _id: oid("n1"), userId: oid(ME) }];
+    db.tasks = [
+      { _id: oid("k1"), userId: oid(OTHER), createdBy: oid(ME) }, // counts for both
+      { _id: oid("k2"), userId: oid(ME), createdBy: oid(ME) }, // counts once for ME
+      { _id: oid("k3"), userId: oid(ME) }, // no createdBy
+    ];
+    const users = await actions.getAllUsersForAdmin();
+    const byId = Object.fromEntries(users.map((u) => [u._id, u]));
+    expect(byId[ME]).toMatchObject({ topicsCount: 2, notesCount: 1, tasksCount: 3 });
+    expect(byId[OTHER]).toMatchObject({ topicsCount: 1, notesCount: 0, tasksCount: 1 });
+    expect(byId[PLAIN]).toMatchObject({ topicsCount: 0, notesCount: 0, tasksCount: 0 });
+    expect(byId[ENVU]).toMatchObject({ name: "Env", email: ENV_ADMIN_EMAIL, isEnvAdmin: true, isAdmin: true });
   });
 
   it("does not log the sentinel email on a database failure", async () => {

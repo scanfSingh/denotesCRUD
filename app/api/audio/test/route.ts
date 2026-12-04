@@ -18,13 +18,12 @@ export async function GET() {
     }
 
     const checks = {
-      whisperNode: true, // whisper-node runs locally, no API key needed
       mongodbUri: Boolean(process.env.MONGODB_URI),
       openaiKey: Boolean(process.env.OPENAI_API_KEY),
     };
 
     return NextResponse.json({
-      ready: checks.whisperNode && checks.mongodbUri,
+      ready: checks.mongodbUri && checks.openaiKey,
       checks,
     });
   } catch (error) {

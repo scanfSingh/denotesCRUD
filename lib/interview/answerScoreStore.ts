@@ -2,12 +2,11 @@
  * MongoDB access for per-answer interview scores (one document per
  * answered question). Every query is scoped by userId.
  *
- * Recommended indexes (not created automatically):
- *   { userId: 1, createdAt: -1 }, { userId: 1, topicKey: 1 },
- *   unique { sessionId: 1, turnIndex: 1 }
+ * Indexes are ensured (best-effort, once per process) by lib/db/indexes.ts.
  */
 import { ObjectId, type Collection } from "mongodb";
 import client from "@/lib/mongodb";
+import { ensureAppIndexes } from "@/lib/db/indexes";
 import type { SanitizedAnswerScore } from "./progress";
 
 const COLLECTION = "interviewAnswerScores";
@@ -30,7 +29,9 @@ export interface InterviewAnswerScoreDoc {
 
 async function getCollection(): Promise<Collection<InterviewAnswerScoreDoc>> {
   const mongoClient = await client.connect();
-  return mongoClient.db().collection<InterviewAnswerScoreDoc>(COLLECTION);
+  const db = mongoClient.db();
+  await ensureAppIndexes(db);
+  return db.collection<InterviewAnswerScoreDoc>(COLLECTION);
 }
 
 /** Idempotent per (sessionId, turnIndex): a retried completion won't duplicate rows. */

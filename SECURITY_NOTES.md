@@ -52,3 +52,7 @@ Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__t
 
 ## Email provider
 - `lib/email.ts` uses Resend (`RESEND_API_KEY`, sender `EMAIL_FROM_RESEND` falling back to `EMAIL_FROM`) or Gmail SMTP (`EMAIL_FROM`). No default sender address. Logs carry only provider, status and message id, never keys, passwords or recipients.
+
+## Audio transcription
+
+`/api/audio/transcribe` sends the uploaded recording to OpenAI's hosted API. It requires a session, rejects uploads over 4 MiB or 300 seconds (before the daily AI limit is charged), and returns generic errors. Audio, transcripts, file names and the API key are never logged, and upstream error text is not logged or returned to the client.

@@ -52,7 +52,7 @@ describe("audio status indicator", () => {
   it("shows Ready for an admin", async () => {
     global.fetch = jest
       .fn()
-      .mockResolvedValue(res(200, { ready: true, checks: { whisperNode: true, mongodbUri: true, openaiKey: true } })) as unknown as typeof fetch;
+      .mockResolvedValue(res(200, { ready: true, checks: { mongodbUri: true, openaiKey: true } })) as unknown as typeof fetch;
     render(<AudioNotesPage />);
     expect(await screen.findByText(/Ready/)).toBeInTheDocument();
   });

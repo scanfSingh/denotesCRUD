@@ -85,6 +85,8 @@ function collection(name: string) {
       return cursor(list().filter((d) => matches(d, filter)));
     },
     findOne: async (filter: Doc) => list().find((d) => matches(d, filter)) ?? null,
+    // Counts are not under test here; empty results make every count 0.
+    aggregate: () => ({ toArray: async () => [] }),
     countDocuments: async (filter: Doc = {}) => list().filter((d) => matches(d, filter)).length,
     insertOne: async (doc: Doc) => {
       writes.push({ collection: name, op: "insertOne", doc });
@@ -123,7 +125,6 @@ function seed() {
       { _id: oid("fr2"), from: oid(ME), to: oid(U2), status: "pending", fromName: SENT, toName: `Pending ${SENT}`, createdAt: t, updatedAt: t },
       { _id: oid("fr3"), from: oid(U1), to: oid(ME), status: "pending", fromName: SENT, toName: SENT, createdAt: t, updatedAt: t },
     ],
-    families: [{ _id: oid("fam1"), name: "Fam", members: [oid(ME), oid(U1)], createdBy: oid(ME), createdAt: t }],
     tasks: [
       { _id: oid("t1"), title: "T", userId: oid(U1), createdBy: oid(U1), createdByName: SENT, assignedTo: oid(ME), assignedToName: SENT, createdAt: t },
       { _id: oid("t2"), title: "T2", userId: oid(ME), createdBy: oid(ME), assignedTo: oid(U1), createdAt: t },
@@ -175,12 +176,6 @@ describe("no other-user full email in action JSON", () => {
     expect(r.sent.length + r.received.length).toBeGreaterThan(0);
     expectNoSentinel(r);
     expect(JSON.stringify(r)).toContain("s***@s***.com");
-  });
-
-  it("getFamilies", async () => {
-    const r = await actions.getFamilies();
-    expectNoSentinel(r);
-    expect(r[0].members.map((m) => m.maskedEmail)).toContain("s***@s***.com");
   });
 
   it("getTasks", async () => {

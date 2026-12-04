@@ -1,19 +1,10 @@
 # Quick Start Guide - Audio Transcription
 
-## Step 1: Download Whisper Model
+Audio is transcribed by OpenAI's hosted API (`gpt-4o-mini-transcribe`, falling back to `whisper-1` only when the first model is unavailable). There is no model to download and no local binary to install.
 
-Before using audio transcription, download the Whisper model:
+## Step 1: Set the API key
 
-```bash
-npm run download-whisper
-```
-
-Or manually:
-```bash
-npx whisper-node download base.en
-```
-
-**Note:** The first time you use transcription, whisper-node will attempt to auto-download the model if it's not found. However, it's recommended to download it manually first to avoid delays.
+Set `OPENAI_API_KEY` in `.env.local` (and in Vercel). Without it, `/api/audio/transcribe` returns 503. Confirm your OpenAI usage is billed to this key and set a spending cap.
 
 ## Step 2: Start the Server
 
@@ -27,44 +18,20 @@ npm run dev
 2. Click the microphone button
 3. Record a short audio (5-10 seconds)
 4. Click stop
-5. Wait for processing (first time may take longer as model loads)
-6. Your note should be created automatically!
+5. Your note should be created automatically!
+
+## Limits
+
+- Upload size: at most 4 MiB (Vercel's request body cap is 4.5 MB). Larger uploads get 413.
+- Duration: at most 300 seconds (5 minutes), checked from the optional `durationSeconds` form field. The byte cap is the hard backstop.
+- Daily quota: `AI_LIMIT_AUDIO_PER_DAY` (default 30 per user). Uploads rejected for size or duration do not use the quota.
 
 ## Troubleshooting
 
-### Model Not Found Error
-If you see "Whisper model not found":
-```bash
-npm run download-whisper
-```
-
-### FFmpeg Issues
-Make sure `ffmpeg-static` is installed:
-```bash
-npm install ffmpeg-static
-```
-
-### Slow First Transcription
-The first transcription is slower because:
-- Model needs to be loaded into memory
-- If auto-downloading, it needs to download the model first
-
-Subsequent transcriptions will be faster.
-
-## Model Options
-
-You can download different models:
-
-```bash
-# Fast, less accurate (~75 MB)
-npx whisper-node download tiny.en
-
-# Balanced (recommended, ~142 MB)
-npx whisper-node download base.en
-
-# Slower, more accurate (~466 MB)
-npx whisper-node download small.en
-```
+- 503 "Transcription is not configured": `OPENAI_API_KEY` is missing.
+- 429: the daily audio limit was reached.
+- 413: the recording is over 4 MiB or 5 minutes.
+- Admins can check setup at `/api/audio/test` (booleans only).
 
 
 ## Auth secret
@@ -120,7 +87,7 @@ After the first admin exists, grant further admins from the admin console; `ADMI
 ## Production checklist
 
 - Set `NEXT_PUBLIC_FF_INTERVIEW=true` in the production environment. The mock interview is off by default, and because `NEXT_PUBLIC_` variables are inlined at build time you must **redeploy** after changing it. See FEATURE_FLAGS.md.
-- Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` (and `OPENAI_API_KEY` only if you use audio AI processing). The Gemini key is sent in the `x-goog-api-key` header, never in a URL.
+- Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` and `OPENAI_API_KEY` (audio transcription and audio AI processing). The Gemini key is sent in the `x-goog-api-key` header, never in a URL.
 - Set `ADMIN_EMAIL` so at least one admin exists (admins are exempt from AI limits and can open `/api/audio/test`).
 
 ## AI usage limits

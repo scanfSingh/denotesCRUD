@@ -13,24 +13,23 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - Auth: next-auth v5 beta (`lib/auth.ts`), Google OAuth + email/password credentials (bcryptjs), MongoDB adapter, email verification and password reset
 - Email: Resend via fetch when `RESEND_API_KEY` is set, else nodemailer Gmail SMTP (`lib/email.ts`; see EMAIL_SETUP.md, QUICK_START.md)
 - Rich text: Tiptap (`app/components/RichTextEditor.tsx`)
-- Audio notes: whisper-node + ffmpeg-static + optional OpenAI processing
+- Audio notes: OpenAI hosted transcription (`gpt-4o-mini-transcribe`, `whisper-1` fallback) + optional OpenAI processing (`lib/audio/*`)
 - RAG chat: Upstash Vector (embeddings and search) + Gemini (primary) with Groq fallback
 - Mock interview: reuses the Gemini/Groq config from RAG
 
 ## Commands
 - `npm run dev` / `build` / `start`
-- `npm run download-whisper` (needed before audio transcription works)
 - `npm run rag:ingest` (ingest public content into the vector index)
 
 ## Layout
-- `app/<route>/page.tsx` + `layout.tsx`: pages (topics (edit + read-only modes; /topics-view redirects), friends, crud (tasks), audio-notes, mock-interview, profile, admin, inventory, login, forgot/reset-password). Topics also hosts the read-only "Shared with me" source (`?shared=1`); `/shared-topics` only redirects there
+- `app/<route>/page.tsx` + `layout.tsx`: pages (topics (edit + read-only modes; /topics-view redirects), friends, crud (tasks), audio-notes, mock-interview, profile, admin, login, forgot/reset-password). Topics also hosts the read-only "Shared with me" source (`?shared=1`); `/shared-topics` only redirects there
 - `app/actions.ts`: main server actions ("use server"): tasks, subjects, topics, notes, friends, sharing, auth helpers. `getCurrentUserId()` is the standard way to get the session user
 - `app/interview-actions.ts`, `app/rag-actions.ts`, `app/feature-flags-actions.ts`: feature-specific server actions
 - `app/api/*`: route handlers (auth, rag/chat|ingest|health, audio/transcribe|process|test, interview/start|resume)
 - `app/components/`: shared UI (Navigation, ProtectedRoute, RagChatWidget, AudioRecorder, ThemeProvider, FeatureFlagsProvider, ...)
-- `lib/`: `mongodb.ts`, `auth.ts`, `email.ts`, `featureFlags.ts`, `featureFlagOverrides.ts`, `whisper-fix.ts`, `rag/*`, `interview/*`, `topics/` (mode, tree, stats, sort, text, navigation, meta, prefs helpers; UI in `app/topics/components/`)
-- `types/`: ambient type declarations (whisper-node, resume parsers)
-- Setup docs at repo root: QUICK_START, FEATURE_FLAGS, GOOGLE_AUTH_SETUP, EMAIL_SETUP, RAG_CHAT_SETUP, MOCK_INTERVIEW_SETUP, SETUP_WHISPER, MODEL_DOWNLOAD. Read the matching doc before changing a feature's setup
+- `lib/`: `mongodb.ts`, `auth.ts`, `email.ts`, `featureFlags.ts`, `featureFlagOverrides.ts`, `audio/*` (limits, OpenAI client, transcribe), `db/indexes.ts` (hot-path indexes), `rag/*`, `interview/*`, `topics/` (mode, tree, stats, sort, text, navigation, meta, prefs helpers; UI in `app/topics/components/`)
+- `types/`: ambient type declarations (resume parsers)
+- Setup docs at repo root: QUICK_START, FEATURE_FLAGS, GOOGLE_AUTH_SETUP, EMAIL_SETUP, RAG_CHAT_SETUP, MOCK_INTERVIEW_SETUP. Read the matching doc before changing a feature's setup
 
 ## Conventions
 1. **Server actions for data access.** Put CRUD in a "use server" file, authenticate with `getCurrentUserId()`, scope every query by user ID, and call `revalidatePath` after mutations. Convert `ObjectId` to strings when returning to the client.
@@ -42,14 +41,15 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 7. **Emails** go through helpers in `lib/email.ts`; add a new helper there rather than calling nodemailer inline.
 
 ## Environment variables (names only; never print or commit values)
-`MONGODB_URI`, `NEXTAUTH_SECRET` (or `AUTH_SECRET`; production refuses to run auth without one, see QUICK_START.md), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM_RESEND`, `EMAIL_FROM` (required for Gmail, no default), other SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio AI processing only), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `ADMIN_EMAIL` (one address or comma list; no default, unset means no env admins; account must be email-verified; see QUICK_START.md), `NEXT_PUBLIC_FF_*` flags, `AI_LIMIT_INTERVIEW_PER_DAY` / `AI_LIMIT_CV_PER_DAY` / `AI_LIMIT_RAG_PER_DAY` / `AI_LIMIT_AUDIO_PER_DAY` (optional daily AI limits; see FEATURE_FLAGS.md), optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
+`MONGODB_URI`, `NEXTAUTH_SECRET` (or `AUTH_SECRET`; production refuses to run auth without one, see QUICK_START.md), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM_RESEND`, `EMAIL_FROM` (required for Gmail, no default), other SMTP/email vars (see EMAIL_SETUP.md), `OPENAI_API_KEY` (audio transcription and audio AI processing), `GEMINI_API_KEY`, `GROQ_API_KEY`, `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN`, `RAG_INGEST_SECRET`, `ADMIN_EMAIL` (one address or comma list; no default, unset means no env admins; account must be email-verified; see QUICK_START.md), `NEXT_PUBLIC_FF_*` flags, `AI_LIMIT_INTERVIEW_PER_DAY` / `AI_LIMIT_CV_PER_DAY` / `AI_LIMIT_RAG_PER_DAY` / `AI_LIMIT_AUDIO_PER_DAY` (optional daily AI limits; see FEATURE_FLAGS.md), optional `RAG_*` and `INTERVIEW_*` tuning vars. Secrets live in `.env.local` (git-ignored). Never read it out loud or include its values in output.
 
 ## Common pitfalls
-- "Whisper model not found": run `npm run download-whisper`. FFmpeg problems: ensure `ffmpeg-static` is installed. Whisper and ffmpeg don't work in Vercel serverless the same as locally; check SETUP_WHISPER.md first.
+- Audio transcription needs `OPENAI_API_KEY`; uploads are capped at 4 MiB / 300 s (`lib/audio/limits.ts`). Don't reintroduce local whisper or ffmpeg: they don't run on Vercel.
 - Missing `MONGODB_URI` throws at first DB use, not at import.
 - `lib/mongodb.ts` sets `tlsAllowInvalidCertificates`; don't copy that into new code without reason.
 - `NEXT_PUBLIC_*` flags are inlined at build time, so restart or redeploy after changing them.
-- Families feature is intentionally disabled (flag defaults to off).
+- The `inventory` and `families` MongoDB collections still exist but are unused (the pages and actions were removed). Their data was left in place; drop them manually if wanted.
+- Hot-path indexes are created best-effort by `ensureAppIndexes` (`lib/db/indexes.ts`); add new ones there, not ad hoc.
 - Root `README.md` is the generic Next.js + MongoDB template text; the setup `.md` files are the real docs.
 
 ## Workflow for a typical change
