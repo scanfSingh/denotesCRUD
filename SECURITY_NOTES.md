@@ -50,6 +50,12 @@ Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__t
 - `resendVerificationEmail` is enumeration-safe (same generic result for unknown, verified and unverified addresses) and rate limited by hashed IP (10/hour) and hashed email (3/hour) in `auth_rate_limits` (`lib/security/authRateLimit.ts`, fails closed).
 - Google sign-in: a verified or password-less existing user is linked as before. An unverified account that has a password is **replaced**: the old user document and its `passwordResets` are deleted and a new verified Google user (new `_id`, no password, no `isAdmin`) is inserted. Merging would hand the squatter's data and credential to the real owner. The squatter's orphaned data is not deleted yet (future cleanup job).
 
+## Public report cards (`/u/<slug>`)
+- `/u/<slug>` and `/u/<slug>/opengraph-image` are public (no login) and `noindex`. They are rate limited per IP (page 60/min, image 120/min; hashed keys `reportcard:page:` and `reportcard:og:` via `consumeAuthLimit`, fail closed).
+- Cards are opt-in snapshots in the `reportCards` collection (one per user). The verdict is recomputed server-side on share. Public reads use a projection that excludes `_id` and `userId`; email, answers, questions and CV text are never stored on the card. Slugs are a name prefix plus a random base32 suffix and stay stable across re-shares.
+- Stopping sharing sets `active:false` (the page then 404s). The card is deleted when an unverified user document is replaced in `lib/auth.ts`; any future delete-account feature must call `deleteReportCardForUser`.
+- `robots.txt` is unchanged on purpose: disallowing `/u/` would stop crawlers from reading `noindex`, and link-preview bots need access.
+
 ## Email provider
 - `lib/email.ts` uses Resend (`RESEND_API_KEY`, sender `EMAIL_FROM_RESEND` falling back to `EMAIL_FROM`) or Gmail SMTP (`EMAIL_FROM`). No default sender address. Logs carry only provider, status and message id, never keys, passwords or recipients.
 

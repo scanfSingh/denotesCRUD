@@ -21,6 +21,8 @@ interface Props {
   errorLine?: ReactNode;
   /** Interview trend for the "Job ready check"; omitted when the verdict flag is off. */
   verdict?: { status: SourceStatus; trend: TrendPoint[]; reload: () => void };
+  /** "Share my report card" control; only passed when the verdict is "ready". */
+  shareControl?: ReactNode;
 }
 
 const sectionCls =
@@ -47,6 +49,7 @@ export default function ReadinessSummary({
   replaceControl,
   errorLine,
   verdict,
+  shareControl,
 }: Props) {
   if (status === "idle" || status === "loading") {
     return (
@@ -71,6 +74,7 @@ export default function ReadinessSummary({
       <Link href="/topics" className={`${linkCls} inline-flex items-center min-h-11 sm:min-h-0`}>
         Open topics
       </Link>
+      {shareControl}
       {replaceControl}
     </div>
   );
