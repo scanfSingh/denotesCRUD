@@ -17,6 +17,7 @@ jest.mock("../useCvUpload", () => ({
 }));
 jest.mock("@/app/job-ready-actions", () => ({ dismissCvPrompt: jest.fn() }));
 jest.mock("@/app/actions", () => ({ toggleTask: jest.fn() }));
+jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: jest.fn().mockResolvedValue(null), submitDailyPractice: jest.fn() }));
 
 const src = (status: string, data: unknown) => ({ status, data, reload: jest.fn() });
 const view = {

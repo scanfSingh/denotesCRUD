@@ -22,6 +22,7 @@ jest.mock("@/app/actions", () => ({
 }));
 jest.mock("@/app/interview-progress-actions", () => ({ getMyInterviewProgress: jest.fn() }));
 jest.mock("@/app/interview-learning-plan-actions", () => ({ getMyLearningPlan: jest.fn() }));
+jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: jest.fn().mockResolvedValue(null), submitDailyPractice: jest.fn() }));
 let mockInterviewFlags: Record<string, boolean> = { enabled: false };
 let mockFlags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({

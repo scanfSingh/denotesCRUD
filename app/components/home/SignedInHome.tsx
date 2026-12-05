@@ -3,6 +3,7 @@
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import InterviewProgressWidget from "../InterviewProgressWidget";
 import ContinueList from "./ContinueList";
+import DailyPracticeCard from "./DailyPracticeCard";
 import GreetingRow from "./GreetingRow";
 import JobReadyCard from "./JobReadyCard";
 import OpenTasksCard from "./OpenTasksCard";
@@ -12,14 +13,16 @@ import { useHomeData } from "./useHomeData";
 
 /**
  * Signed-in dashboard. Desktop: tiles on top, then a main column
- * (Continue, Shared) and a 360px side column (Open tasks, Interview
- * progress). Phone: one column ordered Continue, Tasks, Interview, Shared;
+ * (Daily practice, Continue, Shared) and a 360px side column (Open tasks, Interview
+ * progress). Phone: one column ordered Daily practice, Continue, Tasks, Interview, Shared;
  * the column wrappers use `contents` so `order-*` can interleave them.
  */
 export default function SignedInHome({ name }: { name?: string | null }) {
   const flags = useFeatureFlags();
   const interviewOn = Boolean(flags.interview?.enabled);
   const showWidget = interviewOn && Boolean(flags.interview?.homeProgress);
+
+  const showDailyPractice = Boolean(flags.dailyPractice?.enabled);
 
   const showJobReady = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
 
@@ -75,19 +78,24 @@ export default function SignedInHome({ name }: { name?: string | null }) {
 
       <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-          <div className="order-1 min-w-0">
+          {showDailyPractice && (
+            <div className="order-1 min-w-0">
+              <DailyPracticeCard />
+            </div>
+          )}
+          <div className="order-2 min-w-0">
             <ContinueList topics={topics} subjects={subjects} onRetry={reloadTopics} />
           </div>
-          <div className="order-4 min-w-0">
+          <div className="order-5 min-w-0">
             <SharedWithYou shared={shared} onRetry={shared.reload} />
           </div>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-          <div className="order-2 min-w-0">
+          <div className="order-3 min-w-0">
             <OpenTasksCard tasks={tasks} setTasks={setTasks} onRetry={tasks.reload} />
           </div>
           {showWidget && (
-            <div className="order-3 min-w-0">
+            <div className="order-4 min-w-0">
               <InterviewProgressWidget hideRevise={summaryShown} verdictElsewhere={summaryShown} />
             </div>
           )}

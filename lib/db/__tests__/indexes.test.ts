@@ -66,6 +66,20 @@ describe("ensureAppIndexes", () => {
     expect(rc.every((c) => c.options?.unique === true)).toBe(true);
   });
 
+  it("declares the daily practice indexes", async () => {
+    const { db, calls } = fakeDb();
+    await ensureAppIndexes(db);
+    const find = (c: string) => calls.filter((x) => x.collection === c);
+    const dp = find("dailyPractice");
+    expect(dp.map((c) => JSON.stringify(c.keys))).toEqual(['{"userId":1,"day":1}']);
+    expect(dp[0].options?.unique).toBe(true);
+    expect(find("dailyPracticeStreaks").map((c) => JSON.stringify(c.keys))).toEqual(['{"lastDay":1}']);
+    const rem = find("dailyPracticeReminders");
+    const dedupe = rem.find((c) => JSON.stringify(c.keys) === '{"userId":1,"day":1}');
+    expect(dedupe?.options?.unique).toBe(true);
+    expect(rem.find((c) => JSON.stringify(c.keys) === '{"createdAt":1}')?.options?.expireAfterSeconds).toBe(2592000);
+  });
+
   it("logs a failure without throwing, still attempts the rest, and retries later", async () => {
     let failing = true;
     const { db, calls } = fakeDb((c) => failing && c.collection === "notes");
