@@ -63,6 +63,7 @@ export const FLAG_META: Record<string, FlagMeta> = {
     label: "Job-ready verdict",
     needs: ["interview.enabled", "interview.progressTracking"],
   },
+  "interview.roundsPractice": { label: "Interview rounds and practice mode", needs: ["interview.enabled"] },
 
   "dailyPractice.enabled": { label: "Daily practice", needsEnv: "GEMINI_API_KEY or GROQ_API_KEY" },
   "dailyPractice.reminders": {

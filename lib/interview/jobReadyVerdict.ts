@@ -26,6 +26,7 @@ const clean = (n: number) => Math.round(n * 1e6) / 1e6;
 
 export function computeJobReadyVerdict(trend: TrendPoint[]): JobReadyVerdict {
   const lastFive = trend
+    .filter((p) => p.mode !== "practice")
     .filter((p) => Number.isFinite(p.score) && p.score >= 1 && p.score <= 10)
     .map((p, i) => ({ p, i, t: new Date(p.completedAt).getTime() }))
     .sort((a, b) => {

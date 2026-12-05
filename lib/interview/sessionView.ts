@@ -4,6 +4,7 @@
  */
 import type { InterviewTurn } from "./generator";
 import type { InterviewFeedback, InterviewSessionDoc } from "./store";
+import { normalizeSessionSettings, type InterviewMode, type InterviewRound } from "./rounds";
 
 export interface InterviewDetailView {
   id: string;
@@ -13,7 +14,9 @@ export interface InterviewDetailView {
   createdAt: string;
   completedAt?: string;
   feedback: InterviewFeedback;
-  turns: { question: string; answer?: string }[];
+  round: InterviewRound;
+  mode: InterviewMode;
+  turns: { question: string; answer?: string; bestScore?: number }[];
 }
 
 /** Number of turns with a non-blank answer. */
@@ -38,6 +41,11 @@ export function toInterviewDetail(
     createdAt: doc.createdAt.toISOString(),
     completedAt: doc.completedAt?.toISOString(),
     feedback: doc.feedback,
-    turns: doc.turns.map((t) => ({ question: t.question, answer: t.answer })),
+    ...(({ round, mode }) => ({ round, mode }))(normalizeSessionSettings(doc)),
+    turns: doc.turns.map((t) => ({
+      question: t.question,
+      answer: t.answer,
+      ...(typeof t.bestScore === "number" ? { bestScore: t.bestScore } : {}),
+    })),
   };
 }

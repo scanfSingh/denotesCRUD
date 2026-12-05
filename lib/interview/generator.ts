@@ -15,10 +15,26 @@ import { logError, logWarn } from "@/lib/logger";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
 import { recordTokenSpend } from "@/lib/ai/spend";
+import {
+  ROUNDS,
+  sanitizeAnswerFeedback,
+  type AnswerFeedback,
+  type InterviewLevel,
+  type InterviewMode,
+  type InterviewRound,
+} from "./rounds";
 
 export interface InterviewTurn {
   question: string;
   answer?: string;
+  /** Level the question was asked at (adaptive sessions). */
+  level?: InterviewLevel;
+  /** Latest practice feedback for the answer; null when the model gave none usable. */
+  feedback?: AnswerFeedback | null;
+  /** Best score across attempts (practice mode). */
+  bestScore?: number;
+  /** Number of answer attempts (practice mode). */
+  attempts?: number;
 }
 
 export interface InterviewSessionInput {
@@ -29,10 +45,22 @@ export interface InterviewSessionInput {
   turns: InterviewTurn[];
   /** The user's CV topic titles: preferred topic labels (jobReady.interviewFeedback). */
   cvTopics?: string[];
+  /** Defaults to "technical". */
+  round?: InterviewRound;
+  /** Defaults to "real". In practice mode the question response also carries feedback. */
+  mode?: InterviewMode;
+  adaptive?: boolean;
 }
 
 export type InterviewResult =
-  | { type: "question"; question: string }
+  | {
+      type: "question";
+      question: string;
+      /** Practice mode only: feedback on the last answer; null when missing/malformed. */
+      feedback?: AnswerFeedback | null;
+      /** Real + adaptive only: hidden 1-10 score of the last answer (never shown); null when missing/malformed. */
+      lastScore?: number | null;
+    }
   | {
       type: "feedback";
       summary: string;
@@ -46,18 +74,62 @@ export type InterviewResult =
 /** Max answers asked to carry per-answer feedback/tip in the final evaluation. */
 const MAX_FEEDBACK_ANSWERS = 12;
 
-const SYSTEM_PROMPT = `You are an experienced technical interviewer conducting a mock \
+/** Builds the system prompt for a round/mode. Exported for tests. */
+export function buildSystemPrompt(
+  round: InterviewRound = "technical",
+  mode: InterviewMode = "real",
+  adaptive = false
+): string {
+  const info = ROUNDS[round] ?? ROUNDS.technical;
+  const practice = mode === "practice";
+  const hiddenScore = !practice && adaptive;
+  const questionShape = practice
+    ? `{"type": "question", "question": "<your next interview question>", \
+"feedback": {"score": <integer 1-10>, "right": ["<short point>", ...], \
+"missing": ["<short point>", ...], "strong": ["<short point>", ...]}}`
+    : hiddenScore
+      ? `{"type": "question", "question": "<your next interview question>", \
+"lastScore": <integer 1-10 for the candidate's LAST answer; omit when there is no answer yet>}`
+      : `{"type": "question", "question": "<your next interview question>"}`;
+  const practiceNote = practice
+    ? `
+
+The "feedback" object evaluates the candidate's LAST answer in the transcript \
+(omit "feedback" when there is no answer yet, e.g. for the very first question). \
+"right" is what they got right, "missing" is what the answer lacked, and "strong" \
+is what a strong answer would cover. Give 2-4 short plain-text items for each \
+(no markup), grounded in what the candidate actually said, and score it with the \
+scoring rubric below.`
+    : "";
+  const hiddenScoreNote = hiddenScore
+    ? `
+
+"lastScore" is only used to adapt difficulty and is never shown to the candidate: \
+score the LAST answer with the scoring rubric below and do not add any feedback text.`
+    : "";
+  const adaptiveNote = adaptive
+    ? `
+
+Difficulty is adaptive: the stated difficulty is the level of the question just answered. \
+Ask the next question one level harder if you scored the last answer 8 or more, one level \
+easier if you scored it 5 or less, otherwise at the stated level (levels: easy, medium, hard).`
+    : "";
+
+  return `You are an experienced interviewer conducting a mock ${info.label} \
 interview. You are given a candidate's resume, their target role, the skills \
 they want to be tested on, a difficulty level, and the interview transcript \
 so far.
 
+Round style: ${info.style}
+Scoring rubric: ${info.rubric}
+
 Respond with ONLY a single JSON object, no markdown fences, no extra text.
 
 While the interview is still in progress, respond with:
-{"type": "question", "question": "<your next interview question>"}
+${questionShape}${practiceNote}${hiddenScoreNote}${adaptiveNote}
 
 Ask exactly one question at a time. Base questions on the resume and chosen \
-skills - mix behavioral and technical questions appropriate to the stated \
+skills, in the style of this round and appropriate to the stated \
 difficulty. Ask natural follow-ups when an answer is vague or you spot \
 something worth digging into on the resume.
 
@@ -68,11 +140,30 @@ When told the interview is complete, respond instead with:
 "answerScores": [{"turn": <1-based question number>, "topic": "<short skill/topic label>", \
 "score": <integer 1-10 for that answer>}, ...]}
 
+Judge the final score and each answer score by the scoring rubric above.
+
 Include one "answerScores" entry per answered question. Prefer the candidate's chosen \
 skills as topic labels so labels stay consistent across interviews.
 
 Keep "strengths" and "improvements" to 2-4 short points each, grounded in \
 what the candidate actually said - never invent claims they didn't make.`;
+}
+
+function buildFeedbackOnlyPrompt(round: InterviewRound): string {
+  const info = ROUNDS[round] ?? ROUNDS.technical;
+  return `You are an experienced interviewer giving feedback on \
+ONE answer in a mock ${info.label} interview. You are given the question and the candidate's answer.
+
+Scoring rubric: ${info.rubric}
+
+Respond with ONLY a single JSON object, no markdown fences, no extra text:
+{"type": "feedback-only", "feedback": {"score": <integer 1-10>, "right": ["<short point>", ...], \
+"missing": ["<short point>", ...], "strong": ["<short point>", ...]}}
+
+"right" is what they got right, "missing" is what the answer lacked, and "strong" is what \
+a strong answer would cover. Give 2-4 short plain-text items for each (no markup), grounded \
+in what the candidate actually said.`;
+}
 
 function buildUserPrompt(input: InterviewSessionInput, isFinal: boolean): string {
   const transcript = input.turns.length
@@ -108,7 +199,14 @@ ${isFinal
     : "Respond with the next question JSON object."}`;
 }
 
-function parseResult(raw: string): InterviewResult {
+/** Integer 1-10 or null. */
+function sanitizeScore(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 1 && n <= 10 ? Math.round(n) : null;
+}
+
+function parseResult(raw: string, expectFeedback = false, expectScore = false): InterviewResult {
   // Models occasionally wrap JSON in ```json fences despite instructions -
   // strip those before parsing rather than failing outright.
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
@@ -118,7 +216,12 @@ function parseResult(raw: string): InterviewResult {
   } catch {
     // Fall back to treating the raw text as a question so a slightly
     // malformed response doesn't just break the interview.
-    return { type: "question", question: cleaned || "Can you tell me about a project you're proud of?" };
+    return {
+      type: "question",
+      question: cleaned || "Can you tell me about a project you're proud of?",
+      ...(expectFeedback ? { feedback: null } : {}),
+      ...(expectScore ? { lastScore: null } : {}),
+    };
   }
 
   const obj = data as Record<string, unknown>;
@@ -132,7 +235,12 @@ function parseResult(raw: string): InterviewResult {
       ...(obj.answerScores !== undefined ? { answerScores: obj.answerScores } : {}),
     };
   }
-  return { type: "question", question: String(obj?.question || cleaned) };
+  return {
+    type: "question",
+    question: String(obj?.question || cleaned),
+    ...(expectFeedback ? { feedback: sanitizeAnswerFeedback(obj?.feedback) } : {}),
+    ...(expectScore ? { lastScore: sanitizeScore(obj?.lastScore) } : {}),
+  };
 }
 
 class GeminiQuotaError extends Error {}
@@ -141,7 +249,7 @@ function isGeminiQuotaError(status: number, body: string): boolean {
   return status === 429 || body.includes("RESOURCE_EXHAUSTED");
 }
 
-async function generateWithGemini(userPrompt: string): Promise<string> {
+async function generateWithGemini(systemPrompt: string, userPrompt: string): Promise<string> {
   if (!interviewConfig.gemini.apiKey) {
     throw new Error("GEMINI_API_KEY is not set.");
   }
@@ -155,7 +263,7 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
     headers: geminiHeaders(interviewConfig.gemini.apiKey),
     body: JSON.stringify({
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      systemInstruction: { parts: [{ text: systemPrompt }] },
       generationConfig: { temperature: interviewConfig.gemini.temperature },
     }),
   });
@@ -175,7 +283,7 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
     provider: "gemini",
     model: interviewConfig.gemini.model,
     usage: data?.usageMetadata,
-    inputText: SYSTEM_PROMPT + userPrompt,
+    inputText: systemPrompt + userPrompt,
     outputText: text,
   });
   return text.trim();
@@ -193,13 +301,13 @@ function getGroqClient(): OpenAI {
   return _groqClient;
 }
 
-async function generateWithGroq(userPrompt: string): Promise<string> {
+async function generateWithGroq(systemPrompt: string, userPrompt: string): Promise<string> {
   if (await isProviderOverCap("groq")) throw new AiBudgetError();
 
   const completion = await getGroqClient().chat.completions.create({
     model: interviewConfig.groq.model,
     messages: [
-      { role: "system", content: SYSTEM_PROMPT },
+      { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
     temperature: interviewConfig.groq.temperature,
@@ -209,24 +317,20 @@ async function generateWithGroq(userPrompt: string): Promise<string> {
     provider: "groq",
     model: interviewConfig.groq.model,
     usage: completion.usage,
-    inputText: SYSTEM_PROMPT + userPrompt,
+    inputText: systemPrompt + userPrompt,
     outputText: text,
   });
   return text;
 }
 
-export async function generateInterviewTurn(
-  input: InterviewSessionInput,
-  isFinal: boolean
-): Promise<InterviewResult> {
-  const userPrompt = buildUserPrompt(input, isFinal);
-
+/** Runs Gemini first, then Groq; returns the raw model text. */
+async function generateRaw(systemPrompt: string, userPrompt: string): Promise<string> {
   let geminiBlocked = false;
 
   if (interviewConfig.gemini.apiKey) {
     try {
-      const raw = await generateWithGemini(userPrompt);
-      if (raw) return parseResult(raw);
+      const raw = await generateWithGemini(systemPrompt, userPrompt);
+      if (raw) return raw;
     } catch (err) {
       if (err instanceof AiBudgetError) geminiBlocked = true;
       if (err instanceof GeminiQuotaError || err instanceof AiBudgetError) {
@@ -239,8 +343,8 @@ export async function generateInterviewTurn(
 
   if (interviewConfig.groq.apiKey) {
     try {
-      const raw = await generateWithGroq(userPrompt);
-      if (raw) return parseResult(raw);
+      const raw = await generateWithGroq(systemPrompt, userPrompt);
+      if (raw) return raw;
       throw new Error("Empty response from Groq");
     } catch (err) {
       // Both providers over budget: surface the friendly error, not a generic failure.
@@ -254,4 +358,38 @@ export async function generateInterviewTurn(
 
   if (geminiBlocked) throw new AiBudgetError();
   throw new Error("No generation provider configured. Set GEMINI_API_KEY and/or GROQ_API_KEY.");
+}
+
+export async function generateInterviewTurn(
+  input: InterviewSessionInput,
+  isFinal: boolean
+): Promise<InterviewResult> {
+  const userPrompt = buildUserPrompt(input, isFinal);
+  const systemPrompt = buildSystemPrompt(input.round, input.mode, input.adaptive);
+  const raw = await generateRaw(systemPrompt, userPrompt);
+  // Practice mode: one call returns feedback on the last answer plus the next question.
+  const expectFeedback = !isFinal && input.mode === "practice" && input.turns.some((t) => t.answer);
+  // Real + adaptive: a hidden score for the last answer rides along on the same call.
+  const expectScore =
+    !isFinal && input.mode !== "practice" && input.adaptive === true && input.turns.some((t) => t.answer);
+  return parseResult(raw, expectFeedback, expectScore);
+}
+
+/**
+ * Practice-mode retry: feedback on a single answer, no next question.
+ * Returns feedback: null when the model's JSON is malformed.
+ */
+export async function generateAnswerFeedback(
+  question: string,
+  answer: string,
+  round: InterviewRound = "technical"
+): Promise<{ feedback: AnswerFeedback | null }> {
+  const raw = await generateRaw(buildFeedbackOnlyPrompt(round), `Question: ${question}\n\nCandidate's answer: ${answer}`);
+  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  try {
+    const obj = JSON.parse(cleaned) as Record<string, unknown>;
+    return { feedback: sanitizeAnswerFeedback(obj?.feedback) };
+  } catch {
+    return { feedback: null };
+  }
 }

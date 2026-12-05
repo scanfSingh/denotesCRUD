@@ -1,4 +1,5 @@
 const updateOne = jest.fn();
+const insertOne = jest.fn().mockResolvedValue({ insertedId: "id1" });
 const updateMany = jest.fn();
 const toArray = jest.fn();
 const find = jest.fn((..._args: unknown[]) => ({ sort: () => ({ limit: () => ({ toArray }) }) }));
@@ -14,11 +15,19 @@ jest.mock("mongodb", () => ({
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: {
-    connect: async () => ({ db: () => ({ collection: () => ({ updateOne, updateMany, find }) }) }),
+    connect: async () => ({ db: () => ({ collection: () => ({ updateOne, updateMany, find, insertOne }) }) }),
   },
 }));
 
-import { completeInterviewWithoutFeedback, getCompletedInterviewFeedbacks, scrubSessionResumeCopies } from "../store";
+import {
+  completeInterviewWithoutFeedback,
+  createInterviewSession,
+  getCompletedInterviewFeedbacks,
+  getCompletedSessionScores,
+  recordTurnFeedback,
+  scrubSessionResumeCopies,
+  setTurnBest,
+} from "../store";
 
 const ID = "507f1f77bcf86cd799439011";
 
@@ -53,5 +62,53 @@ describe("scrubSessionResumeCopies", () => {
     expect(update).toEqual({ $set: { resumeText: "", resumeFileName: "" } });
     expect(Object.keys(update)).toEqual(["$set"]);
     expect(updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("practice session settings", () => {
+  const base = {
+    userId: ID,
+    resumeText: "r",
+    resumeFileName: "cv.pdf",
+    skills: [],
+    role: "Dev",
+    difficulty: "medium" as const,
+    durationMinutes: 30 as const,
+    firstQuestion: "Q1",
+  };
+
+  it("persists round, mode and adaptive and records the first level when adaptive", async () => {
+    await createInterviewSession({ ...base, round: "hr", mode: "practice", adaptive: true });
+    const doc = insertOne.mock.calls[0][0];
+    expect(doc).toMatchObject({ round: "hr", mode: "practice", adaptive: true });
+    expect(doc.turns).toEqual([{ question: "Q1", level: "medium" }]);
+  });
+
+  it("leaves settings and level off when not provided", async () => {
+    await createInterviewSession(base);
+    const doc = insertOne.mock.calls[0][0];
+    expect(doc).not.toHaveProperty("round");
+    expect(doc).not.toHaveProperty("mode");
+    expect(doc.turns).toEqual([{ question: "Q1" }]);
+  });
+
+  it("getCompletedSessionScores defaults mode to real", async () => {
+    toArray.mockResolvedValue([
+      { _id: { toString: () => "a" }, role: "Dev", difficulty: "easy", feedback: { score: 5 }, updatedAt: new Date() },
+      { _id: { toString: () => "b" }, role: "Dev", difficulty: "easy", feedback: { score: 6 }, mode: "practice", updatedAt: new Date() },
+    ]);
+    const out = await getCompletedSessionScores(ID);
+    expect(out.map((o) => o.mode)).toEqual(["real", "practice"]);
+  });
+
+  it("recordTurnFeedback and setTurnBest write the indexed turn fields", async () => {
+    const fb = { score: 7, right: ["a"], missing: [], strong: [] };
+    await recordTurnFeedback(ID, 2, fb, 3);
+    expect(updateOne.mock.calls[0][1].$set).toMatchObject({ "turns.2.feedback": fb, "turns.2.attempts": 3 });
+    await setTurnBest(ID, 2, 8);
+    expect(updateOne.mock.calls[1][1].$set).toMatchObject({ "turns.2.bestScore": 8 });
+    expect(updateOne.mock.calls[1][1].$set).not.toHaveProperty("turns.2.answer");
+    await setTurnBest(ID, 2, 9, "new answer");
+    expect(updateOne.mock.calls[2][1].$set).toMatchObject({ "turns.2.bestScore": 9, "turns.2.answer": "new answer" });
   });
 });

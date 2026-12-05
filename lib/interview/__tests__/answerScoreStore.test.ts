@@ -1,4 +1,5 @@
 const bulkWrite = jest.fn();
+const countDocuments = jest.fn().mockResolvedValue(0);
 const toArray = jest.fn().mockResolvedValue([]);
 const limit = jest.fn(() => ({ toArray }));
 const sort = jest.fn(() => ({ limit }));
@@ -14,11 +15,11 @@ jest.mock("mongodb", () => ({
 }));
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
-  default: { connect: async () => ({ db: () => ({ collection: () => ({ bulkWrite, find }) }) }) },
+  default: { connect: async () => ({ db: () => ({ collection: () => ({ bulkWrite, find, countDocuments }) }) }) },
 }));
 
 import { ObjectId } from "mongodb";
-import { saveAnswerScores, getAnswerScoresForUser, getAnswerScoresForTopic } from "../answerScoreStore";
+import { saveAnswerScores, getAnswerScoresForUser, getAnswerScoresForTopic, countAnswerScoresForUser } from "../answerScoreStore";
 
 const UID = "507f1f77bcf86cd799439011";
 const SID = "507f1f77bcf86cd799439012";
@@ -75,5 +76,32 @@ describe("answerScoreStore feedback fields", () => {
     expect(String(filter.userId)).toBe(UID);
     expect(String(filter.sessionId)).toBe(SID);
     expect(sortOnly).toHaveBeenCalledWith({ turnIndex: 1 });
+  });
+});
+
+describe("answerScoreStore practice mode", () => {
+  const score = { turnIndex: 0, question: "Q", answer: "A", topic: "React", topicKey: "react", score: 5 };
+  const written = () => bulkWrite.mock.calls[0][0][0].updateOne.update.$setOnInsert;
+
+  it("writes mode practice when asked and real by default", async () => {
+    await saveAnswerScores(UID, SID, [score], "practice");
+    expect(written().mode).toBe("practice");
+    bulkWrite.mockClear();
+    await saveAnswerScores(UID, SID, [score]);
+    expect(written().mode).toBe("real");
+  });
+
+  it("adds the practice exclusion to find only with realOnly", async () => {
+    await getAnswerScoresForUser(UID, 200, { realOnly: true });
+    expect(find.mock.calls[0][0]).toMatchObject({ mode: { $ne: "practice" } });
+    await getAnswerScoresForUser(UID);
+    expect(find.mock.calls[1][0]).not.toHaveProperty("mode");
+  });
+
+  it("adds the practice exclusion to countDocuments only with realOnly", async () => {
+    await countAnswerScoresForUser(UID, { realOnly: true });
+    expect(countDocuments.mock.calls[0][0]).toMatchObject({ mode: { $ne: "practice" } });
+    await countAnswerScoresForUser(UID);
+    expect(countDocuments.mock.calls[1][0]).not.toHaveProperty("mode");
   });
 });
