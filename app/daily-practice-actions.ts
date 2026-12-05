@@ -10,6 +10,7 @@ import { listInterviewSessions } from "@/lib/interview/store";
 import { istDayKey } from "@/lib/dailyPractice/istDay";
 import { displayStreak } from "@/lib/dailyPractice/streak";
 import { pickDailyQuestion } from "@/lib/dailyPractice/questions";
+import { MAX_ANSWER_LENGTH, MIN_ANSWER_LENGTH } from "@/lib/dailyPractice/limits";
 import { scorePracticeAnswer } from "@/lib/dailyPractice/scorer";
 import {
   assignPracticeDay,
@@ -21,9 +22,6 @@ import {
   type PracticeDayDoc,
 } from "@/lib/dailyPractice/store";
 import type { DailyPracticeView, SubmitDailyPracticeResult } from "@/types/dailyPractice";
-
-export const MIN_ANSWER_LENGTH = 20;
-export const MAX_ANSWER_LENGTH = 2000;
 
 async function toView(doc: PracticeDayDoc, userId: string, today: string): Promise<DailyPracticeView> {
   const streak = displayStreak(await getStreakDoc(userId), today);
