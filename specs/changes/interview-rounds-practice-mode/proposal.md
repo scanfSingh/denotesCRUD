@@ -30,7 +30,7 @@ The mock interview is one generic technical/behavioural mix with feedback only a
 - [ ] "Retry this question" lets the user answer the same question again, shows new feedback, and the best score across attempts is the one stored for that question.
 - [ ] If the model returns malformed or missing feedback JSON, the panel shows "Feedback unavailable for this answer", the next question is still available, and the interview does not break.
 - [ ] The top bar in practice mode shows chips "<Round> · Practice mode", "Question N", and (when adaptive) "Level: <current> -> next one harder/easier/same"; the current level is recorded per turn.
-- [ ] With adaptive on, the next level is harder when the last score is >= 8, easier when <= 5, otherwise the same, clamped to easy/medium/hard.
+- [ ] With adaptive on, the next level is harder when the last score is >= 8, easier when <= 5, otherwise the same, clamped to easy/medium/hard. In Real mode the score is hidden (returned by the same AI call, never shown or stored as an answer score) and only steers the level.
 - [ ] In Real mode there is no per-answer feedback and no retry; the interview behaves as today and final feedback is shown at the end. Practice mode also shows the final feedback at the end.
 - [ ] Practice sessions never enter the Job ready verdict (`computeJobReadyVerdict`), the report-card snapshot (sessions, skills, question count) or the Job ready card/home verdict inputs; Real sessions still do.
 - [ ] Practice answer scores still feed per-topic stats and the learning plan; they do not feed report card skills.

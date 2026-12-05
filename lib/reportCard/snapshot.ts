@@ -58,7 +58,9 @@ export interface BuildSnapshotInput {
 
 /** Pure. Returns null unless the verdict is "ready". Never includes answers, email or ids. */
 export function buildSnapshot(args: BuildSnapshotInput): ReportCardSnapshot | null {
-  const trend: TrendPoint[] = args.sessions.map((s) => ({
+  // Practice sessions never count towards the verdict, the card or its counts.
+  const realSessions = args.sessions.filter((s) => s.mode !== "practice");
+  const trend: TrendPoint[] = realSessions.map((s) => ({
     sessionId: s.id,
     role: s.role,
     difficulty: s.difficulty,
@@ -78,7 +80,7 @@ export function buildSnapshot(args: BuildSnapshotInput): ReportCardSnapshot | nu
     displayAverage: verdict.displayAverage,
     scores: verdict.lastFive.map((p) => ({ score: p.score, completedAt: p.completedAt })),
     skills: buildSkills(args.skillTopics),
-    interviewsCount: args.sessions.length,
+    interviewsCount: realSessions.length,
     questionsCount: Math.max(0, Math.floor(args.questionsCount)),
     improving: isImproving(verdict.lastFive.map((p) => p.score)),
     openToWork: args.input.openToWork,

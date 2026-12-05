@@ -46,3 +46,27 @@ describe("toInterviewDetail", () => {
     expect(JSON.stringify(d)).not.toContain("SECRET");
   });
 });
+
+describe("toInterviewDetail round/mode/bestScore", () => {
+  const base = {
+    _id: { toString: () => "abc" },
+    role: "Dev",
+    difficulty: "easy",
+    durationMinutes: 30,
+    turns: [{ question: "Q1", answer: "A1", bestScore: 7 }, { question: "Q2", answer: "A2" }],
+    feedback: { summary: "s", strengths: [], improvements: [], score: 7 },
+    createdAt: new Date("2025-01-01T00:00:00Z"),
+  };
+  const view = (over: object) =>
+    toInterviewDetail({ ...base, ...over } as unknown as Parameters<typeof toInterviewDetail>[0]);
+
+  it("defaults old sessions to technical / real", () => {
+    expect(view({})).toMatchObject({ round: "technical", mode: "real" });
+  });
+  it("returns stored round and mode and per-turn bestScore only when set", () => {
+    const d = view({ round: "hr", mode: "practice" });
+    expect(d).toMatchObject({ round: "hr", mode: "practice" });
+    expect(d.turns[0].bestScore).toBe(7);
+    expect(d.turns[1]).not.toHaveProperty("bestScore");
+  });
+});

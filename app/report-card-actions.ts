@@ -86,12 +86,12 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
 
     const [sessions, questionsCount] = await Promise.all([
       getCompletedSessionScores(userId),
-      countAnswerScoresForUser(userId),
+      countAnswerScoresForUser(userId, { realOnly: true }),
     ]);
 
     let skillTopics: { title: string; average: number | null }[] = [];
     if (isInterviewFeedbackEnabled()) {
-      const [cvTopics, answers] = await Promise.all([listCvTopicsForMatching(userId), getAnswerScoresForUser(userId)]);
+      const [cvTopics, answers] = await Promise.all([listCvTopicsForMatching(userId), getAnswerScoresForUser(userId, 200, { realOnly: true })]);
       const cv = computeCvStats(cvTopics, answers, getWeakThreshold());
       skillTopics = cv.topics
         .filter((t) => t.answerCount > 0)

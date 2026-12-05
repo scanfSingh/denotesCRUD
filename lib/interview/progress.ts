@@ -104,6 +104,8 @@ export interface ProgressSessionInput {
   difficulty: string;
   score: number;
   completedAt: Date | string;
+  /** Missing reads as "real". */
+  mode?: "practice" | "real";
 }
 
 export interface ProgressAnswerInput {
@@ -119,6 +121,8 @@ export interface TrendPoint {
   difficulty: string;
   score: number;
   completedAt: string;
+  /** Missing reads as "real". Practice points never count towards the verdict. */
+  mode?: "practice" | "real";
 }
 
 export interface TopicStat {
@@ -170,6 +174,7 @@ export function aggregateProgress(
       difficulty: s.difficulty,
       score: s.score,
       completedAt: new Date(s.completedAt).toISOString(),
+      ...(s.mode ? { mode: s.mode } : {}),
     }));
 
   // Most recent answers first, capped, so old history can't swamp new progress.
