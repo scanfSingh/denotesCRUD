@@ -134,6 +134,12 @@ export const featureFlags = {
      * ready" state). On by default; set the env var to "false" to turn it
      * off. Same dependencies as interviewFeedback. */
     readinessSummary: process.env.NEXT_PUBLIC_FF_JOB_READY_SUMMARY !== "false",
+
+    /** "Share my report card" for job-ready users and the public /u/<slug>
+     * page. On by default; set the env var to "false" to turn it off. Needs
+     * interview.enabled, interview.progressTracking and
+     * interview.jobReadyVerdict. */
+    reportCard: process.env.NEXT_PUBLIC_FF_JOB_READY_REPORT_CARD !== "false",
   },
 
   // UI Features

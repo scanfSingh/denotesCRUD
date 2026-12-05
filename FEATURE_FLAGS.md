@@ -100,6 +100,7 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 
 - `NEXT_PUBLIC_FF_JOB_READY_INTERVIEW` (`jobReady.interviewFeedback`, default **on**; set to `"false"` to turn off): mock interviews start from your saved CV and CV topics, the Progress tab scores each CV skill ("Your CV skills"), and dated interview feedback and tips are added to your CV topic pages (per-user opt-out in Profile > Career / CV). Effective only when `interview.enabled`, `interview.progressTracking`, `jobReady.cvOnboarding` and `topics.enabled` are all on. No new env vars and no extra AI calls. See MOCK_INTERVIEW_SETUP.md.
 - `NEXT_PUBLIC_FF_JOB_READY_SUMMARY` (`jobReady.readinessSummary`, default **on**; set to `"false"` to turn off): the home card shows "How job-ready am I?" (CV topics covered, average score, topics below target, topics to revise next) instead of "CV topics ready". Same four dependencies as `jobReady.interviewFeedback`. Also toggleable from the admin flag dashboard.
+- `NEXT_PUBLIC_FF_JOB_READY_REPORT_CARD` (`jobReady.reportCard`, default **on**; set to `"false"` to turn off): job-ready users (average of their last 5 completed mock interviews >= 8) get a "Share my report card" button on the home card, which publishes an opt-in public snapshot at `/u/<slug>` with a 1200x627 link-preview image. Needs `interview.enabled`, `interview.progressTracking` and `interview.jobReadyVerdict`. With the flag off the button is hidden, the actions refuse and `/u/*` returns 404.
 
 ### Navigation Features
 

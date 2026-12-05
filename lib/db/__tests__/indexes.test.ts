@@ -53,7 +53,17 @@ describe("ensureAppIndexes", () => {
   it("keeps the interviewAnswerScores session/turn index non-unique", async () => {
     const { db, calls } = fakeDb();
     await ensureAppIndexes(db);
-    expect(calls.some((c) => c.options && "unique" in c.options)).toBe(false);
+    expect(
+      calls.some((c) => c.collection === "interviewAnswerScores" && c.options && "unique" in c.options)
+    ).toBe(false);
+  });
+
+  it("creates unique reportCards indexes on slug and userId", async () => {
+    const { db, calls } = fakeDb();
+    await ensureAppIndexes(db);
+    const rc = calls.filter((c) => c.collection === "reportCards");
+    expect(rc.map((c) => JSON.stringify(c.keys)).sort()).toEqual(['{"slug":1}', '{"userId":1}']);
+    expect(rc.every((c) => c.options?.unique === true)).toBe(true);
   });
 
   it("logs a failure without throwing, still attempts the rest, and retries later", async () => {

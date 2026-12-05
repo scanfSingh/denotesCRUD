@@ -25,6 +25,8 @@ export const APP_INDEXES: IndexDef[] = [
   // getTasks matches userId OR createdBy OR assignedTo; every $or branch needs an index.
   { collection: "tasks", keys: { assignedTo: 1 } },
   { collection: "subjects", keys: { userId: 1, source: 1 } },
+  { collection: "reportCards", keys: { slug: 1 }, options: { unique: true } },
+  { collection: "reportCards", keys: { userId: 1 }, options: { unique: true } },
 ];
 
 let ensured: Promise<void> | null = null;

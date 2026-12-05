@@ -9,6 +9,8 @@ import type { SourceStatus } from "./useHomeData";
 import type { TrendPoint } from "@/lib/interview/progress";
 import ReadinessSummary from "./ReadinessSummary";
 import { useCvUpload } from "./useCvUpload";
+import ShareReportCardButton from "./ShareReportCardButton";
+import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
 
 interface Props {
   source: { status: SourceStatus; data: JobReadyView };
@@ -39,6 +41,11 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
     Boolean(flags.interview?.enabled) &&
     Boolean(flags.interview?.progressTracking);
   const ready = source.status === "ready";
+  const shareOn =
+    Boolean(flags.jobReady?.reportCard) &&
+    Boolean(flags.interview?.jobReadyVerdict) &&
+    verdict?.status === "ready" &&
+    computeJobReadyVerdict(verdict.trend).status === "ready";
   const cv = useCvUpload(ready ? source.data : null, (next) => setView(next));
   const [dismissFailed, setDismissFailed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -191,6 +198,7 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
           replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
           errorLine={errorLine}
           verdict={verdict}
+          shareControl={shareOn ? <ShareReportCardButton /> : undefined}
         />
       );
     }

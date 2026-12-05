@@ -95,6 +95,12 @@ export async function getAnswerScoresForUser(
     .toArray();
 }
 
+/** Number of answered questions for the user (count only, no text). */
+export async function countAnswerScoresForUser(userId: string): Promise<number> {
+  const collection = await getCollection();
+  return collection.countDocuments({ userId: new ObjectId(userId) });
+}
+
 /** The user's answers for one topic key, lowest score first. */
 export async function getAnswerScoresForTopic(
   userId: string,

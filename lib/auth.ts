@@ -5,6 +5,7 @@ import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
+import { deleteReportCardForUser } from "@/lib/reportCard/store";
 
 // Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
 // Imports are lazy so a problem in the invite modules can never break module load of auth.
@@ -135,6 +136,12 @@ export const authOptions = {
             // Replace it (new _id, no password/isAdmin) instead of merging; see specs/changes/account-security.
             await usersCollection.deleteOne({ _id: existingUser._id });
             await db.collection("passwordResets").deleteMany({ userId: existingUser._id });
+            // Any future delete-account feature must also call deleteReportCardForUser.
+            try {
+              await deleteReportCardForUser(existingUser._id);
+            } catch (cleanupError) {
+              logError("lib/auth/signIn", cleanupError, { operation: "reportCard-cleanup" });
+            }
             await insertGoogleUser();
           } else {
             // Update existing user with Google info if needed
