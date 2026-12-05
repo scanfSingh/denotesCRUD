@@ -13,7 +13,7 @@ Five daily releases. Each one goes through the `/feature` pipeline and is merged
 | 2 | Thu 3 Dec | `account-security` | Password sign-in requires a verified email · Google sign-in doesn't land on a squatted, unverified password account · Content-Security-Policy header · email via Resend, with Gmail SMTP as fallback | done |
 | 3 | Fri 4 Dec | `reliability-cleanup` | Hosted OpenAI transcription in place of local whisper-node · delete the legacy pages and their actions · DB indexes (interviewAnswerScores, cvKey and other hot queries) · fix N+1 counts on the admin Users page. `/crud` (Tasks) was kept on purpose: the home page and navigation depend on it | done |
 | 4 | Sat 5 Dec | `daily-practice` | Daily practice question with streaks · "you haven't practised" reminder emails sent by a Vercel cron job (opt-out, rate-limited) | pending |
-| 5 | Sun 6 Dec | `growth` | Job-description matching (gaps against CV and topics, plus a role-specific mock interview) · shareable "Job ready" badge · analytics funnel (sign-up → CV → first interview) · final production check | pending |
+| 5 | Sun 6 Dec | `growth` | Job-description matching (gaps against CV and topics, plus a role-specific mock interview) · ~~shareable "Job ready" badge~~ (done early as `job-ready-report-card`) · analytics funnel (sign-up → CV → first interview) · final production check | pending |
 
 ## Owner actions
 - Day 1: approve adding `NEXT_PUBLIC_FF_INTERVIEW=true` on Vercel production.
