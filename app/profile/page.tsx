@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Navigation from "../components/Navigation";
 import { getUserProfile, updateUserProfile, UserProfile } from "../actions";
 import CvSection from "./CvSection";
+import PracticeReminderToggle from "./PracticeReminderToggle";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -427,6 +428,8 @@ export default function ProfilePage() {
           </div>
 
           <CvSection />
+
+          <PracticeReminderToggle />
 
           {/* App Version */}
           <div className="mt-8 text-center">

@@ -102,6 +102,11 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 - `NEXT_PUBLIC_FF_JOB_READY_SUMMARY` (`jobReady.readinessSummary`, default **on**; set to `"false"` to turn off): the home card shows "How job-ready am I?" (CV topics covered, average score, topics below target, topics to revise next) instead of "CV topics ready". Same four dependencies as `jobReady.interviewFeedback`. Also toggleable from the admin flag dashboard.
 - `NEXT_PUBLIC_FF_JOB_READY_REPORT_CARD` (`jobReady.reportCard`, default **on**; set to `"false"` to turn off): job-ready users (average of their last 5 completed mock interviews >= 8) get a "Share my report card" button on the home card, which publishes an opt-in public snapshot at `/u/<slug>` with a 1200x627 link-preview image. Needs `interview.enabled`, `interview.progressTracking` and `interview.jobReadyVerdict`. With the flag off the button is hidden, the actions refuse and `/u/*` returns 404.
 
+### Daily Practice
+
+- `NEXT_PUBLIC_FF_DAILY_PRACTICE` (`dailyPractice.enabled`, default **on**; set to `"false"` to turn off): a "Daily practice" card on the signed-in home with one question per IST day (from your CV topics, else your topics, else a general pool for your role), an AI score out of 10 and current and best streaks. Scoring goes through the `interview` daily AI limit and budget caps. Needs `GEMINI_API_KEY` and/or `GROQ_API_KEY`; does not require `interview.enabled`. Also toggleable from the admin flag dashboard.
+- `NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS` (`dailyPractice.reminders`, default **on**; set to `"false"` to turn off): the evening reminder email (cron) and the Profile "Daily practice reminders" toggle. Requires `dailyPractice.enabled`. Env vars: `CRON_SECRET` (required; the cron returns 401 without it) and `DAILY_PRACTICE_REMINDER_CAP` (optional, default 200, clamped to 1..1000, max emails per run). See EMAIL_SETUP.md.
+
 ### Navigation Features
 
 | Flag | Default | Description |

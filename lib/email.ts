@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { logger, logError } from "@/lib/logger";
 import { escapeHtml } from "@/lib/security/escapeHtml";
+import { buildReminderEmail } from "@/lib/dailyPractice/reminderEmail";
 
 const DISPLAY_NAME = "Denotes App";
 
@@ -71,6 +72,8 @@ export interface EmailOptions {
   subject: string;
   html: string;
   text?: string;
+  /** Extra message headers (e.g. List-Unsubscribe). */
+  headers?: Record<string, string>;
 }
 
 async function sendViaResend(apiKey: string, options: EmailOptions): Promise<boolean> {
@@ -84,6 +87,7 @@ async function sendViaResend(apiKey: string, options: EmailOptions): Promise<boo
       subject: options.subject,
       html: options.html,
       text: options.text || htmlToText(options.html),
+      ...(options.headers ? { headers: options.headers } : {}),
     }),
   });
 
@@ -125,6 +129,7 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
       subject: options.subject,
       text: options.text || htmlToText(options.html), // Plain text fallback
       html: options.html,
+      ...(options.headers ? { headers: options.headers } : {}),
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -498,4 +503,11 @@ export async function sendInviteEmail(
   `;
 
   return await sendEmail({ to: toEmail, subject, html });
+}
+
+
+// Daily practice reminder. Carries List-Unsubscribe headers; the address is never in the subject or body.
+export async function sendPracticeReminderEmail(toEmail: string, unsubscribeToken: string): Promise<boolean> {
+  const { subject, html, text, headers } = buildReminderEmail(unsubscribeToken);
+  return await sendEmail({ to: toEmail, subject, html, text, headers });
 }

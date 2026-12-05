@@ -142,6 +142,17 @@ export const featureFlags = {
     reportCard: process.env.NEXT_PUBLIC_FF_JOB_READY_REPORT_CARD !== "false",
   },
 
+  // Daily practice (one question a day, streaks, reminder email)
+  dailyPractice: {
+    /** Daily practice card on the signed-in home. On by default; set the env
+     * var to "false" to turn it off. */
+    enabled: process.env.NEXT_PUBLIC_FF_DAILY_PRACTICE !== "false",
+
+    /** Reminder emails (cron) and the Profile opt-out toggle. On by default;
+     * set the env var to "false" to turn it off. Needs dailyPractice.enabled. */
+    reminders: process.env.NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS !== "false",
+  },
+
   // UI Features
   ui: {
     /** Enable dark mode toggle */

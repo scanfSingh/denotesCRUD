@@ -16,6 +16,7 @@ export const FLAG_GROUP_LABELS: Record<string, string> = {
   ragChat: "AI chat",
   interview: "Interview",
   jobReady: "Job ready",
+  dailyPractice: "Daily practice",
   ui: "Interface",
   navigation: "Navigation",
 };
@@ -61,6 +62,13 @@ export const FLAG_META: Record<string, FlagMeta> = {
   "interview.jobReadyVerdict": {
     label: "Job-ready verdict",
     needs: ["interview.enabled", "interview.progressTracking"],
+  },
+
+  "dailyPractice.enabled": { label: "Daily practice", needsEnv: "GEMINI_API_KEY or GROQ_API_KEY" },
+  "dailyPractice.reminders": {
+    label: "Practice reminder emails",
+    needs: ["dailyPractice.enabled"],
+    needsEnv: "CRON_SECRET and RESEND_API_KEY",
   },
 
   "jobReady.cvOnboarding": {

@@ -89,3 +89,15 @@ To use a different email service, update the `lib/email.ts` file with the approp
 ## Invite emails
 
 Friend invites use `sendInviteEmail` in `lib/email.ts`. If no email password variable is set, email invites are not sent and the inviter is told to share their invite link instead (the link keeps working). See INVITES_SETUP.md.
+
+## Daily practice reminders
+
+`sendPracticeReminderEmail` in `lib/email.ts` is sent by a Vercel cron job (`vercel.json`: `GET /api/cron/practice-reminders` at `30 13 * * *` UTC, which is 19:00 IST).
+
+- `CRON_SECRET` (required): set it in Vercel to a long random string. Vercel sends it as `Authorization: Bearer <CRON_SECRET>`. Without it the route returns 401.
+- `DAILY_PRACTICE_REMINDER_CAP` (optional, default 200, clamped to 1..1000): maximum emails per run, sent in batches of 10.
+- Needs `RESEND_API_KEY` (or Gmail SMTP vars) and `AUTH_SECRET` or `NEXTAUTH_SECRET` (signs the unsubscribe link). Until email is configured the route sends nothing and reports `skipped: "email-not-configured"`; with the flags off it reports `skipped: "flag-off"`.
+- Who is emailed: a verified email, not opted out, no answer yet today (IST), last practised 1 to 14 days ago, and fewer than 3 reminders in the last 7 days. At most one per user per IST day.
+- Every email has a signed unsubscribe link plus `List-Unsubscribe` and `List-Unsubscribe-Post` headers. Opening the link (or a one-click POST) opts the user out without signing in; users can turn reminders back on in Profile.
+- The response and logs contain counts only, never addresses or tokens.
+

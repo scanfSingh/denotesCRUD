@@ -27,6 +27,10 @@ export const APP_INDEXES: IndexDef[] = [
   { collection: "subjects", keys: { userId: 1, source: 1 } },
   { collection: "reportCards", keys: { slug: 1 }, options: { unique: true } },
   { collection: "reportCards", keys: { userId: 1 }, options: { unique: true } },
+  { collection: "dailyPractice", keys: { userId: 1, day: 1 }, options: { unique: true } },
+  { collection: "dailyPracticeStreaks", keys: { lastDay: 1 } },
+  { collection: "dailyPracticeReminders", keys: { userId: 1, day: 1 }, options: { unique: true } },
+  { collection: "dailyPracticeReminders", keys: { createdAt: 1 }, options: { expireAfterSeconds: 30 * 24 * 60 * 60 } },
 ];
 
 let ensured: Promise<void> | null = null;
