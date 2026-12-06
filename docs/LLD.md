@@ -7,14 +7,14 @@ Mermaid diagrams render on GitHub and in most Markdown viewers.
 ```mermaid
 flowchart TB
     subgraph Client["Client (Next.js App Router, React 19)"]
-        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin (/admin, /admin/users, /admin/flags, /admin/knowledge, /admin/ai-spend), login"]
+        Pages["Pages: topics (edit + read-only modes, incl. Shared with me),<br/>friends, crud (tasks), audio-notes,<br/>mock-interview, profile, admin (/admin, /admin/users, /admin/flags, /admin/knowledge, /admin/ai-spend, /admin/announcements), login"]
         Comps["Components: Navigation, ProtectedRoute,<br/>RichTextEditor (Tiptap), AudioRecorder,<br/>RagChatWidget, FeatureFlagsProvider, ThemeProvider"]
         Hook["lib/useRagChat.ts"]
     end
 
     subgraph Server["Server (Next.js on Vercel)"]
         SA["Server actions<br/>app/actions.ts<br/>app/interview-actions.ts<br/>app/rag-actions.ts<br/>app/feature-flags-actions.ts"]
-        API["API routes<br/>/api/auth/*<br/>/api/rag/chat|ingest|health|chat/reset<br/>/api/audio/transcribe|process|test<br/>/api/interview/start|resume"]
+        API["API routes<br/>/api/auth/*<br/>/api/rag/chat|ingest|health|chat/reset<br/>/api/audio/transcribe|process|test<br/>/api/interview/start|resume<br/>/api/announcements/unsubscribe<br/>/api/cron/announcement-emails"]
     end
 
     subgraph Lib["lib/"]

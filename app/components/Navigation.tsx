@@ -8,6 +8,7 @@ import Logo from "./Logo";
 import ThemeToggle from "./ThemeToggle";
 import EmailVerificationBanner from "./EmailVerificationBanner";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
+import WhatsNew from "./WhatsNew";
 import { isCurrentUserAdmin } from "../actions";
 
 export default function Navigation() {
@@ -38,6 +39,8 @@ export default function Navigation() {
   const showDarkMode = featureFlags.ui.darkMode;
   const showFriends = featureFlags.social.friends && navFlags.friends;
   const showProfile = navFlags.profile;
+  const showWhatsNew =
+    status === "authenticated" && !!featureFlags.announcements?.enabled && !!navFlags.announcements;
 
   // Build nav links based on feature flags
   const navLinks = useMemo(() => {
@@ -156,6 +159,9 @@ export default function Navigation() {
                 </Link>
               );
             })}
+
+            {/* What's new */}
+            {showWhatsNew && <WhatsNew />}
 
             {/* Theme Toggle */}
             {showDarkMode && <ThemeToggle />}
@@ -303,6 +309,7 @@ export default function Navigation() {
 
           {/* Mobile Menu Button & Theme Toggle */}
           <div className="md:hidden flex items-center gap-2">
+            {showWhatsNew && <WhatsNew />}
             {showDarkMode && <ThemeToggle />}
             <button
               ref={menuButtonRef}

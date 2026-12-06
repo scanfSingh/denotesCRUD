@@ -90,6 +90,16 @@ To use a different email service, update the `lib/email.ts` file with the approp
 
 Friend invites use `sendInviteEmail` in `lib/email.ts`. If no email password variable is set, email invites are not sent and the inviter is told to share their invite link instead (the link keeps working). See INVITES_SETUP.md.
 
+## Feature announcements
+
+Published announcements can be emailed (`sendAnnouncementEmail` in `lib/email.ts`). Publishing only queues the email; a Vercel cron (`vercel.json`: `GET /api/cron/announcement-emails` at `0 14 * * *` UTC) sends it in batches of 10, and the admin table has a "Send now" button for a small immediate batch.
+
+- `CRON_SECRET` (required): same secret as the practice reminders. Without it the route returns 401.
+- `ANNOUNCEMENT_EMAIL_CAP` (optional, default 200, clamped to 1..1000): maximum emails per cron run.
+- Needs `RESEND_API_KEY` (or Gmail SMTP vars) and `AUTH_SECRET` or `NEXTAUTH_SECRET` (signs the unsubscribe link). Until email is configured, publishing still works and the admin table shows "Email skipped: not configured".
+- Who is emailed: a verified email and not opted out (`featureEmails` is not `false`). Each announcement is emailed to each user at most once.
+- Every email has a signed unsubscribe link (`/api/announcements/unsubscribe`) plus `List-Unsubscribe` and `List-Unsubscribe-Post` headers. Users can also untick "Email me about new features" in the What's new panel.
+
 ## Daily practice reminders
 
 `sendPracticeReminderEmail` in `lib/email.ts` is sent by a Vercel cron job (`vercel.json`: `GET /api/cron/practice-reminders` at `30 13 * * *` UTC, which is 19:00 IST).

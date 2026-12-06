@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import { getWhatsNew } from "@/app/announcements-actions";
 import Navigation from "@/app/components/Navigation";
 
 let mockStatus: "authenticated" | "unauthenticated" | "loading" = "authenticated";
@@ -16,14 +17,25 @@ jest.mock("next/navigation", () => ({
 jest.mock("@/app/actions", () => ({
   isCurrentUserAdmin: jest.fn().mockResolvedValue(false),
 }));
+jest.mock("@/app/announcements-actions", () => ({
+  getWhatsNew: jest.fn().mockResolvedValue({ items: [], unreadCount: 0, featureEmails: true }),
+  markAnnouncementsRead: jest.fn().mockResolvedValue({ success: true, unreadCount: 0 }),
+  setFeatureEmailsPreference: jest.fn().mockResolvedValue({ success: true }),
+}));
 jest.mock("@/app/components/ThemeToggle", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/app/components/EmailVerificationBanner", () => ({ __esModule: true, default: () => null }));
+let mockFlagPatch: (flags: any) => void = () => {};
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({
-  useFeatureFlags: () => jest.requireActual("@/lib/featureFlags").featureFlags,
+  useFeatureFlags: () => {
+    const flags = JSON.parse(JSON.stringify(jest.requireActual("@/lib/featureFlags").featureFlags));
+    mockFlagPatch(flags);
+    return flags;
+  },
 }));
 
 beforeEach(() => {
   mockStatus = "authenticated";
+  mockFlagPatch = () => {};
 });
 
 describe("Navigation", () => {
@@ -82,5 +94,42 @@ describe("Navigation", () => {
   it("shows a Job Match link to /job-match when the flags are on", () => {
     render(<Navigation />);
     expect(screen.getAllByRole("link", { name: /job match/i })[0]).toHaveAttribute("href", "/job-match");
+  });
+
+  describe("What's new bell", () => {
+    const unread = (n: number) =>
+      (getWhatsNew as jest.Mock).mockResolvedValue({ items: [], unreadCount: n, featureEmails: true });
+
+    it("shows a bell with the unread count in its name and a 9+ cap", async () => {
+      unread(12);
+      render(<Navigation />);
+      const bells = await screen.findAllByRole("button", { name: "What's new, 12 unread" });
+      expect(bells.length).toBeGreaterThan(0);
+      expect(bells[0]).toHaveClass("min-h-11", "min-w-11");
+      await waitFor(() => expect(screen.getAllByText("9+").length).toBeGreaterThan(0));
+    });
+
+    it("hides the badge at 0 unread", async () => {
+      unread(0);
+      render(<Navigation />);
+      expect((await screen.findAllByRole("button", { name: "What's new, 0 unread" })).length).toBeGreaterThan(0);
+      expect(screen.queryByText("9+")).toBeNull();
+      expect(screen.queryByText("0")).toBeNull();
+    });
+
+    it("renders no bell when signed out", () => {
+      mockStatus = "unauthenticated";
+      render(<Navigation />);
+      expect(screen.queryByRole("button", { name: /what's new/i })).toBeNull();
+    });
+
+    it.each([
+      ["announcements.enabled", (f: any) => (f.announcements.enabled = false)],
+      ["navigation.announcements", (f: any) => (f.navigation.announcements = false)],
+    ])("renders no bell when %s is off", (_name, patch) => {
+      mockFlagPatch = patch;
+      render(<Navigation />);
+      expect(screen.queryByRole("button", { name: /what's new/i })).toBeNull();
+    });
   });
 });

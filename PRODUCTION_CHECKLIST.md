@@ -29,6 +29,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 | `NEXT_PUBLIC_FF_AI_PROCESSING` | off | Needs `OPENAI_API_KEY` |
 | `NEXT_PUBLIC_FF_JOB_MATCH` | on | Needs `GEMINI_API_KEY` or `GROQ_API_KEY` |
 | `NEXT_PUBLIC_FF_NAV_JOB_MATCH` | on | Nav link |
+| `NEXT_PUBLIC_FF_ANNOUNCEMENTS`, `NEXT_PUBLIC_FF_ANNOUNCEMENTS_EMAIL`, `NEXT_PUBLIC_FF_NAV_ANNOUNCEMENTS` | on | Email needs `CRON_SECRET` and `RESEND_API_KEY`; optional `ANNOUNCEMENT_EMAIL_CAP`; second cron `/api/cron/announcement-emails` in `vercel.json` |
 | `NEXT_PUBLIC_FF_ANALYTICS` | on | Growth funnel events and admin section |
 | `NEXT_PUBLIC_FF_DAILY_PRACTICE`, `NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS` | on | Reminders need `CRON_SECRET` and `RESEND_API_KEY` |
 | `NEXT_PUBLIC_FF_JOB_READY_*`, `NEXT_PUBLIC_FF_INTERVIEW_*` | on | Other defaults are on; see FEATURE_FLAGS.md |
