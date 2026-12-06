@@ -2,6 +2,7 @@ import nodemailer from "nodemailer";
 import { logger, logError } from "@/lib/logger";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { buildReminderEmail } from "@/lib/dailyPractice/reminderEmail";
+import type { AnnouncementEmailContent } from "@/lib/announcements/email";
 
 const DISPLAY_NAME = "Denotes App";
 
@@ -509,5 +510,11 @@ export async function sendInviteEmail(
 // Daily practice reminder. Carries List-Unsubscribe headers; the address is never in the subject or body.
 export async function sendPracticeReminderEmail(toEmail: string, unsubscribeToken: string): Promise<boolean> {
   const { subject, html, text, headers } = buildReminderEmail(unsubscribeToken);
+  return await sendEmail({ to: toEmail, subject, html, text, headers });
+}
+
+// Feature announcement. Content (with List-Unsubscribe headers) is built by lib/announcements/email.ts.
+export async function sendAnnouncementEmail(toEmail: string, content: AnnouncementEmailContent): Promise<boolean> {
+  const { subject, html, text, headers } = content;
   return await sendEmail({ to: toEmail, subject, html, text, headers });
 }

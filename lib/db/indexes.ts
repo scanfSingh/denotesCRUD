@@ -31,6 +31,9 @@ export const APP_INDEXES: IndexDef[] = [
   { collection: "dailyPracticeStreaks", keys: { lastDay: 1 } },
   { collection: "dailyPracticeReminders", keys: { userId: 1, day: 1 }, options: { unique: true } },
   { collection: "dailyPracticeReminders", keys: { createdAt: 1 }, options: { expireAfterSeconds: 30 * 24 * 60 * 60 } },
+  { collection: "announcements", keys: { status: 1, publishedAt: -1 } },
+  { collection: "announcements", keys: { "email.status": 1, status: 1 } },
+  { collection: "announcementEmails", keys: { announcementId: 1, userId: 1 }, options: { unique: true } },
   { collection: "analyticsEvents", keys: { userId: 1, name: 1 }, options: { unique: true } },
   { collection: "analyticsEvents", keys: { name: 1, createdAt: 1 } },
 ];

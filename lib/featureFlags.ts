@@ -160,6 +160,19 @@ export const featureFlags = {
     enabled: process.env.NEXT_PUBLIC_FF_JOB_MATCH !== "false",
   },
 
+  // Announcements ("What's new" bell, admin authoring, optional feature email)
+  announcements: {
+    /** "What's new" bell and panel, /admin/announcements, the unsubscribe
+     * route and the email cron. On by default; set the env var to "false" to
+     * turn it off. */
+    enabled: process.env.NEXT_PUBLIC_FF_ANNOUNCEMENTS !== "false",
+
+    /** Email opted-in users when an announcement is published. On by
+     * default; set the env var to "false" to turn it off. Needs
+     * announcements.enabled, CRON_SECRET and RESEND_API_KEY. */
+    email: process.env.NEXT_PUBLIC_FF_ANNOUNCEMENTS_EMAIL !== "false",
+  },
+
   // Analytics (server-side first-time funnel events, no PII)
   analytics: {
     /** Record funnel events and show the admin "Growth funnel" section. On
@@ -201,6 +214,9 @@ export const featureFlags = {
     jobMatch: process.env.NEXT_PUBLIC_FF_NAV_JOB_MATCH !== "false",
     
     
+    /** Show the "What's new" bell. Needs announcements.enabled. */
+    announcements: process.env.NEXT_PUBLIC_FF_NAV_ANNOUNCEMENTS !== "false",
+
     /** Show Profile link */
     profile: process.env.NEXT_PUBLIC_FF_NAV_PROFILE !== "false",
   },

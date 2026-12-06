@@ -109,6 +109,8 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 
 ### Job Match
 
+- `NEXT_PUBLIC_FF_ANNOUNCEMENTS` (`announcements.enabled`, default **on**; set to `"false"` to turn off): the "What's new" panel data, `/admin/announcements`, the feature-email unsubscribe route and the email cron.
+- `NEXT_PUBLIC_FF_ANNOUNCEMENTS_EMAIL` (`announcements.email`, default **on**; set to `"false"` to turn off): email opted-in, verified users when an announcement is published with the email box ticked. Requires `announcements.enabled`. Env vars: `CRON_SECRET` (required; the cron returns 401 without it) and `ANNOUNCEMENT_EMAIL_CAP` (optional, default 200, clamped to 1..1000, max emails per run). See EMAIL_SETUP.md.
 - `NEXT_PUBLIC_FF_JOB_MATCH` (`jobMatch.enabled`, default **on**; set to `"false"` to turn off): `/job-match` lets a signed-in user paste a job description (200 to 8000 characters) and get the role, level, matched skills, gaps and a short prep plan, one AI call per run through the `cv` daily limit and budget caps. "Add gaps as topics" creates up to 10 topics; "Start a mock interview for this role" (shown only with `interview.enabled`) links to `/mock-interview?role=...&skills=...`, which only prefills the setup form. Only the extracted summary is stored (one doc per user in `jobMatches`); the pasted text is never stored or logged. Needs `GEMINI_API_KEY` and/or `GROQ_API_KEY`. With the flag off the page shows a "turned off" message and the nav and home links disappear.
 
 ### Analytics
@@ -124,6 +126,7 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 | `NEXT_PUBLIC_FF_NAV_TOPICS` | `true` | Show Topics link in navigation |
 | `NEXT_PUBLIC_FF_NAV_AUDIO_NOTES` | `true` | Show Audio Notes link in navigation |
 | `NEXT_PUBLIC_FF_NAV_FRIENDS` | `true` | Show Friends link in navigation |
+| `NEXT_PUBLIC_FF_NAV_ANNOUNCEMENTS` | `true` | Show the "What's new" bell in navigation (also needs `announcements.enabled`) |
 | `NEXT_PUBLIC_FF_NAV_JOB_MATCH` | `true` | Show Job Match link in navigation (also needs `jobMatch.enabled`) |
 | `NEXT_PUBLIC_FF_NAV_PROFILE` | `true` | Show Profile link in navigation |
 

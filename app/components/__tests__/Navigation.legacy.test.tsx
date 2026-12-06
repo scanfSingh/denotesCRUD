@@ -8,6 +8,11 @@ jest.mock("next-auth/react", () => ({
 }));
 jest.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: jest.fn().mockResolvedValue(false) }));
+jest.mock("@/app/announcements-actions", () => ({
+  getWhatsNew: jest.fn().mockResolvedValue({ items: [], unreadCount: 0, featureEmails: true }),
+  markAnnouncementsRead: jest.fn().mockResolvedValue({ success: true, unreadCount: 0 }),
+  setFeatureEmailsPreference: jest.fn().mockResolvedValue({ success: true }),
+}));
 jest.mock("@/app/components/ThemeToggle", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/app/components/EmailVerificationBanner", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({

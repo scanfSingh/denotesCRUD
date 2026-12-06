@@ -49,6 +49,12 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M14.5 9.2C14.1 8.4 13.1 8 12 8c-1.4 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 3.9 0 1.1-1.1 1.9-2.5 1.9-1.1 0-2.1-.4-2.5-1.2M12 6v2M12 16v2" />
     </svg>
   ),
+  announcements: (
+    <svg {...ICON}>
+      <path d="M3 10v4a1 1 0 001 1h3l8 4V5L7 9H4a1 1 0 00-1 1z" />
+      <path d="M18.5 9a4 4 0 010 6" />
+    </svg>
+  ),
   knowledge: (
     <svg {...ICON}>
       <ellipse cx="12" cy="5.5" rx="8" ry="3" />
@@ -74,6 +80,7 @@ export default function AdminSidebar({ userCount, changedFlags }: AdminSidebarPr
     },
     { href: "/admin/knowledge", label: "Knowledge base", icon: ICONS.knowledge, exact: false, badge: null, badgeTone: "" },
     { href: "/admin/ai-spend", label: "AI spend", icon: ICONS.aiSpend, exact: false, badge: null, badgeTone: "" },
+    { href: "/admin/announcements", label: "Announcements", icon: ICONS.announcements, exact: false, badge: null, badgeTone: "" },
   ];
 
   return (
