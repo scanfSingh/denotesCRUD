@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getRagAdminStats, type RagAdminStats } from "@/app/rag-actions";
 import { changedCount } from "@/lib/admin/flags";
 import { formatJoined } from "@/lib/admin/users";
+import FunnelSection from "./components/FunnelSection";
 import { FOCUS } from "./components/ui";
-import { getAdminStatsCached, getAiSpendDashboardCached, getFlagDashboardCached } from "./data";
+import { getAdminStatsCached, getAiSpendDashboardCached, getFlagDashboardCached, getFunnelCached } from "./data";
 
 const CARD = "rounded-xl border border-slate-800 bg-slate-900 p-4";
 const LINK = `inline-flex min-h-11 items-center text-sm font-medium text-indigo-300 underline hover:text-indigo-100 ${FOCUS}`;
@@ -17,11 +18,12 @@ async function loadRag(): Promise<RagAdminStats | null> {
 }
 
 export default async function AdminOverviewPage() {
-  const [stats, flags, rag, aiSpend] = await Promise.all([
+  const [stats, flags, rag, aiSpend, funnel] = await Promise.all([
     getAdminStatsCached(),
     getFlagDashboardCached(),
     loadRag(),
     getAiSpendDashboardCached(),
+    getFunnelCached(),
   ]);
 
   return (
@@ -107,6 +109,8 @@ export default async function AdminOverviewPage() {
             Manage feature flags
           </Link>
         </section>
+
+        <FunnelSection funnel={funnel} />
       </div>
     </div>
   );

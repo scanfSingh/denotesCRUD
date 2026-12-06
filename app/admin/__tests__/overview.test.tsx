@@ -3,7 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 const mockStats = jest.fn();
 const mockFlags = jest.fn();
 const mockAiSpend = jest.fn();
+const mockFunnel = jest.fn();
 jest.mock("../data", () => ({
+  getFunnelCached: () => mockFunnel(),
   getAdminStatsCached: () => mockStats(),
   getFlagDashboardCached: () => mockFlags(),
   getAiSpendDashboardCached: () => mockAiSpend(),
@@ -30,6 +32,7 @@ const flag = (path: string, override: boolean | null) => ({
 });
 
 beforeEach(() => {
+  mockFunnel.mockResolvedValue({ enabled: false, windows: [] });
   mockStats.mockResolvedValue({
     totalUsers: 9,
     verifiedUsers: 5,

@@ -2,6 +2,7 @@
 
 import { getCurrentUserId, getTopics } from "./actions";
 import { logError } from "@/lib/logger";
+import { trackEvent } from "@/lib/analytics/events";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { featureFlags } from "@/lib/featureFlags";
@@ -106,6 +107,7 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
     const won = await completePracticeDay(userId, today, { answer: trimmed, ...scored });
     const doc = won?.doc ?? (await getPracticeDay(userId, today));
     if (!doc) return { success: false, error: "Could not save your answer. Please try again." };
+    void trackEvent(userId, "daily_practice_answered");
     return { success: true, view: await toView(doc, userId, today) };
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitActionResult(error);

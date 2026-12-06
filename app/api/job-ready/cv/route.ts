@@ -9,6 +9,7 @@ import { planCv } from "@/lib/jobReady/generation";
 import { startUpload } from "@/lib/jobReady/stateStore";
 import { isAiConfigured, isJobReadyEnabled, loadJobReadyView } from "@/lib/jobReady/view";
 import { logError } from "@/lib/logger";
+import { trackEvent } from "@/lib/analytics/events";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
@@ -102,6 +103,7 @@ export async function POST(request: NextRequest) {
       contentHash: resumeHash,
       source: "home",
     });
+    void trackEvent(userId, "cv_uploaded");
 
     if (!isAiConfigured()) {
       return NextResponse.json(

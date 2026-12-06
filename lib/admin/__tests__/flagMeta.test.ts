@@ -31,4 +31,13 @@ describe("flagMeta integrity", () => {
     expect(FLAG_META["interview.enabled"].label).toBe("Mock interviews");
     expect(FLAG_META["social.invites"].label).toBe("Friend invites");
   });
+
+  it("registers the growth flags, default on, with meta", () => {
+    const entries = listToggleableFlags();
+    for (const path of ["jobMatch.enabled", "analytics.enabled", "navigation.jobMatch"]) {
+      expect(entries.find((f) => f.path === path)?.envDefault).toBe(true);
+      expect(FLAG_META[path]).toBeDefined();
+    }
+    expect(FLAG_META["navigation.jobMatch"].needs).toEqual(["jobMatch.enabled"]);
+  });
 });

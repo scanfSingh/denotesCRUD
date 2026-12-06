@@ -153,6 +153,20 @@ export const featureFlags = {
     reminders: process.env.NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS !== "false",
   },
 
+  // Job match (paste a job description, compare with CV and topics)
+  jobMatch: {
+    /** /job-match page and its actions. On by default; set the env var to
+     * "false" to turn it off. Needs GEMINI_API_KEY and/or GROQ_API_KEY. */
+    enabled: process.env.NEXT_PUBLIC_FF_JOB_MATCH !== "false",
+  },
+
+  // Analytics (server-side first-time funnel events, no PII)
+  analytics: {
+    /** Record funnel events and show the admin "Growth funnel" section. On
+     * by default; set the env var to "false" to turn it off. */
+    enabled: process.env.NEXT_PUBLIC_FF_ANALYTICS !== "false",
+  },
+
   // UI Features
   ui: {
     /** Enable dark mode toggle */
@@ -182,6 +196,9 @@ export const featureFlags = {
 
     /** Show Friends link */
     friends: process.env.NEXT_PUBLIC_FF_NAV_FRIENDS !== "false",
+
+    /** Show Job Match link */
+    jobMatch: process.env.NEXT_PUBLIC_FF_NAV_JOB_MATCH !== "false",
     
     
     /** Show Profile link */

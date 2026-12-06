@@ -107,6 +107,14 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 - `NEXT_PUBLIC_FF_DAILY_PRACTICE` (`dailyPractice.enabled`, default **on**; set to `"false"` to turn off): a "Daily practice" card on the signed-in home with one question per IST day (from your CV topics, else your topics, else a general pool for your role), an AI score out of 10 and current and best streaks. Scoring goes through the `interview` daily AI limit and budget caps. Needs `GEMINI_API_KEY` and/or `GROQ_API_KEY`; does not require `interview.enabled`. Also toggleable from the admin flag dashboard.
 - `NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS` (`dailyPractice.reminders`, default **on**; set to `"false"` to turn off): the evening reminder email (cron) and the Profile "Daily practice reminders" toggle. Requires `dailyPractice.enabled`. Env vars: `CRON_SECRET` (required; the cron returns 401 without it) and `DAILY_PRACTICE_REMINDER_CAP` (optional, default 200, clamped to 1..1000, max emails per run). See EMAIL_SETUP.md.
 
+### Job Match
+
+- `NEXT_PUBLIC_FF_JOB_MATCH` (`jobMatch.enabled`, default **on**; set to `"false"` to turn off): `/job-match` lets a signed-in user paste a job description (200 to 8000 characters) and get the role, level, matched skills, gaps and a short prep plan, one AI call per run through the `cv` daily limit and budget caps. "Add gaps as topics" creates up to 10 topics; "Start a mock interview for this role" (shown only with `interview.enabled`) links to `/mock-interview?role=...&skills=...`, which only prefills the setup form. Only the extracted summary is stored (one doc per user in `jobMatches`); the pasted text is never stored or logged. Needs `GEMINI_API_KEY` and/or `GROQ_API_KEY`. With the flag off the page shows a "turned off" message and the nav and home links disappear.
+
+### Analytics
+
+- `NEXT_PUBLIC_FF_ANALYTICS` (`analytics.enabled`, default **on**; set to `"false"` to turn off): server-side first-time events `signup`, `cv_uploaded`, `report_card_shared` and `daily_practice_answered` in `analyticsEvents` (only `userId`, `name`, `createdAt`; no email, name, IP or free text), plus the admin overview "Growth funnel" (7 and 30 days). First interview started and completed are derived from `interviewSessions` at read time. With the flag off nothing is written and the section shows "Analytics is off".
+
 ### Navigation Features
 
 | Flag | Default | Description |
@@ -116,6 +124,7 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 | `NEXT_PUBLIC_FF_NAV_TOPICS` | `true` | Show Topics link in navigation |
 | `NEXT_PUBLIC_FF_NAV_AUDIO_NOTES` | `true` | Show Audio Notes link in navigation |
 | `NEXT_PUBLIC_FF_NAV_FRIENDS` | `true` | Show Friends link in navigation |
+| `NEXT_PUBLIC_FF_NAV_JOB_MATCH` | `true` | Show Job Match link in navigation (also needs `jobMatch.enabled`) |
 | `NEXT_PUBLIC_FF_NAV_PROFILE` | `true` | Show Profile link in navigation |
 
 ### Admin flag page

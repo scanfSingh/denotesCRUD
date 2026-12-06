@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
 import { deleteReportCardForUser } from "@/lib/reportCard/store";
+import { trackEvent } from "@/lib/analytics/events";
 
 // Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
 // Imports are lazy so a problem in the invite modules can never break module load of auth.
@@ -126,6 +127,7 @@ export const authOptions = {
               createdAt: new Date(),
             });
             user.id = result.insertedId.toString();
+            void trackEvent(user.id, "signup");
           };
 
           if (!existingUser) {

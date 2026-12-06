@@ -16,6 +16,7 @@ import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
+import { trackEvent } from "@/lib/analytics/events";
 import { createPendingFriendRequest } from "@/lib/friends/requests";
 import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
@@ -165,7 +166,8 @@ export async function registerUser(formData: FormData) {
       ...(pendingInviteHash ? { pendingInviteHash } : {}),
     };
 
-    await usersCollection.insertOne(newUser);
+    const inserted = await usersCollection.insertOne(newUser);
+    void trackEvent(inserted?.insertedId?.toString(), "signup");
     
     // Send verification email
     await sendVerificationEmail(

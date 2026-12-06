@@ -1,0 +1,55 @@
+/** Pure helpers for prefilling the mock-interview setup form from /job-match. */
+export const PREFILL_MAX_ROLE = 80;
+export const PREFILL_MAX_SKILLS = 12;
+export const PREFILL_MAX_SKILL = 40;
+
+export interface SetupPrefill {
+  role: string;
+  skills: string[];
+}
+
+function clean(value: string, max: number): string {
+  return value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+    .trim();
+}
+
+/** Reads `role` and `skills` (comma separated) from a query string. Never throws. */
+export function parseSetupPrefill(search: string | null | undefined): SetupPrefill {
+  const empty: SetupPrefill = { role: "", skills: [] };
+  if (typeof search !== "string" || !search) return empty;
+  try {
+    const params = new URLSearchParams(search.length > 4000 ? search.slice(0, 4000) : search);
+    const role = clean(params.get("role") ?? "", PREFILL_MAX_ROLE);
+    const skills: string[] = [];
+    const seen = new Set<string>();
+    for (const part of (params.get("skills") ?? "").split(",")) {
+      const skill = clean(part, PREFILL_MAX_SKILL);
+      const key = skill.toLowerCase();
+      if (!skill || seen.has(key)) continue;
+      seen.add(key);
+      skills.push(skill);
+      if (skills.length >= PREFILL_MAX_SKILLS) break;
+    }
+    return { role, skills };
+  } catch {
+    return empty;
+  }
+}
+
+export function buildInterviewHref(role: string, skills: string[]): string {
+  const params = new URLSearchParams();
+  const r = clean(role, PREFILL_MAX_ROLE);
+  if (r) params.set("role", r);
+  const s = skills
+    .map((x) => clean(x.replace(/,/g, " "), PREFILL_MAX_SKILL))
+    .filter(Boolean)
+    .slice(0, PREFILL_MAX_SKILLS);
+  if (s.length) params.set("skills", s.join(","));
+  const qs = params.toString();
+  return qs ? `/mock-interview?${qs}` : "/mock-interview";
+}

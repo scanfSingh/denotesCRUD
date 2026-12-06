@@ -5,6 +5,7 @@ import InterviewProgressWidget from "../InterviewProgressWidget";
 import ContinueList from "./ContinueList";
 import DailyPracticeCard from "./DailyPracticeCard";
 import GreetingRow from "./GreetingRow";
+import JobMatchCard from "./JobMatchCard";
 import JobReadyCard from "./JobReadyCard";
 import OpenTasksCard from "./OpenTasksCard";
 import SharedWithYou from "./SharedWithYou";
@@ -67,6 +68,8 @@ export default function SignedInHome({ name }: { name?: string | null }) {
           onTopicsChanged={reloadTopics}
         />
       )}
+
+      <JobMatchCard />
 
       <StatTiles
         topics={topics}

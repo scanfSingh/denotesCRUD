@@ -5,6 +5,7 @@ import { ObjectId } from "mongodb";
 import client from "@/lib/mongodb";
 import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
+import { trackEvent } from "@/lib/analytics/events";
 import { getCompletedSessionScores } from "@/lib/interview/store";
 import { countAnswerScoresForUser, getAnswerScoresForUser } from "@/lib/interview/answerScoreStore";
 import { getWeakThreshold } from "@/lib/interview/progress";
@@ -108,6 +109,7 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
     if (!snapshot) return { success: false, error: "Not job ready yet" };
 
     const { slug } = await upsertReportCard(userId, snapshot);
+    void trackEvent(userId, "report_card_shared");
     revalidatePath(`/u/${slug}`);
     return {
       success: true,

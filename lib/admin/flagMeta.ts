@@ -17,6 +17,8 @@ export const FLAG_GROUP_LABELS: Record<string, string> = {
   interview: "Interview",
   jobReady: "Job ready",
   dailyPractice: "Daily practice",
+  jobMatch: "Job match",
+  analytics: "Analytics",
   ui: "Interface",
   navigation: "Navigation",
 };
@@ -85,6 +87,9 @@ export const FLAG_META: Record<string, FlagMeta> = {
     needs: ["interview.enabled", "interview.progressTracking", "jobReady.cvOnboarding", "topics.enabled"],
   },
 
+  "jobMatch.enabled": { label: "Job match", needsEnv: "GEMINI_API_KEY or GROQ_API_KEY" },
+  "analytics.enabled": { label: "Growth analytics" },
+
   "ui.darkMode": { label: "Dark mode toggle" },
   "ui.apiStatusIndicator": { label: "API status indicator" },
 
@@ -94,5 +99,6 @@ export const FLAG_META: Record<string, FlagMeta> = {
   "navigation.audioNotes": { label: "Audio notes link" },
   "navigation.interview": { label: "Mock interview link" },
   "navigation.friends": { label: "Friends link" },
+  "navigation.jobMatch": { label: "Job match link", needs: ["jobMatch.enabled"] },
   "navigation.profile": { label: "Profile link" },
 };
