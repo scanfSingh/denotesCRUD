@@ -113,12 +113,6 @@ export const featureFlags = {
      * env var to "false" to turn it off (home then keeps its sparkline).
      * Needs interview.enabled and interview.progressTracking. */
     jobReadyVerdict: process.env.NEXT_PUBLIC_FF_INTERVIEW_JOB_READY_VERDICT !== "false",
-
-    /** Interview rounds (technical, behavioral, system design, HR), Practice
-     * vs Real mode with per-answer feedback and retry, and adaptive
-     * difficulty. On by default; set the env var to "false" to restore the
-     * single generic real interview. Needs interview.enabled. */
-    roundsPractice: process.env.NEXT_PUBLIC_FF_INTERVIEW_ROUNDS_PRACTICE !== "false",
   },
 
   // Job ready (CV onboarding: CV upload on home, topics generated from it)

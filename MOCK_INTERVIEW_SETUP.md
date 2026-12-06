@@ -301,31 +301,6 @@ value wins.
 - `NEXT_PUBLIC_*` flags are inlined at build time; restart/rebuild after
   changing the env var.
 
-## Rounds and practice mode (`interview.roundsPractice`)
-
-- **Round**: Technical, Behavioral, System design or HR. The round sets the
-  question style and the scoring rubric (technical: correctness/depth/clarity;
-  behavioral: STAR; system design: requirements/trade-offs/scale; HR:
-  clarity/confidence).
-- **Practice mode** (default): after each answer you see a score, what you
-  got right, what was missing and what a strong answer covers, and can
-  retry the question. The feedback and the next question come from ONE AI
-  call per answer; "Retry this question" costs one extra feedback-only call.
-  The next question is generated from your first attempt, so a better retry
-  does not regenerate it. Your best attempt's score is the one stored.
-- **Real interview**: no per-answer feedback, exactly as before.
-- **Adaptive difficulty**: after each answer the level goes up when the score
-  is 8 or more, down at 5 or less, else stays; "Starting level" is the first
-  level. In Practice mode the score is the one you see. In Real mode the same
-  AI call returns a hidden 1-10 score for your answer that only steers the
-  next level: it is never shown, never stored as an answer score and does not
-  feed the Job ready verdict. With adaptive off, no score is requested.
-- **Job ready**: practice sessions are stored and labelled in history but never
-  count towards the Job ready verdict, report card sessions, skills or
-  question count. Practice answer scores do feed per-topic stats and the
-  learning plan.
-- Sessions saved before this feature read as Technical / Real / not adaptive.
-
 ## Notes on deploying to Vercel
 
 - `app/api/interview/start/route.ts` runs on the **Node.js runtime**
