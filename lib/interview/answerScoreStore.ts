@@ -24,13 +24,8 @@ export interface InterviewAnswerScoreDoc {
   /** Optional plain-text feedback and tip (lowest-scoring answers only). */
   feedback?: string;
   tip?: string;
-  /** Missing reads as "real". */
-  mode?: "practice" | "real";
   createdAt: Date;
 }
-
-/** Matches real answers: mode "real" or missing (old rows). */
-const REAL_ONLY = { mode: { $ne: "practice" as const } };
 
 async function getCollection(): Promise<Collection<InterviewAnswerScoreDoc>> {
   const mongoClient = await client.connect();
@@ -43,8 +38,7 @@ async function getCollection(): Promise<Collection<InterviewAnswerScoreDoc>> {
 export async function saveAnswerScores(
   userId: string,
   sessionId: string,
-  scores: SanitizedAnswerScore[],
-  mode: "practice" | "real" = "real"
+  scores: SanitizedAnswerScore[]
 ): Promise<void> {
   if (scores.length === 0) return;
   const collection = await getCollection();
@@ -65,7 +59,6 @@ export async function saveAnswerScores(
             topic: s.topic,
             topicKey: s.topicKey,
             score: s.score,
-            mode,
             ...(s.feedback ? { feedback: s.feedback } : {}),
             ...(s.tip ? { tip: s.tip } : {}),
             createdAt: now,
@@ -92,27 +85,20 @@ export async function getAnswerScoresForSession(
 /** The user's most recent answer scores, newest first. */
 export async function getAnswerScoresForUser(
   userId: string,
-  limit = 200,
-  options: { realOnly?: boolean } = {}
+  limit = 200
 ): Promise<InterviewAnswerScoreDoc[]> {
   const collection = await getCollection();
   return collection
-    .find({ userId: new ObjectId(userId), ...(options.realOnly ? REAL_ONLY : {}) })
+    .find({ userId: new ObjectId(userId) })
     .sort({ createdAt: -1 })
     .limit(limit)
     .toArray();
 }
 
 /** Number of answered questions for the user (count only, no text). */
-export async function countAnswerScoresForUser(
-  userId: string,
-  options: { realOnly?: boolean } = {}
-): Promise<number> {
+export async function countAnswerScoresForUser(userId: string): Promise<number> {
   const collection = await getCollection();
-  return collection.countDocuments({
-    userId: new ObjectId(userId),
-    ...(options.realOnly ? REAL_ONLY : {}),
-  });
+  return collection.countDocuments({ userId: new ObjectId(userId) });
 }
 
 /** The user's answers for one topic key, lowest score first. */

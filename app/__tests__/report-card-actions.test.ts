@@ -22,9 +22,7 @@ import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { getCurrentUserId } from "../actions";
 import { getCompletedSessionScores } from "@/lib/interview/store";
-import { countAnswerScoresForUser, getAnswerScoresForUser } from "@/lib/interview/answerScoreStore";
-import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
-import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
+import { countAnswerScoresForUser } from "@/lib/interview/answerScoreStore";
 import { isReportCardEnabled } from "@/lib/reportCard/enabled";
 import { deactivateReportCard, getMyReportCard, upsertReportCard } from "@/lib/reportCard/store";
 import { getMyReportCardState, shareReportCard, stopSharingReportCard } from "../report-card-actions";
@@ -70,19 +68,6 @@ describe("shareReportCard", () => {
     expect(JSON.stringify(res)).not.toContain(UID);
     expect(mock(upsertReportCard).mock.calls[0][1]).toMatchObject({ displayName: "Ada Lovelace", questionsCount: 10 });
     expect(revalidatePath).toHaveBeenCalledWith("/u/ada-lovelace-abc");
-  });
-});
-
-describe("practice answers are excluded from report card inputs", () => {
-  it("counts and reads only real-mode answers", async () => {
-    mock(isInterviewFeedbackEnabled).mockReturnValue(true);
-    mock(listCvTopicsForMatching).mockResolvedValue([]);
-    mock(getAnswerScoresForUser).mockResolvedValue([]);
-    mock(getCompletedSessionScores).mockResolvedValue(sessions([8, 8, 9, 9, 8]));
-    await shareReportCard(input);
-    expect(countAnswerScoresForUser).toHaveBeenCalledWith(UID, { realOnly: true });
-    expect(getAnswerScoresForUser).toHaveBeenCalledWith(UID, 200, { realOnly: true });
-    mock(isInterviewFeedbackEnabled).mockReturnValue(false);
   });
 });
 

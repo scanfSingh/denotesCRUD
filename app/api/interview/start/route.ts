@@ -12,8 +12,6 @@ import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
-import { featureFlags } from "@/lib/featureFlags";
-import { parseAdaptive, parseMode, parseRound, DEFAULT_MODE, DEFAULT_ROUND } from "@/lib/interview/rounds";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -25,10 +23,7 @@ const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
  * POST /api/interview/start
  * multipart/form-data: resume (File, optional), skills (comma-separated
  * string), role (string), difficulty ("easy" | "medium" | "hard"),
- * duration ("30" | "60" | "90", minutes), and with interview.roundsPractice
- * on: round ("technical" | "behavioral" | "system-design" | "hr"),
- * mode ("practice" | "real"), adaptive ("true" | "false"). Unknown values
- * fall back to technical / real / false; with the flag off they are ignored.
+ * duration ("30" | "60" | "90", minutes)
  *
  * A plain route rather than a server action because it needs to accept
  * a file upload - parses the resume, kicks off the interview with the
@@ -73,11 +68,6 @@ export async function POST(request: NextRequest) {
     )
       ? (durationParsed as InterviewDurationMinutes)
       : 30;
-
-    const roundsOn = featureFlags.interview.roundsPractice;
-    const round = roundsOn ? parseRound(formData.get("round")) : DEFAULT_ROUND;
-    const mode = roundsOn ? parseMode(formData.get("mode")) : DEFAULT_MODE;
-    const adaptive = roundsOn ? parseAdaptive(formData.get("adaptive")) : false;
 
     let resumeText: string;
     let resumeFileName: string;
@@ -130,7 +120,6 @@ export async function POST(request: NextRequest) {
         role,
         difficulty,
         turns: [],
-        ...(roundsOn ? { round, mode, adaptive } : {}),
         ...(cvTopicTitles.length > 0 ? { cvTopics: cvTopicTitles } : {}),
       },
       false
@@ -149,7 +138,6 @@ export async function POST(request: NextRequest) {
       difficulty,
       durationMinutes,
       firstQuestion,
-      ...(roundsOn ? { round, mode, adaptive } : {}),
       ...(cvTopicTitles.length > 0 ? { cvTopicTitles } : {}),
     });
 
@@ -159,7 +147,6 @@ export async function POST(request: NextRequest) {
       durationMinutes: doc.durationMinutes,
       startedAt: doc.createdAt.toISOString(),
       resumeFileName,
-      ...(roundsOn ? { round, mode, adaptive, level: difficulty } : {}),
       ...(withCvTopics ? { resumeSource, cvTopicCount: cvTopicTitles.length } : {}),
     });
   } catch (error) {
