@@ -58,6 +58,9 @@ export default function Navigation() {
     if (navFlags.interview && featureFlags.interview.enabled) {
       links.push({ href: "/mock-interview", label: "Mock Interview", icon: "🎯" });
     }
+    if (navFlags.jobMatch && featureFlags.jobMatch?.enabled) {
+      links.push({ href: "/job-match", label: "Job Match", icon: "📋" });
+    }
 
     return links;
   }, [navFlags]);

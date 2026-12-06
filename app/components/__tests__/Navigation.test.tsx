@@ -78,4 +78,9 @@ describe("Navigation", () => {
     expect(svg).toHaveAttribute("width", "32");
     expect(brand).toHaveTextContent("denotes");
   });
+
+  it("shows a Job Match link to /job-match when the flags are on", () => {
+    render(<Navigation />);
+    expect(screen.getAllByRole("link", { name: /job match/i })[0]).toHaveAttribute("href", "/job-match");
+  });
 });

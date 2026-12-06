@@ -13,6 +13,7 @@ import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
 import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import CvBanner from "./CvBanner";
+import { parseSetupPrefill } from "@/lib/interview/setupPrefill";
 import {
   submitInterviewAnswer,
   endInterviewEarly,
@@ -200,6 +201,13 @@ export default function MockInterviewPage() {
     if (tab === "progress" && showProgress) setActiveTab("progress");
     else if (tab === "learningPlan" && showLearningPlan) setActiveTab("learningPlan");
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Setup prefill: /mock-interview?role=...&skills=a,b (from /job-match). Read once on load.
+  useEffect(() => {
+    const prefill = parseSetupPrefill(window.location.search);
+    if (prefill.role) setRole(prefill.role);
+    if (prefill.skills.length > 0) setSkills(prefill.skills.join(", "));
   }, []);
 
   useEffect(() => {
