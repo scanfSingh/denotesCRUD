@@ -42,3 +42,6 @@ Branch: feature/interview-rounds-practice-mode
 
 ## Known issues
 None blocking. Minor: design.md retains a contradictory sentence about next level using best score (noted previously; non-blocking).
+
+## Reverted (6 Dec 2026)
+Reverted from `main` at the owner's request after glitches were reported in the mock interview in production. The code changes from PR #39 were rolled back; this spec is kept as the record. Re-landing needs a new change that first reproduces and fixes the reported glitches.
