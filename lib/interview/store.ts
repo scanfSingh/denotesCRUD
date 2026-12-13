@@ -6,6 +6,13 @@
 import { ObjectId, type Collection } from "mongodb";
 import client from "@/lib/mongodb";
 import type { InterviewTurn } from "./generator";
+import {
+  normalizeSessionSettings,
+  type AnswerFeedback,
+  type InterviewLevel,
+  type InterviewMode,
+  type InterviewRound,
+} from "./rounds";
 
 const COLLECTION = "interviewSessions";
 
@@ -37,6 +44,10 @@ export interface InterviewSessionDoc {
   endedWithoutAnswers?: boolean;
   /** CV topic titles in play for this session (titles only, max 12). */
   cvTopicTitles?: string[];
+  /** Missing on old sessions: read as technical / real / non-adaptive (see normalizeSessionSettings). */
+  round?: InterviewRound;
+  mode?: InterviewMode;
+  adaptive?: boolean;
 }
 
 async function getCollection(): Promise<Collection<InterviewSessionDoc>> {
@@ -54,6 +65,9 @@ export async function createInterviewSession(input: {
   durationMinutes: InterviewDurationMinutes;
   firstQuestion: string;
   cvTopicTitles?: string[];
+  round?: InterviewRound;
+  mode?: InterviewMode;
+  adaptive?: boolean;
 }): Promise<InterviewSessionDoc & { _id: ObjectId }> {
   const collection = await getCollection();
   const now = new Date();
@@ -66,7 +80,15 @@ export async function createInterviewSession(input: {
     difficulty: input.difficulty,
     durationMinutes: input.durationMinutes,
     status: "in_progress",
-    turns: [{ question: input.firstQuestion }],
+    turns: [
+      {
+        question: input.firstQuestion,
+        ...(input.adaptive ? { level: input.difficulty } : {}),
+      },
+    ],
+    ...(input.round ? { round: input.round } : {}),
+    ...(input.mode ? { mode: input.mode } : {}),
+    ...(input.adaptive !== undefined ? { adaptive: input.adaptive } : {}),
     ...(input.cvTopicTitles && input.cvTopicTitles.length > 0
       ? { cvTopicTitles: input.cvTopicTitles }
       : {}),
@@ -98,11 +120,58 @@ export async function getInterviewSession(
   return doc as (InterviewSessionDoc & { _id: ObjectId }) | null;
 }
 
-export async function appendQuestion(sessionId: string, question: string): Promise<void> {
+export async function appendQuestion(
+  sessionId: string,
+  question: string,
+  level?: InterviewLevel
+): Promise<void> {
   const collection = await getCollection();
   await collection.updateOne(
     { _id: new ObjectId(sessionId) },
-    { $push: { turns: { question } }, $set: { updatedAt: new Date() } }
+    {
+      $push: { turns: { question, ...(level ? { level } : {}) } },
+      $set: { updatedAt: new Date() },
+    }
+  );
+}
+
+/** Records practice feedback for a turn (null = unavailable) and its attempt count. */
+export async function recordTurnFeedback(
+  sessionId: string,
+  turnIndex: number,
+  feedback: AnswerFeedback | null,
+  attempts: number
+): Promise<void> {
+  const collection = await getCollection();
+  await collection.updateOne(
+    { _id: new ObjectId(sessionId) },
+    {
+      $set: {
+        [`turns.${turnIndex}.feedback`]: feedback,
+        [`turns.${turnIndex}.attempts`]: attempts,
+        updatedAt: new Date(),
+      },
+    }
+  );
+}
+
+/** Sets the turn's best score; `answer` replaces the stored answer when given (new best attempt). */
+export async function setTurnBest(
+  sessionId: string,
+  turnIndex: number,
+  bestScore: number,
+  answer?: string
+): Promise<void> {
+  const collection = await getCollection();
+  await collection.updateOne(
+    { _id: new ObjectId(sessionId) },
+    {
+      $set: {
+        [`turns.${turnIndex}.bestScore`]: bestScore,
+        ...(answer !== undefined ? { [`turns.${turnIndex}.answer`]: answer } : {}),
+        updatedAt: new Date(),
+      },
+    }
   );
 }
 
@@ -203,6 +272,8 @@ export interface CompletedSessionScore {
   difficulty: string;
   score: number;
   completedAt: Date;
+  /** Practice sessions never count towards the Job ready verdict. */
+  mode?: InterviewMode;
 }
 
 /** Score-only view of a user's completed sessions with feedback, most
@@ -227,6 +298,7 @@ export async function getCompletedSessionScores(
       difficulty: d.difficulty,
       score: d.feedback.score,
       completedAt: d.completedAt ?? d.updatedAt,
+      mode: normalizeSessionSettings(d).mode,
     });
   }
   return out;
