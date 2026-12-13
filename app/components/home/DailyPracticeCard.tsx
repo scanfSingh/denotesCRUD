@@ -19,7 +19,8 @@ export default function DailyPracticeCard() {
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"type" | "speak">("type");
   const [trimmed, setTrimmed] = useState(false);
-  const voiceOn = Boolean(flags.dailyPractice?.voice && flags.audioNotes?.enabled);
+  // Browser speech recognition only (no server call), so this does not depend on audioNotes.
+  const voiceOn = Boolean(flags.dailyPractice?.voice);
   const speaking = voiceOn && mode === "speak";
 
   useEffect(() => {
