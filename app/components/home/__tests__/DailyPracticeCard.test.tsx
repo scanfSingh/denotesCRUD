@@ -176,10 +176,10 @@ describe("DailyPracticeCard", () => {
       await speak();
       expect(screen.getByTestId("recorder").closest("form")).toBeNull();
     });
-    it("hides the toggle when voice or audioNotes is off and typing works", async () => {
+    it("hides the toggle when voice is off and typing works", async () => {
       for (const f of [
         { dailyPractice: { enabled: true, reminders: true, voice: false }, audioNotes: { enabled: true } },
-        { dailyPractice: { enabled: true, reminders: true, voice: true }, audioNotes: { enabled: false } },
+        { dailyPractice: { enabled: true, reminders: true, voice: false }, audioNotes: { enabled: false } },
       ]) {
         flags = f;
         const { unmount } = render(<DailyPracticeCard />);
@@ -189,6 +189,12 @@ describe("DailyPracticeCard", () => {
         expect(box().value).toBe("typed");
         unmount();
       }
+    });
+    it("shows the toggle when voice is on even if audioNotes is off", async () => {
+      flags = { dailyPractice: { enabled: true, reminders: true, voice: true }, audioNotes: { enabled: false } };
+      render(<DailyPracticeCard />);
+      await screen.findByText("Explain Redis");
+      expect(screen.getByRole("group", { name: "Answer mode" })).toBeTruthy();
     });
   });
 });

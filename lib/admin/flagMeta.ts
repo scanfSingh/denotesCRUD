@@ -76,7 +76,7 @@ export const FLAG_META: Record<string, FlagMeta> = {
   },
   "dailyPractice.voice": {
     label: "Voice answers",
-    needs: ["dailyPractice.enabled", "audioNotes.enabled"],
+    needs: ["dailyPractice.enabled"],
   },
 
   "jobReady.cvOnboarding": {
