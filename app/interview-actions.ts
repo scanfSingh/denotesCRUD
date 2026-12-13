@@ -36,6 +36,7 @@ import {
 import { countAnsweredTurns, isValidSessionId, toInterviewDetail } from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
 import { featureFlags } from "@/lib/featureFlags";
+import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { sanitizeAnswerScores } from "@/lib/interview/progress";
 import { saveAnswerScores } from "@/lib/interview/answerScoreStore";
 import { appendInterviewFeedback } from "@/lib/jobReady/feedbackStore";
@@ -88,8 +89,11 @@ async function appendFeedbackToCvTopics(userId: string, sessionId: string): Prom
 }
 
 /** Round/mode/adaptive of a session; forced to the defaults while the flag is off. */
-function sessionSettings(doc: Pick<InterviewSessionDoc, "round" | "mode" | "adaptive">): SessionSettings {
-  if (!featureFlags.interview.roundsPractice) {
+function sessionSettings(
+  doc: Pick<InterviewSessionDoc, "round" | "mode" | "adaptive">,
+  roundsOn: boolean
+): SessionSettings {
+  if (!roundsOn) {
     return { round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false };
   }
   return normalizeSessionSettings(doc);
@@ -127,7 +131,8 @@ export async function submitInterviewAnswer(
     if (!doc) return { success: false, error: "Interview not found" };
     if (doc.status === "completed") return { success: false, error: "This interview already ended" };
 
-    const settings = sessionSettings(doc);
+    const roundsOn = await isRoundsPracticeEnabled();
+    const settings = sessionSettings(doc, roundsOn);
     const practice = settings.mode === "practice";
     const lastTurn = doc.turns[doc.turns.length - 1];
     const currentLevel: InterviewLevel = parseLevel(lastTurn?.level) ?? doc.difficulty;
@@ -152,7 +157,7 @@ export async function submitInterviewAnswer(
         difficulty: settings.adaptive ? currentLevel : doc.difficulty,
         turns,
         cvTopics: doc.cvTopicTitles,
-        ...(featureFlags.interview.roundsPractice ? settings : {}),
+        ...(roundsOn ? settings : {}),
       },
       isFinal
     );
@@ -241,7 +246,10 @@ export async function retryInterviewAnswer(
     const doc = await getInterviewSession(sessionId, userId);
     if (!doc) return { success: false, error: "Interview not found" };
     if (doc.status === "completed") return { success: false, error: "This interview already ended" };
-    if (sessionSettings(doc).mode !== "practice") {
+    if (doc.status !== "in_progress") return { success: false, error: "This interview already ended" };
+    if (isInterviewTimeUp(doc)) return { success: false, error: "Time is up" };
+    const settings = sessionSettings(doc, await isRoundsPracticeEnabled());
+    if (settings.mode !== "practice") {
       return { success: false, error: "Retry is only available in practice mode" };
     }
 
@@ -255,7 +263,7 @@ export async function retryInterviewAnswer(
 
     await enforceAiUse(userId, "interview");
 
-    const { feedback } = await generateAnswerFeedback(target.question, trimmed, sessionSettings(doc).round);
+    const { feedback } = await generateAnswerFeedback(target.question, trimmed, settings.round);
     const attempts = (target.attempts ?? 1) + 1;
     const previousBest = typeof target.bestScore === "number" ? target.bestScore : null;
 
@@ -309,6 +317,8 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
       return { success: true, noAnswers: true };
     }
     await enforceAiUse(userId, "interview");
+    const roundsOn = await isRoundsPracticeEnabled();
+    const endSettings = sessionSettings(doc, roundsOn);
     const result = await generateInterviewTurn(
       {
         resumeText: doc.resumeText,
@@ -317,7 +327,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
         difficulty: doc.difficulty,
         turns: answeredTurns,
         cvTopics: doc.cvTopicTitles,
-        ...(featureFlags.interview.roundsPractice ? sessionSettings(doc) : {}),
+        ...(roundsOn ? endSettings : {}),
       },
       true
     );
@@ -334,7 +344,7 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
 
     await completeInterviewSession(sessionId, feedback);
     if (result.type === "feedback") {
-      await persistAnswerScores(userId, sessionId, result.answerScores, answeredTurns, sessionSettings(doc).mode);
+      await persistAnswerScores(userId, sessionId, result.answerScores, answeredTurns, endSettings.mode);
       await appendFeedbackToCvTopics(userId, sessionId);
     }
     return { success: true, feedback };

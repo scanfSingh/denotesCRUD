@@ -144,7 +144,7 @@ export async function recordTurnFeedback(
 ): Promise<void> {
   const collection = await getCollection();
   await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
+    { _id: new ObjectId(sessionId), status: "in_progress" },
     {
       $set: {
         [`turns.${turnIndex}.feedback`]: feedback,
@@ -164,7 +164,7 @@ export async function setTurnBest(
 ): Promise<void> {
   const collection = await getCollection();
   await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
+    { _id: new ObjectId(sessionId), status: "in_progress" },
     {
       $set: {
         [`turns.${turnIndex}.bestScore`]: bestScore,

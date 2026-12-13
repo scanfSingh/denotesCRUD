@@ -12,7 +12,7 @@ import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
-import { featureFlags } from "@/lib/featureFlags";
+import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { parseAdaptive, parseMode, parseRound, DEFAULT_MODE, DEFAULT_ROUND } from "@/lib/interview/rounds";
 
 export const runtime = "nodejs";
@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       ? (durationParsed as InterviewDurationMinutes)
       : 30;
 
-    const roundsOn = featureFlags.interview.roundsPractice;
+    const roundsOn = await isRoundsPracticeEnabled();
     const round = roundsOn ? parseRound(formData.get("round")) : DEFAULT_ROUND;
     const mode = roundsOn ? parseMode(formData.get("mode")) : DEFAULT_MODE;
     const adaptive = roundsOn ? parseAdaptive(formData.get("adaptive")) : false;

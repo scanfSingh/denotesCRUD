@@ -77,8 +77,10 @@ export default function AudioRecorder({
   
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
+    mountedRef.current = true;
     // Check if SpeechRecognition is supported
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     
@@ -127,7 +129,7 @@ export default function AudioRecorder({
       
       recognition.onend = () => {
         // If still supposed to be recording, restart
-        if (isRecording) {
+        if (mountedRef.current && isRecording) {
           try {
             recognition.start();
           } catch (e) {
@@ -142,9 +144,25 @@ export default function AudioRecorder({
     }
 
     return () => {
-      // Cleanup on unmount
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
+      // Cleanup on unmount: detach handlers first so a late onend can't
+      // restart the mic, then stop and abort to release it.
+      mountedRef.current = false;
+      const recognition = recognitionRef.current;
+      if (recognition) {
+        recognition.onend = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        try {
+          recognition.stop();
+        } catch {
+          // Already stopped
+        }
+        try {
+          recognition.abort();
+        } catch {
+          // Already aborted
+        }
+        recognitionRef.current = null;
       }
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -156,7 +174,7 @@ export default function AudioRecorder({
   useEffect(() => {
     if (recognitionRef.current) {
       recognitionRef.current.onend = () => {
-        if (isRecording) {
+        if (mountedRef.current && isRecording) {
           try {
             recognitionRef.current?.start();
           } catch (e) {

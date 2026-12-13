@@ -1,19 +1,19 @@
 # Tasks: interview-rounds-reland
 
 ## Implementation Checklist
-- [ ] T1 `lib/featureFlags.ts`: default `interview.roundsPractice` OFF (`=== "true"`); update any fixtures/tests that assumed default on.
-- [ ] T2 `lib/interview/store.ts`: add `status: "in_progress"` to the filters of `recordTurnFeedback` and `setTurnBest` (defect 3b).
-- [ ] T3 `lib/interview/generator.ts`: add `SAFE_FALLBACK_QUESTION` and `extractQuestion`; make `parseResult` never return raw `cleaned` as the question (defect 4).
-- [ ] T4 `app/api/interview/start/route.ts`: resolve rounds flag with `getFeatureFlags()` (try/catch fallback to static flag) (defect 1a).
-- [ ] T5 `app/interview-actions.ts`: resolve the flag via `getFeatureFlags()` in submit/retry/end/other readers of `sessionSettings`; keep exports async-only (defect 1b).
-- [ ] T6 `app/interview-actions.ts` `retryInterviewAnswer`: refuse when status != in_progress or `isInterviewTimeUp(doc)` before `enforceAiUse` (defect 3a).
-- [ ] T7 `app/components/AudioRecorder.tsx`: mountedRef, null handlers, `stop()` + `abort()` on unmount, guard restarts (defect 5).
-- [ ] T8 `app/mock-interview/AnswerFeedbackPanel.tsx`: focusable heading focused on mount, `showBest` gating, optional error text (defects 7b, 8, 2b).
-- [ ] T9 `app/mock-interview/page.tsx`: setSession fallback to defaults (defect 1c).
-- [ ] T10 `app/mock-interview/page.tsx`: "Back to feedback" button and return-to-panel-with-error on retry failure (defect 2).
-- [ ] T11 `app/mock-interview/page.tsx`: replace last answered turn's answer when retry becomes the new best (defect 6).
-- [ ] T12 `app/mock-interview/page.tsx`: focus textarea after Retry; track retry count so best score shows only after a retry (defects 7a, 8).
-- [ ] T13 `app/mock-interview/page.tsx`: history detail shows "Best: N / 10" per practice turn (defect 9).
+- [x] T1 `lib/featureFlags.ts`: default `interview.roundsPractice` OFF (`=== "true"`); update any fixtures/tests that assumed default on.
+- [x] T2 `lib/interview/store.ts`: add `status: "in_progress"` to the filters of `recordTurnFeedback` and `setTurnBest` (defect 3b).
+- [x] T3 `lib/interview/generator.ts`: add `SAFE_FALLBACK_QUESTION` and `extractQuestion`; make `parseResult` never return raw `cleaned` as the question (defect 4).
+- [x] T4 `app/api/interview/start/route.ts`: resolve rounds flag with `getFeatureFlags()` (try/catch fallback to static flag) (defect 1a).
+- [x] T5 `app/interview-actions.ts`: resolve the flag via `getFeatureFlags()` in submit/retry/end/other readers of `sessionSettings`; keep exports async-only (defect 1b).
+- [x] T6 `app/interview-actions.ts` `retryInterviewAnswer`: refuse when status != in_progress or `isInterviewTimeUp(doc)` before `enforceAiUse` (defect 3a).
+- [x] T7 `app/components/AudioRecorder.tsx`: mountedRef, null handlers, `stop()` + `abort()` on unmount, guard restarts (defect 5).
+- [x] T8 `app/mock-interview/AnswerFeedbackPanel.tsx`: focusable heading focused on mount, `showBest` gating, optional error text (defects 7b, 8, 2b).
+- [x] T9 `app/mock-interview/page.tsx`: setSession fallback to defaults (defect 1c).
+- [x] T10 `app/mock-interview/page.tsx`: "Back to feedback" button and return-to-panel-with-error on retry failure (defect 2).
+- [x] T11 `app/mock-interview/page.tsx`: replace last answered turn's answer when retry becomes the new best (defect 6).
+- [x] T12 `app/mock-interview/page.tsx`: focus textarea after Retry; track retry count so best score shows only after a retry (defects 7a, 8).
+- [x] T13 `app/mock-interview/page.tsx`: history detail shows "Best: N / 10" per practice turn (defect 9).
 - [ ] T14 Tests per `test.md` (new and updated; never weaken existing assertions).
 - [ ] T15 Docs: FEATURE_FLAGS.md, MOCK_INTERVIEW_SETUP.md, PRODUCTION_CHECKLIST.md (default OFF, enable via /admin/flags, stale DB value check).
 

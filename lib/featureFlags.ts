@@ -116,9 +116,9 @@ export const featureFlags = {
 
     /** Interview rounds (technical, behavioral, system design, HR), Practice
      * vs Real mode with per-answer feedback and retry, and adaptive
-     * difficulty. On by default; set the env var to "false" to restore the
-     * single generic real interview. Needs interview.enabled. */
-    roundsPractice: process.env.NEXT_PUBLIC_FF_INTERVIEW_ROUNDS_PRACTICE !== "false",
+     * difficulty. Off by default; set the env var to "true" (or enable it in
+     * /admin/flags) to turn it on. Needs interview.enabled. */
+    roundsPractice: process.env.NEXT_PUBLIC_FF_INTERVIEW_ROUNDS_PRACTICE === "true",
   },
 
   // Job ready (CV onboarding: CV upload on home, topics generated from it)

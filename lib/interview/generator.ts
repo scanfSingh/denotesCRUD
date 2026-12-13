@@ -206,6 +206,29 @@ function sanitizeScore(value: unknown): number | null {
   return Number.isFinite(n) && n >= 1 && n <= 10 ? Math.round(n) : null;
 }
 
+export const SAFE_FALLBACK_QUESTION = "Can you tell me about a project you're proud of?";
+
+const MAX_EXTRACTED_QUESTION = 500;
+
+/**
+ * Pulls a `"question": "..."` string out of malformed/truncated JSON.
+ * Never returns raw model text: falls back to a safe generic question.
+ */
+export function extractQuestion(cleaned: string): string {
+  const match = /"question"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(cleaned);
+  if (match) {
+    let text: string | null = null;
+    try {
+      text = JSON.parse(`"${match[1]}"`) as string;
+    } catch {
+      text = null;
+    }
+    const trimmed = text?.trim();
+    if (trimmed && trimmed.length <= MAX_EXTRACTED_QUESTION) return trimmed;
+  }
+  return SAFE_FALLBACK_QUESTION;
+}
+
 function parseResult(raw: string, expectFeedback = false, expectScore = false): InterviewResult {
   // Models occasionally wrap JSON in ```json fences despite instructions -
   // strip those before parsing rather than failing outright.
@@ -214,11 +237,11 @@ function parseResult(raw: string, expectFeedback = false, expectScore = false): 
   try {
     data = JSON.parse(cleaned);
   } catch {
-    // Fall back to treating the raw text as a question so a slightly
-    // malformed response doesn't just break the interview.
+    // Malformed response: recover a quoted question if there is one, else a
+    // safe generic question - never the raw model text.
     return {
       type: "question",
-      question: cleaned || "Can you tell me about a project you're proud of?",
+      question: extractQuestion(cleaned),
       ...(expectFeedback ? { feedback: null } : {}),
       ...(expectScore ? { lastScore: null } : {}),
     };
@@ -237,7 +260,10 @@ function parseResult(raw: string, expectFeedback = false, expectScore = false): 
   }
   return {
     type: "question",
-    question: String(obj?.question || cleaned),
+    question:
+      typeof obj?.question === "string" && obj.question.trim()
+        ? obj.question
+        : SAFE_FALLBACK_QUESTION,
     ...(expectFeedback ? { feedback: sanitizeAnswerFeedback(obj?.feedback) } : {}),
     ...(expectScore ? { lastScore: sanitizeScore(obj?.lastScore) } : {}),
   };

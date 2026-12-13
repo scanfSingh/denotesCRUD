@@ -225,6 +225,8 @@ export default function MockInterviewPage() {
     feedback: AnswerFeedback | null;
     heldQuestion: string;
     bestScore: number | null;
+    /** Number of retries done for this answer (best score shows only after one). */
+    retryCount: number;
     level?: InterviewLevel;
     trend?: LevelTrend;
     nextLevel?: InterviewLevel;
@@ -297,6 +299,11 @@ export default function MockInterviewPage() {
   useEffect(() => {
     if (phase === "interview") answerRef.current?.focus();
   }, [phase, turns.length]);
+
+  // After "Retry this question" the answer box replaces the feedback panel: focus it.
+  useEffect(() => {
+    if (retrying) answerRef.current?.focus();
+  }, [retrying]);
 
   // Countdown ticks every second while the interview is live, and
   // auto-ends it the moment time runs out - the server enforces the
@@ -395,9 +402,14 @@ export default function MockInterviewPage() {
 
       setSessionId(data.sessionId);
       setTurns([{ question: data.question }]);
+      // A server that returned no settings is authoritative: use the defaults, not the picker values.
       setSession(
         roundsOn
-          ? { round: parseRound(data.round ?? round), mode: parseMode(data.mode ?? mode), adaptive: Boolean(data.adaptive ?? adaptive) }
+          ? {
+              round: parseRound(data.round ?? DEFAULT_ROUND),
+              mode: parseMode(data.mode ?? DEFAULT_MODE),
+              adaptive: Boolean(data.adaptive ?? false),
+            }
           : { round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false }
       );
       setCurrentLevel((data.level as InterviewLevel) ?? difficulty);
@@ -441,17 +453,35 @@ export default function MockInterviewPage() {
       if (retrying) {
         const retry = await retryInterviewAnswer(sessionId, trimmed);
         if (!retry.success) {
+          // Return to the feedback panel; the error shows above it.
           setInterviewError(retry.error);
+          setRetrying(false);
           return;
         }
         setAnswer("");
         setRetrying(false);
+        const prevBest = practiceFb?.bestScore ?? null;
+        // The server keeps the best attempt's answer; mirror that in the chat.
+        if (
+          retry.feedback &&
+          retry.bestScore !== null &&
+          retry.feedback.score === retry.bestScore &&
+          (prevBest === null || retry.bestScore > prevBest)
+        ) {
+          setTurns((prev) => {
+            if (prev.length === 0) return prev;
+            const next = [...prev];
+            next[next.length - 1] = { ...next[next.length - 1], answer: trimmed };
+            return next;
+          });
+        }
         setPracticeFb((prev) =>
           prev
             ? {
                 ...prev,
                 feedback: retry.feedback ?? prev.feedback,
                 bestScore: retry.bestScore,
+                retryCount: prev.retryCount + 1,
               }
             : prev
         );
@@ -479,6 +509,7 @@ export default function MockInterviewPage() {
           feedback: result.feedback,
           heldQuestion: result.question,
           bestScore: result.feedback ? result.feedback.score : null,
+          retryCount: 0,
           level: result.level,
           trend: result.levelTrend,
           nextLevel: result.nextLevel,
@@ -492,6 +523,7 @@ export default function MockInterviewPage() {
       }
     } catch (err) {
       setInterviewError(err instanceof Error ? err.message : "Something went wrong");
+      if (retrying) setRetrying(false);
     } finally {
       setPendingAnswer(null);
       setSubmitting(false);
@@ -506,6 +538,12 @@ export default function MockInterviewPage() {
     setRetrying(false);
     setInterviewError(null);
     setTurns((prev) => [...prev, { question: held }]);
+  }
+
+  function handleBackToFeedback() {
+    setRetrying(false);
+    setAnswer("");
+    setInterviewError(null);
   }
 
   function handleRetryQuestion() {
@@ -989,6 +1027,7 @@ export default function MockInterviewPage() {
                 <AnswerFeedbackPanel
                   feedback={practiceFb.feedback}
                   bestScore={practiceFb.feedback ? practiceFb.bestScore : null}
+                  showBest={practiceFb.retryCount > 0}
                   busy={submitting}
                   onRetry={handleRetryQuestion}
                   onNext={handleNextQuestion}
@@ -996,7 +1035,17 @@ export default function MockInterviewPage() {
               ) : (
               <form onSubmit={handleSubmitAnswer} className="border-t border-white/[0.06] px-5 py-3 space-y-3">
                 {retrying && (
-                  <p className="text-xs text-purple-300">Retrying the previous question. Your best attempt is the one that counts.</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-xs text-purple-300">Retrying the previous question. Your best attempt is the one that counts.</p>
+                    <button
+                      type="button"
+                      onClick={handleBackToFeedback}
+                      disabled={submitting}
+                      className="min-h-11 rounded-lg border border-white/[0.15] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50"
+                    >
+                      Back to feedback
+                    </button>
+                  </div>
                 )}
                 <div className="flex items-center gap-2">
                   <button
@@ -1274,6 +1323,9 @@ export default function MockInterviewPage() {
                           {t.answer}
                         </div>
                       </div>
+                    )}
+                    {roundsOn && detail.mode === "practice" && typeof t.bestScore === "number" && (
+                      <p className="text-right text-xs text-slate-400">Best: {t.bestScore} / 10</p>
                     )}
                   </div>
                 ))}
