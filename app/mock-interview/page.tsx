@@ -14,8 +14,26 @@ import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import CvBanner from "./CvBanner";
 import { parseSetupPrefill } from "@/lib/interview/setupPrefill";
+import RoundModePicker from "./RoundModePicker";
+import AnswerFeedbackPanel from "./AnswerFeedbackPanel";
+import {
+  DEFAULT_MODE,
+  DEFAULT_ROUND,
+  DEFAULT_SETUP_MODE,
+  ROUNDS,
+  buildStartLabel,
+  formatRoundModeLabel,
+  parseMode,
+  parseRound,
+  type AnswerFeedback,
+  type InterviewLevel,
+  type InterviewMode,
+  type InterviewRound,
+  type LevelTrend,
+} from "@/lib/interview/rounds";
 import {
   submitInterviewAnswer,
+  retryInterviewAnswer,
   endInterviewEarly,
   getMyInterviewSessions,
   getMyInterviewDetail,
@@ -138,6 +156,11 @@ export default function MockInterviewPage() {
   const [skills, setSkills] = useState("");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [duration, setDuration] = useState<Duration>(30);
+  // Rounds / practice mode (interview.roundsPractice). Off when the flag is missing.
+  const roundsOn = Boolean(interview.roundsPractice);
+  const [round, setRound] = useState<InterviewRound>(DEFAULT_ROUND);
+  const [mode, setMode] = useState<InterviewMode>(DEFAULT_SETUP_MODE);
+  const [adaptive, setAdaptive] = useState(true);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [starting, setStarting] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -188,6 +211,28 @@ export default function MockInterviewPage() {
   const autoEndedRef = useRef(false);
   // Always points at the latest handleEnd so the timer effect never calls a stale closure.
   const endRef = useRef<(auto: boolean) => void>(() => {});
+
+  // Settings of the running session, as confirmed by the server.
+  const [session, setSession] = useState<{ round: InterviewRound; mode: InterviewMode; adaptive: boolean }>({
+    round: DEFAULT_ROUND,
+    mode: DEFAULT_MODE,
+    adaptive: false,
+  });
+  const [currentLevel, setCurrentLevel] = useState<InterviewLevel>("medium");
+  // Practice mode: feedback on the answer just given. The next question is
+  // already generated (same AI call) but held back until "Next question".
+  const [practiceFb, setPracticeFb] = useState<{
+    feedback: AnswerFeedback | null;
+    heldQuestion: string;
+    bestScore: number | null;
+    /** Number of retries done for this answer (best score shows only after one). */
+    retryCount: number;
+    level?: InterviewLevel;
+    trend?: LevelTrend;
+    nextLevel?: InterviewLevel;
+  } | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const practiceActive = roundsOn && session.mode === "practice";
 
   // Feedback
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -254,6 +299,11 @@ export default function MockInterviewPage() {
   useEffect(() => {
     if (phase === "interview") answerRef.current?.focus();
   }, [phase, turns.length]);
+
+  // After "Retry this question" the answer box replaces the feedback panel: focus it.
+  useEffect(() => {
+    if (retrying) answerRef.current?.focus();
+  }, [retrying]);
 
   // Countdown ticks every second while the interview is live, and
   // auto-ends it the moment time runs out - the server enforces the
@@ -340,6 +390,11 @@ export default function MockInterviewPage() {
       formData.append("role", role || "Software Engineer");
       formData.append("difficulty", difficulty);
       formData.append("duration", String(duration));
+      if (roundsOn) {
+        formData.append("round", round);
+        formData.append("mode", mode);
+        formData.append("adaptive", String(adaptive));
+      }
 
       const res = await fetch("/api/interview/start", { method: "POST", body: formData });
       const data = await res.json();
@@ -347,6 +402,19 @@ export default function MockInterviewPage() {
 
       setSessionId(data.sessionId);
       setTurns([{ question: data.question }]);
+      // A server that returned no settings is authoritative: use the defaults, not the picker values.
+      setSession(
+        roundsOn
+          ? {
+              round: parseRound(data.round ?? DEFAULT_ROUND),
+              mode: parseMode(data.mode ?? DEFAULT_MODE),
+              adaptive: Boolean(data.adaptive ?? false),
+            }
+          : { round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false }
+      );
+      setCurrentLevel((data.level as InterviewLevel) ?? difficulty);
+      setPracticeFb(null);
+      setRetrying(false);
       autoEndedRef.current = false;
       setDeadline(new Date(data.startedAt).getTime() + data.durationMinutes * 60_000);
       if (data.resumeFileName) {
@@ -382,6 +450,44 @@ export default function MockInterviewPage() {
     if (videoOn) cancelVoice();
 
     try {
+      if (retrying) {
+        const retry = await retryInterviewAnswer(sessionId, trimmed);
+        if (!retry.success) {
+          // Return to the feedback panel; the error shows above it.
+          setInterviewError(retry.error);
+          setRetrying(false);
+          return;
+        }
+        setAnswer("");
+        setRetrying(false);
+        const prevBest = practiceFb?.bestScore ?? null;
+        // The server keeps the best attempt's answer; mirror that in the chat.
+        if (
+          retry.feedback &&
+          retry.bestScore !== null &&
+          retry.feedback.score === retry.bestScore &&
+          (prevBest === null || retry.bestScore > prevBest)
+        ) {
+          setTurns((prev) => {
+            if (prev.length === 0) return prev;
+            const next = [...prev];
+            next[next.length - 1] = { ...next[next.length - 1], answer: trimmed };
+            return next;
+          });
+        }
+        setPracticeFb((prev) =>
+          prev
+            ? {
+                ...prev,
+                feedback: retry.feedback ?? prev.feedback,
+                bestScore: retry.bestScore,
+                retryCount: prev.retryCount + 1,
+              }
+            : prev
+        );
+        if (!retry.feedback) setInterviewError("Feedback unavailable for this attempt. Your earlier result is kept.");
+        return;
+      }
       const result = await submitInterviewAnswer(sessionId, trimmed);
       if (!result.success) {
         setInterviewError(result.error);
@@ -390,8 +496,24 @@ export default function MockInterviewPage() {
       setAnswer("");
       if (result.done) {
         setFeedback(result.feedback);
+        setPracticeFb(null);
         setPhase("feedback");
         setActiveTab("report");
+      } else if (practiceActive && result.feedback !== undefined) {
+        setTurns((prev) => {
+          const next = [...prev];
+          next[next.length - 1] = { ...next[next.length - 1], answer: trimmed };
+          return next;
+        });
+        setPracticeFb({
+          feedback: result.feedback,
+          heldQuestion: result.question,
+          bestScore: result.feedback ? result.feedback.score : null,
+          retryCount: 0,
+          level: result.level,
+          trend: result.levelTrend,
+          nextLevel: result.nextLevel,
+        });
       } else {
         setTurns((prev) => {
           const next = [...prev];
@@ -401,10 +523,33 @@ export default function MockInterviewPage() {
       }
     } catch (err) {
       setInterviewError(err instanceof Error ? err.message : "Something went wrong");
+      if (retrying) setRetrying(false);
     } finally {
       setPendingAnswer(null);
       setSubmitting(false);
     }
+  }
+
+  function handleNextQuestion() {
+    if (!practiceFb) return;
+    const held = practiceFb.heldQuestion;
+    if (practiceFb.nextLevel) setCurrentLevel(practiceFb.nextLevel);
+    setPracticeFb(null);
+    setRetrying(false);
+    setInterviewError(null);
+    setTurns((prev) => [...prev, { question: held }]);
+  }
+
+  function handleBackToFeedback() {
+    setRetrying(false);
+    setAnswer("");
+    setInterviewError(null);
+  }
+
+  function handleRetryQuestion() {
+    setInterviewError(null);
+    setAnswer("");
+    setRetrying(true);
   }
 
   function handleSubmitAnswer(e: React.FormEvent) {
@@ -493,6 +638,8 @@ export default function MockInterviewPage() {
     setFeedback(null);
     setDetail(null);
     setPendingAnswer(null);
+    setPracticeFb(null);
+    setRetrying(false);
     setShowEndConfirm(false);
     setSubmitting(false);
     setNotice(null);
@@ -655,8 +802,14 @@ export default function MockInterviewPage() {
                   </p>
                 </div>
 
+                {roundsOn && (
+                  <RoundModePicker round={round} mode={mode} onRoundChange={setRound} onModeChange={setMode} />
+                )}
+
                 <div role="group" aria-labelledby="difficulty-label">
-                  <p id="difficulty-label" className="block text-sm font-medium text-white mb-1.5">Difficulty</p>
+                  <p id="difficulty-label" className="block text-sm font-medium text-white mb-1.5">
+                    {roundsOn ? "Starting level" : "Difficulty"}
+                  </p>
                   <div className="flex gap-2">
                     {(["easy", "medium", "hard"] as const).map((d) => (
                       <button
@@ -676,6 +829,21 @@ export default function MockInterviewPage() {
                     ))}
                   </div>
                 </div>
+
+                {roundsOn && (
+                  <label className="flex min-h-11 items-center gap-2 text-sm text-white">
+                    <input
+                      type="checkbox"
+                      checked={adaptive}
+                      onChange={(e) => setAdaptive(e.target.checked)}
+                      className="h-4 w-4 accent-purple-600"
+                    />
+                    <span>
+                      Adapt difficulty to my answers{" "}
+                      <span className="text-xs text-slate-400">(harder after strong answers, easier after weak ones)</span>
+                    </span>
+                  </label>
+                )}
 
                 <div role="group" aria-labelledby="duration-label">
                   <p id="duration-label" className="block text-sm font-medium text-white mb-1.5">Duration</p>
@@ -715,7 +883,11 @@ export default function MockInterviewPage() {
                   disabled={starting}
                   className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors disabled:opacity-50"
                 >
-                  {starting ? "Analysing your resume…" : "Start interview"}
+                  {starting
+                    ? "Analysing your resume…"
+                    : roundsOn
+                      ? buildStartLabel(round, mode, duration)
+                      : "Start interview"}
                 </button>
               </form>
 
@@ -727,6 +899,17 @@ export default function MockInterviewPage() {
               <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-purple-600 to-indigo-600">
                 <div className="flex items-center gap-3">
                   <p className="text-sm font-semibold text-white">Question {turns.length}</p>
+                  {practiceActive && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 text-purple-100">
+                      {ROUNDS[session.round].label} · Practice mode
+                    </span>
+                  )}
+                  {practiceActive && session.adaptive && (
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 text-purple-100 capitalize">
+                      Level: {practiceFb?.level ?? currentLevel}
+                      {practiceFb?.trend ? ` -> next one ${practiceFb.trend}` : ""}
+                    </span>
+                  )}
                   {remainingSeconds !== null && (
                     <span
                       role="timer"
@@ -840,7 +1023,30 @@ export default function MockInterviewPage() {
                 {interviewError && <p className="text-xs text-red-400">{interviewError}</p>}
               </div>
 
+              {practiceFb && !retrying ? (
+                <AnswerFeedbackPanel
+                  feedback={practiceFb.feedback}
+                  bestScore={practiceFb.feedback ? practiceFb.bestScore : null}
+                  showBest={practiceFb.retryCount > 0}
+                  busy={submitting}
+                  onRetry={handleRetryQuestion}
+                  onNext={handleNextQuestion}
+                />
+              ) : (
               <form onSubmit={handleSubmitAnswer} className="border-t border-white/[0.06] px-5 py-3 space-y-3">
+                {retrying && (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <p className="text-xs text-purple-300">Retrying the previous question. Your best attempt is the one that counts.</p>
+                    <button
+                      type="button"
+                      onClick={handleBackToFeedback}
+                      disabled={submitting}
+                      className="min-h-11 rounded-lg border border-white/[0.15] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50"
+                    >
+                      Back to feedback
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -907,6 +1113,7 @@ export default function MockInterviewPage() {
                   </button>
                 </div>
               </form>
+              )}
             </div>
           )}
 
@@ -943,7 +1150,7 @@ export default function MockInterviewPage() {
                         <div>
                           <p className="text-sm text-white">{s.role}</p>
                           <p className="text-xs text-slate-500 capitalize">
-                            {s.difficulty} · {s.durationMinutes} min · {new Date(s.createdAt).toLocaleDateString()}
+                            {roundsOn && <>{formatRoundModeLabel(s.round, s.mode)} · </>}{s.difficulty} · {s.durationMinutes} min · {new Date(s.createdAt).toLocaleDateString()}
                           </p>
                         </div>
                       );
@@ -1094,7 +1301,7 @@ export default function MockInterviewPage() {
                 <div>
                   <p className="text-sm font-semibold text-white">{detail.role}</p>
                   <p className="text-xs text-slate-500 capitalize">
-                    {detail.difficulty} · {detail.durationMinutes} min · {new Date(detail.createdAt).toLocaleDateString()}
+                    {roundsOn && <>{formatRoundModeLabel(detail.round, detail.mode)} · </>}{detail.difficulty} · {detail.durationMinutes} min · {new Date(detail.createdAt).toLocaleDateString()}
                   </p>
                 </div>
                 <span className="text-2xl font-bold text-purple-300 tabular-nums">{detail.feedback.score}/10</span>
@@ -1116,6 +1323,9 @@ export default function MockInterviewPage() {
                           {t.answer}
                         </div>
                       </div>
+                    )}
+                    {roundsOn && detail.mode === "practice" && typeof t.bestScore === "number" && (
+                      <p className="text-right text-xs text-slate-400">Best: {t.bestScore} / 10</p>
                     )}
                   </div>
                 ))}
