@@ -31,4 +31,25 @@ describe("AnswerFeedbackPanel", () => {
     expect(screen.queryByRole("button", { name: "Retry this question" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next question" })).toBeInTheDocument();
   });
+
+  it("focuses the heading (tabIndex -1) when mounted", () => {
+    render(<AnswerFeedbackPanel feedback={fb} onRetry={jest.fn()} onNext={jest.fn()} />);
+    const heading = screen.getByRole("heading", { name: "Feedback on this answer" });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heading).toHaveFocus();
+  });
+
+  it("shows the best score only when showBest and a score are given", () => {
+    const { rerender } = render(
+      <AnswerFeedbackPanel feedback={fb} bestScore={7} showBest={false} onRetry={jest.fn()} onNext={jest.fn()} />
+    );
+    expect(screen.queryByText(/Best score so far/)).not.toBeInTheDocument();
+    rerender(<AnswerFeedbackPanel feedback={fb} bestScore={8} showBest onRetry={jest.fn()} onNext={jest.fn()} />);
+    expect(screen.getByText("Best score so far: 8 / 10")).toBeInTheDocument();
+  });
+
+  it("renders an optional error as an alert", () => {
+    render(<AnswerFeedbackPanel feedback={fb} error="Time is up" onRetry={jest.fn()} onNext={jest.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Time is up");
+  });
 });

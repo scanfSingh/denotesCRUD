@@ -14,8 +14,8 @@
 - [x] T11 `app/mock-interview/page.tsx`: replace last answered turn's answer when retry becomes the new best (defect 6).
 - [x] T12 `app/mock-interview/page.tsx`: focus textarea after Retry; track retry count so best score shows only after a retry (defects 7a, 8).
 - [x] T13 `app/mock-interview/page.tsx`: history detail shows "Best: N / 10" per practice turn (defect 9).
-- [ ] T14 Tests per `test.md` (new and updated; never weaken existing assertions).
-- [ ] T15 Docs: FEATURE_FLAGS.md, MOCK_INTERVIEW_SETUP.md, PRODUCTION_CHECKLIST.md (default OFF, enable via /admin/flags, stale DB value check).
+- [x] T14 Tests per `test.md` (new and updated; never weaken existing assertions).
+- [x] T15 Docs: FEATURE_FLAGS.md, MOCK_INTERVIEW_SETUP.md, PRODUCTION_CHECKLIST.md (default OFF, enable via /admin/flags, stale DB value check).
 
 ## Notes
 - Order: T1-T3 (lib) -> T4-T6 (server) -> T7 -> T8 -> T9-T13 (page) -> T14 -> T15.

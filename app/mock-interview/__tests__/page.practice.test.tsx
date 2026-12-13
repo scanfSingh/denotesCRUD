@@ -207,3 +207,141 @@ describe("history labels", () => {
     expect(await screen.findByText(/Behavioral · Practice/)).toBeInTheDocument();
   });
 });
+
+describe("reland fixes", () => {
+  async function startPractice(over: Record<string, unknown> = {}) {
+    if (Object.keys(over).length) {
+      fetchMock.mockImplementation(async (url: string) =>
+        url === "/api/interview/start" ? startResponse(over) : { ok: false, json: async () => null }
+      );
+    }
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.click(screen.getByRole("button", { name: /^Start technical practice/ }));
+    await screen.findByText("First question");
+    return user;
+  }
+  async function answerOnce(user: ReturnType<typeof userEvent.setup>, text = "first") {
+    await user.type(screen.getByLabelText("Your answer"), text);
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    await screen.findByRole("region", { name: "Feedback on this answer" });
+  }
+
+  it("falls back to defaults when the start response lacks round/mode/adaptive", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/interview/start"
+        ? { ok: true, json: async () => ({ sessionId: "s1", question: "First question", startedAt: new Date().toISOString(), durationMinutes: 30 }) }
+        : { ok: false, json: async () => null }
+    );
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question" });
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.click(screen.getByRole("button", { name: /^Start technical practice/ }));
+    await screen.findByText("First question");
+    expect(screen.queryByText(/Practice mode/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Your answer"), "x");
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    expect(await screen.findByText("Second question")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Feedback on this answer" })).not.toBeInTheDocument();
+  });
+
+  it("Back to feedback returns to the panel without calling retry", async () => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question", feedback: fb });
+    const user = await startPractice();
+    await answerOnce(user);
+    await user.click(screen.getByRole("button", { name: "Retry this question" }));
+    expect(screen.getByLabelText("Your answer")).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Back to feedback" }));
+    expect(screen.getByRole("region", { name: "Feedback on this answer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next question" })).toBeInTheDocument();
+    expect(a.retryInterviewAnswer).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["returns an error", () => a.retryInterviewAnswer.mockResolvedValue({ success: false, error: "Time is up" })],
+    ["rejects", () => a.retryInterviewAnswer.mockRejectedValue(new Error("Time is up"))],
+  ])("retry that %s returns to the panel with the error", async (_n, setup) => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question", feedback: fb });
+    setup();
+    const user = await startPractice();
+    await answerOnce(user);
+    await user.click(screen.getByRole("button", { name: "Retry this question" }));
+    await user.type(screen.getByLabelText("Your answer"), "again");
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    expect(await screen.findByText("Time is up")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Feedback on this answer" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next question" }));
+    expect(screen.getByText("Second question")).toBeInTheDocument();
+  });
+
+  it("shows Best score only after a retry", async () => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question", feedback: fb });
+    a.retryInterviewAnswer.mockResolvedValue({ success: true, feedback: { ...fb, score: 6 }, bestScore: 8 });
+    const user = await startPractice();
+    await answerOnce(user);
+    expect(screen.queryByText(/Best score so far/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry this question" }));
+    await user.type(screen.getByLabelText("Your answer"), "again");
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    expect(await screen.findByText("Best score so far: 8 / 10")).toBeInTheDocument();
+  });
+
+  it("replaces the shown answer only when the retry becomes the new best", async () => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question", feedback: fb });
+    a.retryInterviewAnswer
+      .mockResolvedValueOnce({ success: true, feedback: { ...fb, score: 5 }, bestScore: 8 })
+      .mockResolvedValueOnce({ success: true, feedback: { ...fb, score: 9 }, bestScore: 9 });
+    const user = await startPractice();
+    await answerOnce(user, "original answer");
+    await user.click(screen.getByRole("button", { name: "Retry this question" }));
+    await user.type(screen.getByLabelText("Your answer"), "worse answer");
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    await screen.findByText("Best score so far: 8 / 10");
+    expect(screen.getByText("original answer")).toBeInTheDocument();
+    expect(screen.queryByText("worse answer")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Retry this question" }));
+    await user.type(screen.getByLabelText("Your answer"), "best answer");
+    await user.click(screen.getByRole("button", { name: "Submit answer" }));
+    await screen.findByText("Best score so far: 9 / 10");
+    expect(screen.getByText("best answer")).toBeInTheDocument();
+    expect(screen.queryByText("original answer")).not.toBeInTheDocument();
+  });
+
+  it("history detail shows Best: N / 10 for practice turns only", async () => {
+    a.getMyInterviewSessions.mockResolvedValue([
+      { id: "x1", role: "Dev", difficulty: "easy", durationMinutes: 30, status: "completed", score: 7, createdAt: new Date().toISOString(), round: "technical", mode: "practice" },
+    ]);
+    a.getMyInterviewDetail.mockResolvedValue({
+      id: "x1", role: "Dev", difficulty: "easy", durationMinutes: 30, createdAt: "2025-01-01T00:00:00Z",
+      round: "technical", mode: "practice",
+      feedback: { summary: "Fine", strengths: [], improvements: [], score: 7 },
+      turns: [{ question: "Q1", answer: "A1", bestScore: 8 }, { question: "Q2", answer: "A2" }],
+    });
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    await user.click(await screen.findByRole("button", { name: /dev/i }));
+    expect(await screen.findByText("Best: 8 / 10")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Best: /)).toHaveLength(1);
+  });
+
+  it("history detail shows no Best line for real sessions", async () => {
+    a.getMyInterviewSessions.mockResolvedValue([
+      { id: "x1", role: "Dev", difficulty: "easy", durationMinutes: 30, status: "completed", score: 7, createdAt: new Date().toISOString(), round: "technical", mode: "real" },
+    ]);
+    a.getMyInterviewDetail.mockResolvedValue({
+      id: "x1", role: "Dev", difficulty: "easy", durationMinutes: 30, createdAt: "2025-01-01T00:00:00Z",
+      round: "technical", mode: "real",
+      feedback: { summary: "Fine", strengths: [], improvements: [], score: 7 },
+      turns: [{ question: "Q1", answer: "A1", bestScore: 8 }],
+    });
+    const user = userEvent.setup();
+    render(<MockInterviewPage />);
+    await user.click(screen.getByRole("tab", { name: "Report" }));
+    await user.click(await screen.findByRole("button", { name: /dev/i }));
+    await screen.findByText("Fine");
+    expect(screen.queryByText(/^Best: /)).not.toBeInTheDocument();
+  });
+});

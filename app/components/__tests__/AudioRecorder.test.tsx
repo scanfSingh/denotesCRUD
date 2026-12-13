@@ -50,3 +50,43 @@ describe("AudioRecorder disabled prop", () => {
     expect(screen.getByTitle("Start Recording")).toBeDisabled();
   });
 });
+
+describe("AudioRecorder unmount teardown", () => {
+  it("nulls handlers, stops and aborts, and never restarts after unmount", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<AudioRecorder onTranscriptionComplete={jest.fn()} />);
+    await user.click(screen.getByTitle("Start Recording"));
+    const rec = FakeRecognition.instance;
+    const onendBefore = rec.onend as (() => void) | null;
+    expect(onendBefore).toBeTruthy();
+    rec.start.mockClear();
+    unmount();
+    expect(rec.onend).toBeNull();
+    expect(rec.onresult).toBeNull();
+    expect(rec.onerror).toBeNull();
+    expect(rec.stop).toHaveBeenCalled();
+    expect(rec.abort).toHaveBeenCalled();
+    // A late end event from the browser must not restart the mic.
+    onendBefore?.();
+    expect(rec.start).not.toHaveBeenCalled();
+  });
+
+  it("leaves the recognition stopped when the consumer switches to typing", async () => {
+    const user = userEvent.setup();
+    function Host() {
+      const [speak, setSpeak] = React.useState(true);
+      return (
+        <>
+          <button onClick={() => setSpeak(false)}>Type</button>
+          {speak && <AudioRecorder onTranscriptionComplete={jest.fn()} />}
+        </>
+      );
+    }
+    render(<Host />);
+    await user.click(screen.getByTitle("Start Recording"));
+    const rec = FakeRecognition.instance;
+    await user.click(screen.getByText("Type"));
+    expect(rec.stop).toHaveBeenCalled();
+    expect(rec.abort).toHaveBeenCalled();
+  });
+});

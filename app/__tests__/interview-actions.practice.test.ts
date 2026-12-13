@@ -18,6 +18,8 @@ jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn
 jest.mock("@/lib/featureFlags", () => ({
   featureFlags: { interview: { progressTracking: true, roundsPractice: true } },
 }));
+const mockGetFeatureFlags = jest.fn();
+jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockGetFeatureFlags() }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));
 jest.mock("@/lib/aiLimits/guard", () => ({
@@ -66,6 +68,10 @@ function doc(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   jest.clearAllMocks();
   flags.interview.roundsPractice = true;
+  // Resolved (DB) flags follow the static ones unless a test overrides them.
+  mockGetFeatureFlags.mockImplementation(async () => ({
+    interview: { roundsPractice: flags.interview.roundsPractice },
+  }));
   getCurrentUserId.mockResolvedValue("user1");
   enforce.mockResolvedValue({ exempt: true });
   store.isInterviewTimeUp.mockReturnValue(false);
@@ -150,6 +156,34 @@ describe("submitInterviewAnswer practice", () => {
   });
 });
 
+describe("resolved (DB) flag in actions", () => {
+  it("practice behaviour follows the DB flag, not the static one", async () => {
+    flags.interview.roundsPractice = false;
+    mockGetFeatureFlags.mockResolvedValue({ interview: { roundsPractice: true } });
+    store.getInterviewSession.mockResolvedValue(doc());
+    genTurn.mockResolvedValue({ type: "question", question: "Q2", feedback: fb(9) });
+    const res = await submitInterviewAnswer(ID, "a");
+    expect(res).toMatchObject({ success: true, feedback: fb(9) });
+  });
+
+  it("DB off forces the real-mode shape even when the static flag is on", async () => {
+    mockGetFeatureFlags.mockResolvedValue({ interview: { roundsPractice: false } });
+    store.getInterviewSession.mockResolvedValue(doc());
+    genTurn.mockResolvedValue({ type: "question", question: "Q2" });
+    const res = await submitInterviewAnswer(ID, "a");
+    expect(res).toEqual({ success: true, done: false, question: "Q2" });
+  });
+
+  it("falls back to the static flag when the DB read rejects", async () => {
+    flags.interview.roundsPractice = false;
+    mockGetFeatureFlags.mockRejectedValue(new Error("db down"));
+    store.getInterviewSession.mockResolvedValue(doc());
+    genTurn.mockResolvedValue({ type: "question", question: "Q2" });
+    const res = await submitInterviewAnswer(ID, "a");
+    expect(res).toEqual({ success: true, done: false, question: "Q2" });
+  });
+});
+
 describe("retryInterviewAnswer", () => {
   const answered = (over: Record<string, unknown> = {}) =>
     doc({ turns: [{ question: "Q1", answer: "A1", bestScore: 6, attempts: 1 }, { question: "Q2" }], ...over });
@@ -188,6 +222,25 @@ describe("retryInterviewAnswer", () => {
     const res = await retryInterviewAnswer(ID, "x");
     expect(res).toEqual({ success: true, feedback: null, bestScore: 6 });
     expect(store.recordTurnFeedback).not.toHaveBeenCalled();
+  });
+
+  it("refuses a time-up session before any AI call or write", async () => {
+    store.getInterviewSession.mockResolvedValue(answered());
+    store.isInterviewTimeUp.mockReturnValue(true);
+    const res = await retryInterviewAnswer(ID, "x");
+    expect(res).toEqual({ success: false, error: "Time is up" });
+    expect(enforce).not.toHaveBeenCalled();
+    expect(genFb).not.toHaveBeenCalled();
+    expect(store.recordTurnFeedback).not.toHaveBeenCalled();
+    expect(store.setTurnBest).not.toHaveBeenCalled();
+  });
+
+  it("refuses a completed session with the ended error and no AI call", async () => {
+    store.getInterviewSession.mockResolvedValue(answered({ status: "completed" }));
+    const res = await retryInterviewAnswer(ID, "x");
+    expect(res).toEqual({ success: false, error: "This interview already ended" });
+    expect(enforce).not.toHaveBeenCalled();
+    expect(genFb).not.toHaveBeenCalled();
   });
 
   it("rejects real mode and completed sessions without an AI call", async () => {

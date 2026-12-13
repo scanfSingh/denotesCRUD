@@ -303,6 +303,12 @@ value wins.
 
 ## Rounds and practice mode (`interview.roundsPractice`)
 
+- **Off by default.** Enable it at /admin/flags (or set
+  `NEXT_PUBLIC_FF_INTERVIEW_ROUNDS_PRACTICE=true` and rebuild). The start
+  route and server actions use the same admin-set value as the page. A
+  value already stored in the database wins over the env default, so check
+  /admin/flags after deploying.
+
 - **Round**: Technical, Behavioral, System design or HR. The round sets the
   question style and the scoring rubric (technical: correctness/depth/clarity;
   behavioral: STAR; system design: requirements/trade-offs/scale; HR:
