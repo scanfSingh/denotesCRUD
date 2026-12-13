@@ -6,6 +6,21 @@ let flags: Record<string, Record<string, boolean>>;
 jest.mock("../../FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: jest.fn(), submitDailyPractice: jest.fn() }));
 
+let recorderProps: { disabled?: boolean } = {};
+jest.mock("../../AudioRecorder", () => ({
+  __esModule: true,
+  default: (props: { onTranscriptionComplete: (t: string) => void; onError?: (m: string) => void; disabled?: boolean }) => {
+    recorderProps = props;
+    return (
+      <div data-testid="recorder">
+        <button onClick={() => props.onTranscriptionComplete("hello")}>say hello</button>
+        <button onClick={() => props.onTranscriptionComplete("y".repeat(50))}>say long</button>
+        <button onClick={() => props.onError?.("Mic denied")}>fail mic</button>
+      </div>
+    );
+  },
+}));
+
 const get = getTodayPractice as jest.Mock;
 const submit = submitDailyPractice as jest.Mock;
 const view = { day: "2026-12-05", question: "Explain Redis", topic: "Redis", status: "assigned", current: 2, best: 5 };
@@ -58,5 +73,122 @@ describe("DailyPracticeCard", () => {
     await screen.findByText("Explain Redis");
     expect(container.innerHTML).not.toContain("bg-gradient");
     expect(screen.getByRole("button", { name: "Submit answer" }).className).toContain("min-h-[44px]");
+  });
+
+  describe("voice", () => {
+    const voiceFlags = () => ({ dailyPractice: { enabled: true, reminders: true, voice: true }, audioNotes: { enabled: true } });
+    const box = () => screen.getByLabelText("Your answer") as HTMLTextAreaElement;
+    const speak = async () => {
+      render(<DailyPracticeCard />);
+      await screen.findByText("Explain Redis");
+      fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+    };
+    beforeEach(() => {
+      flags = voiceFlags();
+    });
+
+    it("shows the toggle with Type pressed and no recorder", async () => {
+      render(<DailyPracticeCard />);
+      await screen.findByText("Explain Redis");
+      const group = screen.getByRole("group", { name: "Answer mode" });
+      expect(group).toBeInTheDocument();
+      const type = screen.getByRole("button", { name: "Type" });
+      const sp = screen.getByRole("button", { name: "Speak" });
+      expect(type).toHaveAttribute("aria-pressed", "true");
+      expect(sp).toHaveAttribute("aria-pressed", "false");
+      expect(type.className).toContain("min-h-[36px]");
+      expect(sp.className).toContain("min-h-[36px]");
+      expect(screen.queryByTestId("recorder")).toBeNull();
+    });
+    it("Speak shows the recorder and Type hides it", async () => {
+      await speak();
+      expect(screen.getByTestId("recorder")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Speak" })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Type" }));
+      expect(screen.queryByTestId("recorder")).toBeNull();
+    });
+    it("appends transcripts with one space and stays editable", async () => {
+      await speak();
+      fireEvent.click(screen.getByText("say hello"));
+      expect(box().value).toBe("hello");
+      fireEvent.click(screen.getByText("say hello"));
+      expect(box().value).toBe("hello hello");
+      fireEvent.change(box(), { target: { value: "edited" } });
+      expect(box().value).toBe("edited");
+    });
+    it("truncates to 2000 with a notice that clears on edit", async () => {
+      await speak();
+      fireEvent.change(box(), { target: { value: "x".repeat(1990) } });
+      fireEvent.click(screen.getByText("say long"));
+      expect(box().value).toHaveLength(2000);
+      expect(screen.getByText("Your answer was trimmed to 2000 characters.")).toBeInTheDocument();
+      fireEvent.change(box(), { target: { value: "x".repeat(30) } });
+      expect(screen.queryByText(/trimmed to/)).toBeNull();
+    });
+    it("clears the notice when a later append fits", async () => {
+      await speak();
+      fireEvent.change(box(), { target: { value: "x".repeat(1990) } });
+      fireEvent.click(screen.getByText("say long"));
+      expect(screen.getByText(/trimmed to/)).toBeInTheDocument();
+      fireEvent.change(box(), { target: { value: "" } });
+      fireEvent.click(screen.getByText("say hello"));
+      expect(screen.queryByText(/trimmed to/)).toBeNull();
+    });
+    it("shows recorder errors in the alert line", async () => {
+      await speak();
+      fireEvent.click(screen.getByText("fail mic"));
+      expect(screen.getByRole("alert")).toHaveTextContent("Mic denied");
+    });
+    it("disables toggle and recorder while submitting", async () => {
+      submit.mockReturnValue(new Promise(() => {}));
+      await speak();
+      fireEvent.change(box(), { target: { value: "x".repeat(30) } });
+      fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Type" })).toBeDisabled());
+      expect(screen.getByRole("button", { name: "Speak" })).toBeDisabled();
+      expect(recorderProps.disabled).toBe(true);
+    });
+    it("hides toggle and recorder once answered", async () => {
+      get.mockResolvedValue({ ...view, status: "completed", score: 7, feedback: "ok" });
+      render(<DailyPracticeCard />);
+      await screen.findByText("Score 7 out of 10");
+      expect(screen.queryByRole("group", { name: "Answer mode" })).toBeNull();
+      expect(screen.queryByTestId("recorder")).toBeNull();
+    });
+    it("submits exactly the textarea text", async () => {
+      submit.mockResolvedValue({ success: false, error: "nope" });
+      await speak();
+      fireEvent.click(screen.getByText("say hello"));
+      fireEvent.change(box(), { target: { value: "hello world, this is edited text" } });
+      fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+      await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit).toHaveBeenCalledWith("hello world, this is edited text");
+    });
+    it("toggle and recorder buttons never submit the form", async () => {
+      await speak();
+      fireEvent.click(screen.getByText("say long"));
+      fireEvent.click(screen.getByText("fail mic"));
+      fireEvent.click(screen.getByRole("button", { name: "Type" }));
+      fireEvent.click(screen.getByRole("button", { name: "Speak" }));
+      expect(submit).not.toHaveBeenCalled();
+    });
+    it("recorder is rendered outside the form", async () => {
+      await speak();
+      expect(screen.getByTestId("recorder").closest("form")).toBeNull();
+    });
+    it("hides the toggle when voice or audioNotes is off and typing works", async () => {
+      for (const f of [
+        { dailyPractice: { enabled: true, reminders: true, voice: false }, audioNotes: { enabled: true } },
+        { dailyPractice: { enabled: true, reminders: true, voice: true }, audioNotes: { enabled: false } },
+      ]) {
+        flags = f;
+        const { unmount } = render(<DailyPracticeCard />);
+        await screen.findByText("Explain Redis");
+        expect(screen.queryByRole("group", { name: "Answer mode" })).toBeNull();
+        fireEvent.change(box(), { target: { value: "typed" } });
+        expect(box().value).toBe("typed");
+        unmount();
+      }
+    });
   });
 });

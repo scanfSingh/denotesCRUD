@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getTodayPractice, submitDailyPractice } from "@/app/daily-practice-actions";
 import type { DailyPracticeView } from "@/types/dailyPractice";
+import AudioRecorder from "../AudioRecorder";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 
 const MIN_LEN = 20;
@@ -16,6 +17,10 @@ export default function DailyPracticeCard() {
   const [answer, setAnswer] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"type" | "speak">("type");
+  const [trimmed, setTrimmed] = useState(false);
+  const voiceOn = Boolean(flags.dailyPractice?.voice && flags.audioNotes?.enabled);
+  const speaking = voiceOn && mode === "speak";
 
   useEffect(() => {
     if (!enabled) return;
@@ -38,6 +43,30 @@ export default function DailyPracticeCard() {
 
   const length = answer.trim().length;
   const canSubmit = length >= MIN_LEN && length <= MAX_LEN && !submitting;
+
+  const append = (t: string) => {
+    const text = t.trim();
+    if (!text) return;
+    const next = answer.trim() ? `${answer} ${text}` : text;
+    setError(null);
+    if (next.length > MAX_LEN) {
+      setAnswer(next.slice(0, MAX_LEN));
+      setTrimmed(true);
+    } else {
+      setAnswer(next);
+      setTrimmed(false);
+    }
+  };
+
+  const pickMode = (m: "type" | "speak") => {
+    setMode(m);
+    setError(null);
+  };
+
+  const modeClass = (active: boolean) =>
+    `min-h-[36px] px-3 text-[13px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-not-allowed disabled:opacity-50 ${
+      active ? "bg-indigo-500 text-slate-50" : "bg-slate-950 text-slate-300 hover:bg-slate-800"
+    }`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,14 +107,50 @@ export default function DailyPracticeCard() {
           <p className="text-sm text-slate-50">{view.question}</p>
 
           {view.status === "assigned" ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="daily-practice-answer" className="text-[13px] text-slate-300">
+                  Your answer
+                </label>
+                {voiceOn && (
+                  <div role="group" aria-label="Answer mode" className="flex overflow-hidden rounded-lg border border-slate-700">
+                    <button
+                      type="button"
+                      aria-pressed={mode === "type"}
+                      disabled={submitting}
+                      onClick={() => pickMode("type")}
+                      className={modeClass(mode === "type")}
+                    >
+                      Type
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={mode === "speak"}
+                      disabled={submitting}
+                      onClick={() => pickMode("speak")}
+                      className={modeClass(mode === "speak")}
+                    >
+                      Speak
+                    </button>
+                  </div>
+                )}
+              </div>
+              {speaking && (
+                <AudioRecorder
+                  showLivePreview
+                  disabled={submitting}
+                  onTranscriptionComplete={append}
+                  onError={setError}
+                />
+              )}
             <form onSubmit={submit} className="flex flex-col gap-2">
-              <label htmlFor="daily-practice-answer" className="text-[13px] text-slate-300">
-                Your answer
-              </label>
               <textarea
                 id="daily-practice-answer"
                 value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
+                onChange={(e) => {
+                  setAnswer(e.target.value);
+                  setTrimmed(false);
+                }}
                 rows={4}
                 maxLength={MAX_LEN}
                 disabled={submitting}
@@ -94,6 +159,9 @@ export default function DailyPracticeCard() {
               />
               <p id="daily-practice-hint" className="text-[12px] text-slate-400">
                 {length}/{MAX_LEN} characters (at least {MIN_LEN})
+              </p>
+              <p aria-live="polite" className="text-[12px] text-amber-300">
+                {trimmed ? `Your answer was trimmed to ${MAX_LEN} characters.` : ""}
               </p>
               <div>
                 <button
@@ -105,6 +173,7 @@ export default function DailyPracticeCard() {
                 </button>
               </div>
             </form>
+            </div>
           ) : (
             <div aria-live="polite" className="flex flex-col gap-1">
               <p className="text-sm font-medium text-slate-50">Score {view.score} out of 10</p>
