@@ -11,7 +11,13 @@ jest.mock("../config", () => ({
 }));
 jest.mock("openai", () => jest.fn());
 
-import { buildSystemPrompt, generateAnswerFeedback, generateInterviewTurn } from "../generator";
+import {
+  SAFE_FALLBACK_QUESTION,
+  buildSystemPrompt,
+  extractQuestion,
+  generateAnswerFeedback,
+  generateInterviewTurn,
+} from "../generator";
 
 const input = {
   resumeText: "r",
@@ -76,10 +82,10 @@ describe("generateInterviewTurn rounds", () => {
     expect(res).toEqual({ type: "question", question: "Next?", feedback: null });
   });
 
-  it("returns feedback null for non-JSON text in practice mode", async () => {
+  it("returns the safe question (never raw text) for non-JSON text in practice mode", async () => {
     mockGemini("What about caching?");
     const res = await generateInterviewTurn({ ...input, mode: "practice" }, false);
-    expect(res).toEqual({ type: "question", question: "What about caching?", feedback: null });
+    expect(res).toEqual({ type: "question", question: SAFE_FALLBACK_QUESTION, feedback: null });
   });
 
   it("omits feedback in real mode", async () => {
@@ -144,5 +150,45 @@ describe("generateAnswerFeedback", () => {
   it("returns null on malformed JSON", async () => {
     mockGemini("not json");
     expect((await generateAnswerFeedback("Q", "A")).feedback).toBeNull();
+  });
+});
+
+describe("no raw model text as the question", () => {
+  it("extractQuestion pulls a quoted question out of truncated JSON", () => {
+    expect(extractQuestion('{"type":"question","question":"How does X \\"work\\"?","feedback":{"right":["a')).toBe(
+      'How does X "work"?'
+    );
+  });
+  it("extractQuestion falls back for empty, missing or over-long questions", () => {
+    expect(extractQuestion("")).toBe(SAFE_FALLBACK_QUESTION);
+    expect(extractQuestion('{"question":"   "}')).toBe(SAFE_FALLBACK_QUESTION);
+    expect(extractQuestion(`{"question":"${"x".repeat(501)}"}`)).toBe(SAFE_FALLBACK_QUESTION);
+  });
+
+  it("practice: feedback-only JSON without a question uses the fallback", async () => {
+    const raw = JSON.stringify({ feedback: { right: ["secret-feedback"], missing: [], strong: [], score: 7 } });
+    mockGemini(raw);
+    const res = await generateInterviewTurn({ ...input, mode: "practice" }, false);
+    expect(res).toMatchObject({ type: "question", question: SAFE_FALLBACK_QUESTION });
+    expect((res as { question: string }).question).not.toContain("secret-feedback");
+  });
+
+  it("practice: truncated JSON recovers the question and drops feedback", async () => {
+    mockGemini('{"type":"question","question":"Explain closures?","feedback":{"right":["x');
+    const res = await generateInterviewTurn({ ...input, mode: "practice" }, false);
+    expect(res).toEqual({ type: "question", question: "Explain closures?", feedback: null });
+  });
+
+  it("real + adaptive: object with only lastScore uses the fallback", async () => {
+    mockGemini(JSON.stringify({ lastScore: 8 }));
+    const res = await generateInterviewTurn({ ...input, adaptive: true }, false);
+    expect(res).toMatchObject({ type: "question", question: SAFE_FALLBACK_QUESTION });
+    expect((res as { question: string }).question).not.toContain("lastScore");
+  });
+
+  it("flag-off path: non-string question uses the fallback", async () => {
+    mockGemini(JSON.stringify({ type: "question", question: { a: 1 } }));
+    const res = await generateInterviewTurn(input, false);
+    expect(res).toEqual({ type: "question", question: SAFE_FALLBACK_QUESTION });
   });
 });

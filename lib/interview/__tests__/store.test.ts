@@ -110,5 +110,9 @@ describe("practice session settings", () => {
     expect(updateOne.mock.calls[1][1].$set).not.toHaveProperty("turns.2.answer");
     await setTurnBest(ID, 2, 9, "new answer");
     expect(updateOne.mock.calls[2][1].$set).toMatchObject({ "turns.2.bestScore": 9, "turns.2.answer": "new answer" });
+    // Writes only land on a still-running session (race with auto-end).
+    for (const call of updateOne.mock.calls.slice(0, 3)) {
+      expect(call[0]).toMatchObject({ status: "in_progress" });
+    }
   });
 });
