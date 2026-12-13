@@ -41,4 +41,11 @@ describe("featureFlags", () => {
     expect(flags.featureFlags).not.toHaveProperty("blog");
     expect(flags.featureFlags.navigation).not.toHaveProperty("blog");
   });
+
+  it("defines dailyPractice.voice (default on) with flag metadata", () => {
+    expect(flags.featureFlags.dailyPractice.voice).toBe(true);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { FLAG_META } = require("@/lib/admin/flagMeta");
+    expect(FLAG_META["dailyPractice.voice"].needs).toEqual(["dailyPractice.enabled", "audioNotes.enabled"]);
+  });
 });

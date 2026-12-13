@@ -73,6 +73,10 @@ export const FLAG_META: Record<string, FlagMeta> = {
     needs: ["dailyPractice.enabled"],
     needsEnv: "CRON_SECRET and RESEND_API_KEY",
   },
+  "dailyPractice.voice": {
+    label: "Voice answers",
+    needs: ["dailyPractice.enabled", "audioNotes.enabled"],
+  },
 
   "jobReady.cvOnboarding": {
     label: "CV onboarding",

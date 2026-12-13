@@ -151,6 +151,11 @@ export const featureFlags = {
     /** Reminder emails (cron) and the Profile opt-out toggle. On by default;
      * set the env var to "false" to turn it off. Needs dailyPractice.enabled. */
     reminders: process.env.NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS !== "false",
+
+    /** Dictate the answer with the browser speech recognizer (Type/Speak toggle).
+     * On by default; set the env var to "false" to turn it off. Needs
+     * dailyPractice.enabled and audioNotes.enabled. */
+    voice: process.env.NEXT_PUBLIC_FF_DAILY_PRACTICE_VOICE !== "false",
   },
 
   // Job match (paste a job description, compare with CV and topics)
