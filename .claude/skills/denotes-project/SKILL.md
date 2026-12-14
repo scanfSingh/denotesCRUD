@@ -46,7 +46,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 ## Common pitfalls
 - Audio transcription needs `OPENAI_API_KEY`; uploads are capped at 4 MiB / 300 s (`lib/audio/limits.ts`). Don't reintroduce local whisper or ffmpeg: they don't run on Vercel.
 - Missing `MONGODB_URI` throws at first DB use, not at import.
-- `lib/mongodb.ts` sets `tlsAllowInvalidCertificates`; don't copy that into new code without reason.
+- `lib/mongodb.ts` uses normal TLS verification (no `tlsAllowInvalidCertificates` / `tlsAllowInvalidHostnames`); never add those options.
 - `NEXT_PUBLIC_*` flags are inlined at build time, so restart or redeploy after changing them.
 - The `inventory` and `families` MongoDB collections still exist but are unused (the pages and actions were removed). Their data was left in place; drop them manually if wanted.
 - Hot-path indexes are created best-effort by `ensureAppIndexes` (`lib/db/indexes.ts`); add new ones there, not ad hoc.

@@ -1,10 +1,7 @@
 import { MongoClient, MongoClientOptions } from "mongodb";
 
-const options: MongoClientOptions = { 
+const options: MongoClientOptions = {
   appName: "devrel.template.nextjs",
-  // Allow self-signed certificates (useful for local development or certain MongoDB setups)
-  tlsAllowInvalidCertificates: true,
-  tlsAllowInvalidHostnames: true,
 };
 
 let client: MongoClient | null = null;

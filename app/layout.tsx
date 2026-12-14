@@ -166,6 +166,8 @@ const jsonLd = {
 // and can be toggled by an admin at any time without a redeploy, so
 // this layout has to hit the database on every request rather than
 // being statically cached - hence the async component + force-dynamic.
+// The read itself is a plain findOne cached in memory for ~30s per
+// instance (never a write), so most requests do not touch the database.
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({

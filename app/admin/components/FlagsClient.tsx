@@ -88,7 +88,7 @@ export default function FlagsClient({ flags }: { flags: FeatureFlagRow[] }) {
         </h1>
         <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
           Each switch starts from its deployment default. Changing it here saves an override for everyone; Reset goes
-          back to the default.
+          back to the default. Other server instances can take up to 30 seconds to reflect a change.
         </p>
       </div>
 

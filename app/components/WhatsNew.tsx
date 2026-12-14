@@ -6,6 +6,20 @@ import { getWhatsNew, markAnnouncementsRead, setFeatureEmailsPreference } from "
 import { LABEL_TEXT, formatBadge, formatShortDate } from "@/lib/announcements/format";
 import type { Announcement } from "@/types/announcements";
 
+type WhatsNewData = Awaited<ReturnType<typeof getWhatsNew>>;
+
+// Navigation renders a bell in both the desktop and mobile clusters; their
+// mount fetches share one in-flight request so the page calls getWhatsNew once.
+let inflight: Promise<WhatsNewData> | null = null;
+function getWhatsNewShared(): Promise<WhatsNewData> {
+  if (!inflight) {
+    inflight = getWhatsNew().finally(() => {
+      inflight = null;
+    });
+  }
+  return inflight;
+}
+
 /** Bell with unread badge and the "What's new" panel. The parent decides when to render it (session and flags). */
 export default function WhatsNew() {
   const [open, setOpen] = useState(false);
@@ -19,9 +33,9 @@ export default function WhatsNew() {
   const panelId = useId();
   const checkboxId = useId();
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (shared = false) => {
     try {
-      const data = await getWhatsNew();
+      const data = await (shared ? getWhatsNewShared() : getWhatsNew());
       setItems(data.items);
       setUnread(data.unreadCount);
       setFeatureEmails(data.featureEmails);
@@ -31,7 +45,7 @@ export default function WhatsNew() {
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(true);
   }, [load]);
 
   const close = useCallback(() => {

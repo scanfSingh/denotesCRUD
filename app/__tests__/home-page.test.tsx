@@ -20,6 +20,31 @@ jest.mock("@/app/actions", () => ({
   getTasks: jest.fn(),
   toggleTask: jest.fn(),
 }));
+// The aggregate runs on the server; here it fans out to the mocked loaders so
+// the page-level assertions on each data source stay unchanged.
+jest.mock("@/app/home-actions", () => {
+  const actions = jest.requireMock("@/app/actions");
+  const progress = jest.requireMock("@/app/interview-progress-actions");
+  const section = async (wanted: boolean, load: () => Promise<unknown>) => {
+    if (!wanted) return { status: "idle" };
+    try {
+      return { status: "ready", data: await load() };
+    } catch {
+      return { status: "error" };
+    }
+  };
+  return {
+    getHomeDashboard: async (r: Record<string, boolean>) => ({
+      topics: await section(r.topics, () => actions.getTopics()),
+      subjects: await section(r.topics, () => actions.getSubjects()),
+      tasks: await section(r.tasks, () => actions.getTasks()),
+      shared: await section(r.shared, () => actions.getSharedTopics()),
+      interview: await section(r.interview, async () => (await progress.getMyInterviewProgress())?.trend ?? []),
+      jobReady: { status: "idle" },
+      readiness: { status: "idle" },
+    }),
+  };
+});
 jest.mock("@/app/interview-progress-actions", () => ({ getMyInterviewProgress: jest.fn() }));
 jest.mock("@/app/interview-learning-plan-actions", () => ({ getMyLearningPlan: jest.fn() }));
 jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: jest.fn().mockResolvedValue(null), submitDailyPractice: jest.fn() }));
