@@ -9,11 +9,21 @@ import { useFeatureFlags } from "../FeatureFlagsProvider";
 const MIN_LEN = 20;
 const MAX_LEN = 2000;
 
-export default function DailyPracticeCard() {
+/** Dashboard-fed data; without it the card loads its own question. */
+export interface DailyPracticeSource {
+  status: "idle" | "loading" | "ready" | "error";
+  data: DailyPracticeView | null;
+  setData: (view: DailyPracticeView | null) => void;
+}
+
+export default function DailyPracticeCard({ source }: { source?: DailyPracticeSource } = {}) {
   const flags = useFeatureFlags();
   const enabled = Boolean(flags.dailyPractice?.enabled);
-  const [view, setView] = useState<DailyPracticeView | null>(null);
-  const [loading, setLoading] = useState(enabled);
+  const [ownView, setOwnView] = useState<DailyPracticeView | null>(null);
+  const [ownLoading, setOwnLoading] = useState(enabled && !source);
+  const view = source ? (source.status === "ready" ? source.data : null) : ownView;
+  const loading = source ? source.status === "loading" : ownLoading;
+  const setView = (v: DailyPracticeView | null) => (source ? source.setData(v) : setOwnView(v));
   const [answer, setAnswer] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,20 +34,20 @@ export default function DailyPracticeCard() {
   const speaking = voiceOn && mode === "speak";
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || source) return;
     let cancelled = false;
     getTodayPractice()
       .then((v) => {
-        if (!cancelled) setView(v);
+        if (!cancelled) setOwnView(v);
       })
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setOwnLoading(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [enabled, source]);
 
   if (!enabled) return null;
   if (!loading && !view) return null;

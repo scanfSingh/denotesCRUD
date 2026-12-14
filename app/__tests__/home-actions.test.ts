@@ -6,6 +6,8 @@ const mockShared = jest.fn();
 const mockProgress = jest.fn();
 const mockJobReady = jest.fn();
 const mockReadiness = jest.fn();
+const mockToday = jest.fn();
+const mockPlan = jest.fn();
 jest.mock("@/app/actions", () => ({
   getTopics: (...a: unknown[]) => mockTopics(...a),
   getSubjects: (...a: unknown[]) => mockSubjects(...a),
@@ -13,6 +15,8 @@ jest.mock("@/app/actions", () => ({
   getSharedTopics: (...a: unknown[]) => mockShared(...a),
 }));
 jest.mock("@/app/interview-progress-actions", () => ({ getMyInterviewProgress: (...a: unknown[]) => mockProgress(...a) }));
+jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: (...a: unknown[]) => mockToday(...a) }));
+jest.mock("@/app/interview-learning-plan-actions", () => ({ getMyLearningPlan: (...a: unknown[]) => mockPlan(...a) }));
 jest.mock("@/app/job-ready-actions", () => ({
   getJobReadyState: (...a: unknown[]) => mockJobReady(...a),
   getReadinessSummary: (...a: unknown[]) => mockReadiness(...a),
@@ -21,8 +25,10 @@ jest.mock("@/app/job-ready-actions", () => ({
 import * as homeActions from "@/app/home-actions";
 import { getHomeDashboard } from "@/app/home-actions";
 
-const all = { topics: true, tasks: true, shared: true, interview: true, jobReady: true, readiness: true };
-const none = { topics: false, tasks: false, shared: false, interview: false, jobReady: false, readiness: false };
+const extra = { dailyPractice: true, interviewProgress: true, learningPlan: true };
+const noExtra = { dailyPractice: false, interviewProgress: false, learningPlan: false };
+const all = { topics: true, tasks: true, shared: true, interview: true, jobReady: true, readiness: true, ...extra };
+const none = { topics: false, tasks: false, shared: false, interview: false, jobReady: false, readiness: false, ...noExtra };
 const done = { enabled: true, generation: { status: "done" } };
 
 beforeEach(() => {
@@ -34,6 +40,8 @@ beforeEach(() => {
   mockProgress.mockResolvedValue({ trend: [1, 2] });
   mockJobReady.mockResolvedValue(done);
   mockReadiness.mockResolvedValue({ enabled: true });
+  mockToday.mockResolvedValue({ question: "q" });
+  mockPlan.mockResolvedValue({ plan: null });
 });
 
 describe("getHomeDashboard", () => {
@@ -107,6 +115,54 @@ describe("getHomeDashboard", () => {
     const res = await getHomeDashboard(all);
     expect(res.topics).toEqual({ status: "ready", data: [] });
     expect(res.readiness).toEqual({ status: "idle" });
+  });
+
+  it("fills the new sections and runs the progress read once for trend and widget", async () => {
+    const view = { trend: [1, 2], sessions: [] };
+    mockProgress.mockResolvedValue(view);
+    const res = await getHomeDashboard(all);
+    expect(res.dailyPractice).toEqual({ status: "ready", data: { question: "q" } });
+    expect(res.interviewProgress).toEqual({ status: "ready", data: view });
+    expect(res.learningPlan).toEqual({ status: "ready", data: { plan: null } });
+    expect(res.interview).toEqual({ status: "ready", data: view.trend });
+    expect(mockProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs progress once for the widget alone and not at all when neither wants it", async () => {
+    await getHomeDashboard({ ...none, interviewProgress: true });
+    expect(mockProgress).toHaveBeenCalledTimes(1);
+    mockProgress.mockClear();
+    await getHomeDashboard({ ...none, dailyPractice: true });
+    expect(mockProgress).not.toHaveBeenCalled();
+    expect(mockPlan).not.toHaveBeenCalled();
+  });
+
+  it("isolates daily practice and learning plan failures", async () => {
+    mockToday.mockRejectedValue(new Error("x"));
+    mockPlan.mockRejectedValue(new Error("y"));
+    const res = await getHomeDashboard(all);
+    expect(res.dailyPractice).toEqual({ status: "error" });
+    expect(res.learningPlan).toEqual({ status: "error" });
+    expect(res.interviewProgress.status).toBe("ready");
+    expect(res.topics.status).toBe("ready");
+  });
+
+  it("a rejected shared progress read errors only its two sections", async () => {
+    mockProgress.mockRejectedValue(new Error("p"));
+    const res = await getHomeDashboard(all);
+    expect(res.interview).toEqual({ status: "error" });
+    expect(res.interviewProgress).toEqual({ status: "error" });
+    expect(res.dailyPractice.status).toBe("ready");
+    expect(res.learningPlan.status).toBe("ready");
+  });
+
+  it("keeps the new loaders idle when their request flags are off", async () => {
+    const res = await getHomeDashboard(none);
+    expect(res.dailyPractice).toEqual({ status: "idle" });
+    expect(res.interviewProgress).toEqual({ status: "idle" });
+    expect(res.learningPlan).toEqual({ status: "idle" });
+    expect(mockToday).not.toHaveBeenCalled();
+    expect(mockPlan).not.toHaveBeenCalled();
   });
 
   it("exports only async functions", () => {

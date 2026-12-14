@@ -222,6 +222,17 @@ export async function listInterviewSessions(
   return docs as (InterviewSessionDoc & { _id: ObjectId })[];
 }
 
+/** Role of the user's most recent interview session (projection only), or null. */
+export async function getLatestSessionRole(userId: string): Promise<string | null> {
+  const collection = await getCollection();
+  const [latest] = await collection
+    .find({ userId: new ObjectId(userId) }, { projection: { role: 1 } })
+    .sort({ createdAt: -1 })
+    .limit(1)
+    .toArray();
+  return (latest as { role?: string } | undefined)?.role || null;
+}
+
 export interface CompletedInterviewSummary {
   role: string;
   skills: string[];

@@ -25,6 +25,8 @@ jest.mock("@/app/actions", () => ({
 jest.mock("@/app/home-actions", () => {
   const actions = jest.requireMock("@/app/actions");
   const progress = jest.requireMock("@/app/interview-progress-actions");
+  const plan = jest.requireMock("@/app/interview-learning-plan-actions");
+  const daily = jest.requireMock("@/app/daily-practice-actions");
   const section = async (wanted: boolean, load: () => Promise<unknown>) => {
     if (!wanted) return { status: "idle" };
     try {
@@ -42,6 +44,9 @@ jest.mock("@/app/home-actions", () => {
       interview: await section(r.interview, async () => (await progress.getMyInterviewProgress())?.trend ?? []),
       jobReady: { status: "idle" },
       readiness: { status: "idle" },
+      dailyPractice: await section(r.dailyPractice, () => daily.getTodayPractice()),
+      interviewProgress: await section(r.interviewProgress, () => progress.getMyInterviewProgress()),
+      learningPlan: await section(r.learningPlan, () => plan.getMyLearningPlan()),
     }),
   };
 });

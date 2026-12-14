@@ -14,6 +14,9 @@ import {
   type Topic,
 } from "@/app/actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
+import { getMyLearningPlan, type MyLearningPlan } from "@/app/interview-learning-plan-actions";
+import { getTodayPractice } from "@/app/daily-practice-actions";
+import type { DailyPracticeView } from "@/types/dailyPractice";
 import { DISABLED_VIEW, type JobReadyView } from "@/lib/jobReady/types";
 import { DISABLED_READINESS, type ReadinessView } from "@/lib/jobReady/readiness";
 import type { ProgressView } from "@/lib/interview/progress";
@@ -36,6 +39,12 @@ export interface HomeSources {
     jobReady?: boolean;
     /** "How job-ready am I?" summary; only fetched once the CV topics exist. */
     readiness?: boolean;
+    /** Daily practice card (`dailyPractice.enabled`). */
+    dailyPractice?: boolean;
+    /** Interview widget score/trend data. */
+    interviewProgress?: boolean;
+    /** Interview widget learning plan. */
+    learningPlan?: boolean;
   };
 }
 
@@ -127,12 +136,35 @@ export function useHomeData({ enabled }: HomeSources) {
     DISABLED_READINESS
   );
 
+  const [dailyPractice, setDailyPractice] = useSection<DailyPracticeView | null>(
+    Boolean(enabled.dailyPractice),
+    getTodayPractice,
+    null
+  );
+  const [interviewProgress] = useSection<ProgressView | null>(
+    Boolean(enabled.interviewProgress),
+    getMyInterviewProgress,
+    null
+  );
+  const [learningPlan] = useSection<MyLearningPlan | null>(Boolean(enabled.learningPlan), getMyLearningPlan, null);
+
   // Latest section handles, so the single effect never goes stale.
-  const sections = { topics, subjects, tasks, shared, interview, jobReady, readiness };
+  const sections = {
+    topics,
+    subjects,
+    tasks,
+    shared,
+    interview,
+    jobReady,
+    readiness,
+    dailyPractice,
+    interviewProgress,
+    learningPlan,
+  };
   const sectionsRef = useRef(sections);
   sectionsRef.current = sections;
 
-  const { jobReady: jr, readiness: rd } = enabled;
+  const { jobReady: jr, readiness: rd, dailyPractice: dp, interviewProgress: ip, learningPlan: lp } = enabled;
   useEffect(() => {
     const request = {
       topics: enabled.topics,
@@ -141,6 +173,9 @@ export function useHomeData({ enabled }: HomeSources) {
       interview: enabled.interview,
       jobReady: Boolean(jr),
       readiness: Boolean(rd),
+      dailyPractice: Boolean(dp),
+      interviewProgress: Boolean(ip),
+      learningPlan: Boolean(lp),
     };
     const s = sectionsRef.current;
     const keys = Object.keys(request) as (keyof typeof request)[];
@@ -159,6 +194,9 @@ export function useHomeData({ enabled }: HomeSources) {
         s.interview.apply(res.interview);
         s.jobReady.apply(res.jobReady);
         s.readiness.apply(res.readiness);
+        s.dailyPractice.apply(res.dailyPractice);
+        s.interviewProgress.apply(res.interviewProgress);
+        s.learningPlan.apply(res.learningPlan);
       })
       .catch(() => {
         if (cancelled) return;
@@ -172,16 +210,34 @@ export function useHomeData({ enabled }: HomeSources) {
         if (request.interview) s.interview.fail();
         if (request.jobReady) s.jobReady.fail();
         if (request.readiness) s.readiness.fail();
+        if (request.dailyPractice) s.dailyPractice.fail();
+        if (request.interviewProgress) s.interviewProgress.fail();
+        if (request.learningPlan) s.learningPlan.fail();
       });
     return () => {
       cancelled = true;
     };
-  }, [enabled.topics, enabled.tasks, enabled.shared, enabled.interview, jr, rd]);
+  }, [enabled.topics, enabled.tasks, enabled.shared, enabled.interview, jr, rd, dp, ip, lp]);
 
   const reloadTopics = useCallback(() => {
     topics.reload();
     subjects.reload();
   }, [topics, subjects]);
 
-  return { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, readiness, reloadTopics };
+  return {
+    topics,
+    subjects,
+    tasks,
+    setTasks,
+    shared,
+    interview,
+    jobReady,
+    setJobReady,
+    readiness,
+    dailyPractice,
+    setDailyPractice,
+    interviewProgress,
+    learningPlan,
+    reloadTopics,
+  };
 }

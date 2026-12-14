@@ -12,8 +12,8 @@
 - [x] `app/components/home/DailyPracticeCard.tsx`: optional `source` prop; skip mount fetch when provided; submit updates via `source.setData`.
 - [x] `app/components/InterviewProgressWidget.tsx`: optional `sources` prop; derive status/progress/plan/failed flags from it; Retry reloads errored sources; keep self-load when absent.
 - [x] `app/components/home/SignedInHome.tsx`: compute request flags and pass `source`/`sources` to both components.
-- [ ] Update existing tests whose mocks or requests changed (see Impacted Files); add new tests per `test.md`.
-- [ ] `npx tsc --noEmit`, `npm test`, `npm run build`.
+- [x] Update existing tests whose mocks or requests changed (see Impacted Files); add new tests per `test.md`.
+- [x] `npx tsc --noEmit`, `npm test`, `npm run build`.
 
 ## Notes
 - Order: types, index and stores, daily-practice action, aggregator, hook, components, SignedInHome, tests.

@@ -8,6 +8,8 @@ jest.mock("@/app/actions", () => ({
   getSharedTopics: jest.fn().mockResolvedValue([]),
 }));
 jest.mock("@/app/interview-progress-actions", () => ({ getMyInterviewProgress: jest.fn() }));
+jest.mock("@/app/interview-learning-plan-actions", () => ({ getMyLearningPlan: jest.fn() }));
+jest.mock("@/app/daily-practice-actions", () => ({ getTodayPractice: jest.fn() }));
 jest.mock("@/app/job-ready-actions", () => ({ getJobReadyState: jest.fn(), getReadinessSummary: jest.fn() }));
 jest.mock("@/app/home-actions", () => ({ getHomeDashboard: jest.fn() }));
 
@@ -31,6 +33,7 @@ beforeEach(() => {
     topics: idle, subjects: idle, tasks: idle, shared: idle, interview: idle,
     jobReady: { status: "ready", data: doneView },
     readiness: req.readiness ? { status: "ready", data: readiness } : idle,
+    dailyPractice: idle, interviewProgress: idle, learningPlan: idle,
   }));
 });
 
@@ -56,6 +59,7 @@ describe("useHomeData readiness source", () => {
       topics: idle, subjects: idle, tasks: idle, shared: idle, interview: idle,
       jobReady: { status: "ready", data: running },
       readiness: idle,
+      dailyPractice: idle, interviewProgress: idle, learningPlan: idle,
     });
     const { result } = renderHook(() => useHomeData({ enabled: { ...enabled, readiness: true } }));
     await waitFor(() => expect(result.current.jobReady.status).toBe("ready"));
@@ -67,6 +71,7 @@ describe("useHomeData readiness source", () => {
       topics: idle, subjects: idle, tasks: idle, shared: idle, interview: idle,
       jobReady: { status: "ready", data: doneView },
       readiness: { status: "error" },
+      dailyPractice: idle, interviewProgress: idle, learningPlan: idle,
     });
     const { result } = renderHook(() => useHomeData({ enabled: { ...enabled, readiness: true } }));
     await waitFor(() => expect(result.current.readiness.status).toBe("error"));

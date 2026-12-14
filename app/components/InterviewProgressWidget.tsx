@@ -14,6 +14,18 @@ import { buildTopicsHref } from "@/lib/topics/mode";
 
 type Status = "loading" | "ready" | "error";
 
+interface WidgetSource<T> {
+  status: "idle" | "loading" | "ready" | "error";
+  data: T;
+  reload: () => void;
+}
+
+/** Dashboard-fed data; without it the widget loads its own progress and plan. */
+export interface InterviewWidgetSources {
+  progress: WidgetSource<ProgressView | null>;
+  plan: WidgetSource<MyLearningPlan | null>;
+}
+
 const card = "rounded-2xl border border-slate-800 bg-slate-900 px-3.5 sm:px-5 py-3.5 sm:py-4 flex flex-col gap-3.5";
 const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
@@ -21,17 +33,18 @@ const linkCls =
 export default function InterviewProgressWidget({
   hideRevise = false,
   verdictElsewhere = false,
-}: { hideRevise?: boolean; verdictElsewhere?: boolean } = {}) {
+  sources,
+}: { hideRevise?: boolean; verdictElsewhere?: boolean; sources?: InterviewWidgetSources } = {}) {
   const { interview } = useFeatureFlags();
   const showProgress = Boolean(interview.progressTracking);
   const showPlan = Boolean(interview.learningPlan);
   const verdictOn = showProgress && Boolean(interview.enabled) && Boolean(interview.jobReadyVerdict);
 
-  const [status, setStatus] = useState<Status>("loading");
-  const [progress, setProgress] = useState<ProgressView | null>(null);
-  const [plan, setPlan] = useState<MyLearningPlan | null>(null);
-  const [progressFailed, setProgressFailed] = useState(false);
-  const [planFailed, setPlanFailed] = useState(false);
+  const [ownStatus, setStatus] = useState<Status>("loading");
+  const [ownProgress, setProgress] = useState<ProgressView | null>(null);
+  const [ownPlan, setPlan] = useState<MyLearningPlan | null>(null);
+  const [ownProgressFailed, setProgressFailed] = useState(false);
+  const [ownPlanFailed, setPlanFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(async () => {
@@ -52,6 +65,7 @@ export default function InterviewProgressWidget({
   }, [showProgress, showPlan]);
 
   useEffect(() => {
+    if (sources) return;
     let cancelled = false;
     load().catch(() => {
       if (!cancelled) setStatus("error");
@@ -59,7 +73,27 @@ export default function InterviewProgressWidget({
     return () => {
       cancelled = true;
     };
-  }, [load, attempt]);
+  }, [load, attempt, sources]);
+
+  // Idle sources were not requested, so they neither load nor fail.
+  const requested = sources ? [sources.progress, sources.plan].filter((x) => x.status !== "idle") : [];
+  const failedSources = requested.filter((x) => x.status === "error");
+  const status: Status = !sources
+    ? ownStatus
+    : requested.some((x) => x.status === "loading")
+      ? "loading"
+      : requested.length > 0 && failedSources.length === requested.length
+        ? "error"
+        : "ready";
+  const progress = sources ? (sources.progress.status === "ready" ? sources.progress.data : null) : ownProgress;
+  const plan = sources ? (sources.plan.status === "ready" ? sources.plan.data : null) : ownPlan;
+  const progressFailed = sources ? sources.progress.status === "error" : ownProgressFailed;
+  const planFailed = sources ? sources.plan.status === "error" : ownPlanFailed;
+
+  const retry = () => {
+    if (!sources) return setAttempt((n) => n + 1);
+    failedSources.forEach((x) => x.reload());
+  };
 
   const headingEl = (
     <h2 id="home-interview-progress" className="text-[15px] sm:text-base font-semibold text-slate-50">
@@ -90,7 +124,7 @@ export default function InterviewProgressWidget({
           <span>Couldn&apos;t load your interview progress.</span>
           <button
             type="button"
-            onClick={() => setAttempt((n) => n + 1)}
+            onClick={retry}
             className="min-h-11 rounded-lg border border-indigo-400/40 px-3 text-xs font-medium text-indigo-200 hover:bg-indigo-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
           >
             Retry

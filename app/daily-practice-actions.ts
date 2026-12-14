@@ -1,15 +1,15 @@
 "use server";
 
-import { getCurrentUserId, getTopics } from "./actions";
+import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
 import { trackEvent } from "@/lib/analytics/events";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { featureFlags } from "@/lib/featureFlags";
 import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
-import { listInterviewSessions } from "@/lib/interview/store";
+import { getLatestSessionRole } from "@/lib/interview/store";
 import { istDayKey } from "@/lib/dailyPractice/istDay";
-import { displayStreak } from "@/lib/dailyPractice/streak";
+import { displayStreak, type StreakState } from "@/lib/dailyPractice/streak";
 import { pickDailyQuestion } from "@/lib/dailyPractice/questions";
 import { MAX_ANSWER_LENGTH, MIN_ANSWER_LENGTH } from "@/lib/dailyPractice/limits";
 import { scorePracticeAnswer } from "@/lib/dailyPractice/scorer";
@@ -19,13 +19,14 @@ import {
   getPracticeDay,
   getReminderPref,
   getStreakDoc,
+  listTopicTitles,
   setReminderPref,
   type PracticeDayDoc,
 } from "@/lib/dailyPractice/store";
 import type { DailyPracticeView, SubmitDailyPracticeResult } from "@/types/dailyPractice";
 
-async function toView(doc: PracticeDayDoc, userId: string, today: string): Promise<DailyPracticeView> {
-  const streak = displayStreak(await getStreakDoc(userId), today);
+function toView(doc: PracticeDayDoc, streakDoc: StreakState | null, today: string): DailyPracticeView {
+  const streak = displayStreak(streakDoc, today);
   return {
     day: doc.day,
     question: doc.question,
@@ -34,11 +35,6 @@ async function toView(doc: PracticeDayDoc, userId: string, today: string): Promi
     ...(doc.status === "completed" ? { score: doc.score, feedback: doc.feedback } : {}),
     ...streak,
   };
-}
-
-async function latestRole(userId: string): Promise<string | null> {
-  const [latest] = await listInterviewSessions(userId, 1);
-  return latest?.role || null;
 }
 
 export async function getTodayPractice(): Promise<DailyPracticeView | null> {
@@ -50,23 +46,24 @@ export async function getTodayPractice(): Promise<DailyPracticeView | null> {
     if (!userId) return null;
 
     const today = istDayKey();
-    let doc = await getPracticeDay(userId, today);
+    const [existing, streakDoc] = await Promise.all([getPracticeDay(userId, today), getStreakDoc(userId)]);
+    let doc = existing;
     if (!doc) {
-      const [cv, own, role] = await Promise.all([
+      const [cv, titles, role] = await Promise.all([
         listCvTopicsForMatching(userId),
-        getTopics(),
-        latestRole(userId),
+        listTopicTitles(userId),
+        getLatestSessionRole(userId),
       ]);
       const pick = pickDailyQuestion({
         userId,
         day: today,
         cvTopics: cv.map((t) => t.title),
-        topics: own.map((t) => t.title),
+        topics: titles,
         role,
       });
       doc = await assignPracticeDay(userId, today, pick);
     }
-    return await toView(doc, userId, today);
+    return toView(doc, streakDoc, today);
   } catch (error) {
     logError("action/getTodayPractice", error, { userId: logUserId });
     return null;
@@ -93,7 +90,7 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
     const existing = await getPracticeDay(userId, today);
     if (!existing) return { success: false, error: "Open today's question first." };
     if (existing.status === "completed") {
-      return { success: true, view: await toView(existing, userId, today) };
+      return { success: true, view: toView(existing, await getStreakDoc(userId), today) };
     }
 
     await enforceAiUse(userId, "interview");
@@ -101,14 +98,14 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
       question: existing.question,
       answer: trimmed,
       topic: existing.topic,
-      role: await latestRole(userId),
+      role: await getLatestSessionRole(userId),
     });
 
     const won = await completePracticeDay(userId, today, { answer: trimmed, ...scored });
     const doc = won?.doc ?? (await getPracticeDay(userId, today));
     if (!doc) return { success: false, error: "Could not save your answer. Please try again." };
     void trackEvent(userId, "daily_practice_answered");
-    return { success: true, view: await toView(doc, userId, today) };
+    return { success: true, view: toView(doc, await getStreakDoc(userId), today) };
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitActionResult(error);
     if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
