@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getWhatsNew } from "@/app/announcements-actions";
+import { isCurrentUserAdmin } from "@/app/actions";
 import Navigation from "@/app/components/Navigation";
 
 let mockStatus: "authenticated" | "unauthenticated" | "loading" = "authenticated";
@@ -130,6 +131,44 @@ describe("Navigation", () => {
       mockFlagPatch = patch;
       render(<Navigation />);
       expect(screen.queryByRole("button", { name: /what's new/i })).toBeNull();
+    });
+  });
+
+  describe("page-load calls", () => {
+    beforeEach(() => {
+      (getWhatsNew as jest.Mock).mockClear();
+      (isCurrentUserAdmin as jest.Mock).mockReset().mockResolvedValue(false);
+    });
+
+    it("calls getWhatsNew once even though both layouts render a bell", async () => {
+      render(<Navigation />);
+      await screen.findAllByRole("button", { name: /what's new/i });
+      expect(getWhatsNew).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not check admin status on mount", async () => {
+      render(<Navigation />);
+      await screen.findAllByRole("button", { name: /what's new/i });
+      expect(isCurrentUserAdmin).not.toHaveBeenCalled();
+      expect(screen.queryByRole("link", { name: /admin/i })).toBeNull();
+    });
+
+    it("checks admin once when the mobile menu opens and shows the Admin link", async () => {
+      (isCurrentUserAdmin as jest.Mock).mockResolvedValue(true);
+      render(<Navigation />);
+      const toggle = screen.getByRole("button", { name: "Toggle menu" });
+      fireEvent.click(toggle);
+      expect(await screen.findByRole("link", { name: /admin/i })).toHaveAttribute("href", "/admin");
+      fireEvent.click(toggle);
+      fireEvent.click(toggle);
+      expect(isCurrentUserAdmin).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not show the Admin link for non-admins after opening the menu", async () => {
+      render(<Navigation />);
+      fireEvent.click(screen.getByRole("button", { name: "Toggle menu" }));
+      await waitFor(() => expect(isCurrentUserAdmin).toHaveBeenCalledTimes(1));
+      expect(screen.queryByRole("link", { name: /admin/i })).toBeNull();
     });
   });
 });

@@ -24,6 +24,12 @@ describe("PRODUCTION_CHECKLIST.md", () => {
   });
 });
 
+describe("PRODUCTION_CHECKLIST.md Atlas check", () => {
+  it("asks to verify the Atlas connection after deploy", () => {
+    expect(checklist).toMatch(/verify the app connects to Atlas/);
+  });
+});
+
 describe("LAUNCH_PLAN.md", () => {
   it("marks Day 5 done and notes the reverted interview change", () => {
     const row = plan.split("\n").find((l) => l.includes("`growth`")) ?? "";

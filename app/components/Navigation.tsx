@@ -27,12 +27,17 @@ export default function Navigation() {
 
   const isActive = (path: string) => pathname === path;
 
-  // Check if user is admin
+  // The Admin link only renders inside the profile dropdown and the mobile
+  // menu, so check admin status lazily on the first open (cached in state).
+  const adminCheckedRef = useRef(false);
+  const menuOpened = mobileMenuOpen || profileHover;
   useEffect(() => {
-    if (status === "authenticated") {
-      isCurrentUserAdmin().then(setIsAdmin);
-    }
-  }, [status]);
+    if (status !== "authenticated" || !menuOpened || adminCheckedRef.current) return;
+    adminCheckedRef.current = true;
+    isCurrentUserAdmin().then(setIsAdmin, () => {
+      adminCheckedRef.current = false;
+    });
+  }, [status, menuOpened]);
 
   // Feature flags for navigation
   const navFlags = featureFlags.navigation;

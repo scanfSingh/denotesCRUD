@@ -40,5 +40,6 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 - Set a spending cap with OpenAI for `OPENAI_API_KEY`.
 - Set `CRON_SECRET` to a long random string.
 - Set `ADMIN_EMAIL` and make sure that account's email is verified.
+- After deploy: verify the app connects to Atlas (sign in and open the home page). MongoDB TLS certificate and hostname checks are now on; if the connection fails, revert the commit that removed the relaxed TLS options.
 - After deploy: run the live production smoke check (sign in, open `/job-match`, check the admin Growth funnel).
 - Interview rounds and practice mode are re-landed with the flag `interview.roundsPractice` default OFF. Before deploy, open /admin/flags and confirm it is off: the flags document in MongoDB is seeded with every flag value on first read, so a `roundsPractice: true` stored while the feature was live stays on regardless of the env default (reset it from /admin/flags). After deploy, verify it is still off, then enable it from /admin/flags and smoke-test Practice mode (feedback, retry, Back to feedback, mic switch to Type).

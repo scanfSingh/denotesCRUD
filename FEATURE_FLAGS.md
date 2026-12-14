@@ -6,6 +6,10 @@ This application uses feature flags to enable/disable functionality. Feature fla
 
 Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `"true"` (or omit) to enable.
 
+## How flag values are read
+
+Live flag values are stored in MongoDB and read through a plain `findOne` (the document is only written when it is missing, to seed it). Each server instance caches the value in memory for 30 seconds. A change made at /admin/flags is visible immediately on the instance that saved it; other server instances may take up to 30 seconds to reflect it. If the database is unreachable, the last cached value is used, else the env-var defaults.
+
 ## Available Feature Flags
 
 ### Audio Notes Features

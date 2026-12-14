@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { getHomeDashboard } from "@/app/home-actions";
+import type { SectionResult } from "@/types/homeDashboard";
 import {
   getSharedTopics,
   getSubjects,
@@ -37,43 +39,57 @@ export interface HomeSources {
   };
 }
 
-function useSource<T>(
+/**
+ * One section's state. Fed by the aggregated dashboard call; `reload`
+ * re-fetches just this section with its own fetcher.
+ */
+function useSection<T>(
   enabled: boolean,
   fetcher: () => Promise<T>,
   empty: T
-): [Source<T>, Dispatch<SetStateAction<T>>] {
+): [Source<T> & { apply: (r: SectionResult<T>) => void; fail: () => void }, Dispatch<SetStateAction<T>>] {
   const [status, setStatus] = useState<SourceStatus>(enabled ? "loading" : "idle");
   const [data, setData] = useState<T>(empty);
-  const [attempt, setAttempt] = useState(0);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
+  const runRef = useRef(0);
 
-  useEffect(() => {
-    if (!enabled) {
-      setStatus("idle");
-      return;
-    }
-    let cancelled = false;
+  const apply = useCallback(
+    (r: SectionResult<T>) => {
+      runRef.current++;
+      if (r.status === "ready") {
+        setData(r.data ?? empty);
+        setStatus("ready");
+      } else {
+        setStatus(r.status);
+      }
+    },
+    // `empty` is a stable constant per call site
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const fail = useCallback(() => {
+    runRef.current++;
+    setStatus("error");
+  }, []);
+
+  const reload = useCallback(() => {
+    const run = ++runRef.current;
     setStatus("loading");
     fetcherRef
       .current()
       .then((value) => {
-        if (cancelled) return;
+        if (run !== runRef.current) return;
         setData(value ?? empty);
         setStatus("ready");
       })
       .catch(() => {
-        if (!cancelled) setStatus("error");
+        if (run === runRef.current) setStatus("error");
       });
-    return () => {
-      cancelled = true;
-    };
-    // `empty` is a stable constant per call site
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, attempt]);
+  }, []);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
-  return [{ status, data, reload }, setData];
+  return [{ status, data, reload, apply, fail }, setData];
 }
 
 const NO_TOPICS: Topic[] = [];
@@ -83,35 +99,84 @@ const NO_SHARES: SharedTopic[] = [];
 const NO_TREND: ProgressView["trend"] = [];
 
 /**
- * Loads each dashboard data source independently so one failure only
- * degrades its own section/tile. Sources whose flag is off are not fetched.
+ * Loads every dashboard source with one server round trip. Each section
+ * still has its own status so one failure only degrades its own section/tile,
+ * and sources whose flag is off are not requested.
  */
 export function useHomeData({ enabled }: HomeSources) {
-  const [topics] = useSource(enabled.topics, getTopics, NO_TOPICS);
+  const [topics] = useSection(enabled.topics, getTopics, NO_TOPICS);
   // Subjects only decorate topics: a failure must not break the topic list.
-  const [subjects] = useSource(enabled.topics, getSubjects, NO_SUBJECTS);
-  const [tasks, setTasks] = useSource(enabled.tasks, getTasks, NO_TASKS);
-  const [shared] = useSource(enabled.shared, getSharedTopics, NO_SHARES);
-  const [interview] = useSource(
+  const [subjects] = useSection(enabled.topics, getSubjects, NO_SUBJECTS);
+  const [tasks, setTasks] = useSection(enabled.tasks, getTasks, NO_TASKS);
+  const [shared] = useSection(enabled.shared, getSharedTopics, NO_SHARES);
+  const [interview] = useSection(
     enabled.interview,
     async () => (await getMyInterviewProgress())?.trend ?? NO_TREND,
     NO_TREND
   );
-
   // The CV card is optional: its failure must never affect the rest of home.
-  const [jobReady, setJobReady] = useSource<JobReadyView>(
+  const [jobReady, setJobReady] = useSection<JobReadyView>(
     Boolean(enabled.jobReady),
     // Loaded on demand so home only pulls the action module in when the card is on.
     () => import("@/app/job-ready-actions").then((mod) => mod.getJobReadyState()),
     DISABLED_VIEW
   );
-
-  // Fetched only when the flags allow it and the CV topics are done.
-  const [readiness] = useSource<ReadinessView>(
-    Boolean(enabled.readiness) && jobReady.status === "ready" && jobReady.data.generation?.status === "done",
+  const [readiness] = useSection<ReadinessView>(
+    Boolean(enabled.readiness),
     () => import("@/app/job-ready-actions").then((mod) => mod.getReadinessSummary()),
     DISABLED_READINESS
   );
+
+  // Latest section handles, so the single effect never goes stale.
+  const sections = { topics, subjects, tasks, shared, interview, jobReady, readiness };
+  const sectionsRef = useRef(sections);
+  sectionsRef.current = sections;
+
+  const { jobReady: jr, readiness: rd } = enabled;
+  useEffect(() => {
+    const request = {
+      topics: enabled.topics,
+      tasks: enabled.tasks,
+      shared: enabled.shared,
+      interview: enabled.interview,
+      jobReady: Boolean(jr),
+      readiness: Boolean(rd),
+    };
+    const s = sectionsRef.current;
+    const keys = Object.keys(request) as (keyof typeof request)[];
+    if (!keys.some((k) => request[k])) {
+      Object.values(s).forEach((x) => x.apply({ status: "idle" }));
+      return;
+    }
+    let cancelled = false;
+    getHomeDashboard(request)
+      .then((res) => {
+        if (cancelled) return;
+        s.topics.apply(res.topics);
+        s.subjects.apply(res.subjects);
+        s.tasks.apply(res.tasks);
+        s.shared.apply(res.shared);
+        s.interview.apply(res.interview);
+        s.jobReady.apply(res.jobReady);
+        s.readiness.apply(res.readiness);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Whole-call transport failure: every requested section errors.
+        if (request.topics) {
+          s.topics.fail();
+          s.subjects.fail();
+        }
+        if (request.tasks) s.tasks.fail();
+        if (request.shared) s.shared.fail();
+        if (request.interview) s.interview.fail();
+        if (request.jobReady) s.jobReady.fail();
+        if (request.readiness) s.readiness.fail();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled.topics, enabled.tasks, enabled.shared, enabled.interview, jr, rd]);
 
   const reloadTopics = useCallback(() => {
     topics.reload();

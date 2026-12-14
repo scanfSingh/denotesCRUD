@@ -38,20 +38,38 @@ async function getCollection(): Promise<Collection<FeatureFlagsDoc>> {
   return mongoClient.db().collection<FeatureFlagsDoc>(COLLECTION);
 }
 
+const TTL_MS = 30_000;
+let cache: { value: FeatureFlags; expires: number } | null = null;
+// Last known value, kept past expiry so a DB error can still serve it.
+let lastKnown: FeatureFlags | null = null;
+
 /**
- * Reads every flag's current value from the database, seeding the doc
- * from the env-var defaults on first read (atomic upsert, no race
- * condition), and filling in any flag a legacy doc predates via
- * mergeWithDefaults().
+ * Reads every flag's current value. Cached in memory for 30s per server
+ * instance (writes through this module clear the cache on the writing
+ * instance). Plain read; seeds the doc from the env-var defaults only
+ * when it is missing. On a DB error returns the last known value, else
+ * rethrows so getAllFeatureFlags() falls back to the static defaults.
  */
 export async function getFeatureFlags(): Promise<FeatureFlags> {
-  const collection = await getCollection();
-  const result = await collection.findOneAndUpdate(
-    { _id: DOC_ID },
-    { $setOnInsert: { _id: DOC_ID, flags: featureFlags, updatedAt: new Date() } },
-    { upsert: true, returnDocument: "after" }
-  );
-  return mergeWithDefaults(result?.flags);
+  if (cache && cache.expires > Date.now()) return cache.value;
+  try {
+    const collection = await getCollection();
+    let doc = await collection.findOne({ _id: DOC_ID });
+    if (!doc) {
+      doc = await collection.findOneAndUpdate(
+        { _id: DOC_ID },
+        { $setOnInsert: { _id: DOC_ID, flags: featureFlags, updatedAt: new Date() } },
+        { upsert: true, returnDocument: "after" }
+      );
+    }
+    const value = mergeWithDefaults(doc?.flags);
+    cache = { value, expires: Date.now() + TTL_MS };
+    lastKnown = value;
+    return value;
+  } catch (error) {
+    if (lastKnown) return lastKnown;
+    throw error;
+  }
 }
 
 /** Writes one flag's value straight into the database. */
@@ -62,6 +80,7 @@ export async function setFeatureFlagValue(path: string, value: boolean): Promise
     { $set: { [`flags.${path}`]: value, updatedAt: new Date() } },
     { upsert: true }
   );
+  cache = null;
 }
 
 /** Resets one flag back to its env-var "factory default" in the database. */
