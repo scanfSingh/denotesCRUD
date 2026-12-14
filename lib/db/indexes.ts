@@ -17,6 +17,7 @@ export const APP_INDEXES: IndexDef[] = [
   // Non-unique: saveAnswerScores upserts on these fields, but without a prior unique
   // index concurrent upserts may already have written duplicates in production.
   { collection: "interviewAnswerScores", keys: { userId: 1, sessionId: 1, turnIndex: 1 } },
+  { collection: "interviewSessions", keys: { userId: 1, createdAt: -1 } },
   { collection: "topics", keys: { userId: 1, source: 1, cvKey: 1 } },
   { collection: "topics", keys: { userId: 1, subjectId: 1 } },
   { collection: "notes", keys: { userId: 1 } },

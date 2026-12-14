@@ -36,7 +36,22 @@ export default function SignedInHome({ name }: { name?: string | null }) {
   const verdictOn =
     interviewOn && Boolean(flags.interview?.progressTracking) && Boolean(flags.interview?.jobReadyVerdict);
 
-  const { topics, subjects, tasks, setTasks, shared, interview, jobReady, setJobReady, readiness, reloadTopics } = useHomeData({
+  const {
+    topics,
+    subjects,
+    tasks,
+    setTasks,
+    shared,
+    interview,
+    jobReady,
+    setJobReady,
+    readiness,
+    dailyPractice,
+    setDailyPractice,
+    interviewProgress,
+    learningPlan,
+    reloadTopics,
+  } = useHomeData({
     enabled: {
       topics: Boolean(flags.topics?.enabled),
       tasks: Boolean(flags.notes?.tasks),
@@ -44,6 +59,9 @@ export default function SignedInHome({ name }: { name?: string | null }) {
       interview: interviewOn && Boolean(flags.interview?.progressTracking),
       jobReady: showJobReady,
       readiness: showReadiness,
+      dailyPractice: showDailyPractice,
+      interviewProgress: showWidget && Boolean(flags.interview?.progressTracking),
+      learningPlan: showWidget && Boolean(flags.interview?.learningPlan),
     },
   });
 
@@ -83,7 +101,9 @@ export default function SignedInHome({ name }: { name?: string | null }) {
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
           {showDailyPractice && (
             <div className="order-1 min-w-0">
-              <DailyPracticeCard />
+              <DailyPracticeCard
+                source={{ status: dailyPractice.status, data: dailyPractice.data, setData: setDailyPractice }}
+              />
             </div>
           )}
           <div className="order-2 min-w-0">
@@ -99,7 +119,11 @@ export default function SignedInHome({ name }: { name?: string | null }) {
           </div>
           {showWidget && (
             <div className="order-4 min-w-0">
-              <InterviewProgressWidget hideRevise={summaryShown} verdictElsewhere={summaryShown} />
+              <InterviewProgressWidget
+                hideRevise={summaryShown}
+                verdictElsewhere={summaryShown}
+                sources={{ progress: interviewProgress, plan: learningPlan }}
+              />
             </div>
           )}
         </div>

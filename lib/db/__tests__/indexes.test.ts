@@ -38,6 +38,7 @@ describe("ensureAppIndexes", () => {
         'interviewAnswerScores:{"userId":1,"createdAt":-1}',
         'interviewAnswerScores:{"userId":1,"topicKey":1}',
         'interviewAnswerScores:{"userId":1,"sessionId":1,"turnIndex":1}',
+        'interviewSessions:{"userId":1,"createdAt":-1}',
         'topics:{"userId":1,"source":1,"cvKey":1}',
         'topics:{"userId":1,"subjectId":1}',
         'notes:{"userId":1}',

@@ -198,3 +198,46 @@ describe("DailyPracticeCard", () => {
     });
   });
 });
+
+describe("DailyPracticeCard fed by the dashboard", () => {
+  const src = (status: "idle" | "loading" | "ready" | "error", data: unknown, setData = jest.fn()) =>
+    ({ status, data, setData }) as unknown as NonNullable<React.ComponentProps<typeof DailyPracticeCard>>["source"];
+
+  it("renders from the source without calling getTodayPractice", () => {
+    render(<DailyPracticeCard source={src("ready", view)} />);
+    expect(screen.getByText("Explain Redis")).toBeInTheDocument();
+    expect(screen.getByText(/Current streak 2 days, best 5/)).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("shows the loading text while the dashboard is loading", () => {
+    render(<DailyPracticeCard source={src("loading", null)} />);
+    expect(screen.getByText(/Loading today's question/)).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalled();
+  });
+  it.each(["idle", "error"] as const)("renders nothing when the source is %s", (status) => {
+    const { container } = render(<DailyPracticeCard source={src(status, null)} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(get).not.toHaveBeenCalled();
+  });
+  it("renders nothing for a null result and when the flag is off", () => {
+    const { container, rerender } = render(<DailyPracticeCard source={src("ready", null)} />);
+    expect(container).toBeEmptyDOMElement();
+    flags = { dailyPractice: { enabled: false, reminders: true } };
+    rerender(<DailyPracticeCard source={src("ready", view)} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+  it("hands the submit result to source.setData", async () => {
+    const done = { ...view, status: "completed", score: 8, feedback: "Nice.", current: 3, best: 5 };
+    submit.mockResolvedValue({ success: true, view: done });
+    const setData = jest.fn();
+    render(<DailyPracticeCard source={src("ready", view, setData)} />);
+    fireEvent.change(screen.getByLabelText("Your answer"), { target: { value: "x".repeat(30) } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit answer" }));
+    await waitFor(() => expect(setData).toHaveBeenCalledWith(done));
+  });
+  it("shows the completed score when the source holds a completed view", () => {
+    render(<DailyPracticeCard source={src("ready", { ...view, status: "completed", score: 8, feedback: "Nice." })} />);
+    expect(screen.getByText("Score 8 out of 10")).toBeInTheDocument();
+  });
+});
+

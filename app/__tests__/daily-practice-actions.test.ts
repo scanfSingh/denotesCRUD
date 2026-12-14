@@ -1,10 +1,10 @@
 /** @jest-environment node */
-jest.mock("../actions", () => ({ getCurrentUserId: jest.fn(), getTopics: jest.fn(), isCurrentUserAdmin: jest.fn() }));
+jest.mock("../actions", () => ({ getCurrentUserId: jest.fn(), isCurrentUserAdmin: jest.fn() }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: {} }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { dailyPractice: { enabled: true, reminders: true } } }));
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
-jest.mock("@/lib/interview/store", () => ({ listInterviewSessions: jest.fn() }));
+jest.mock("@/lib/interview/store", () => ({ getLatestSessionRole: jest.fn() }));
 jest.mock("@/lib/dailyPractice/scorer", () => ({ scorePracticeAnswer: jest.fn() }));
 jest.mock("@/lib/dailyPractice/store", () => ({
   assignPracticeDay: jest.fn(),
@@ -12,6 +12,7 @@ jest.mock("@/lib/dailyPractice/store", () => ({
   getPracticeDay: jest.fn(),
   getReminderPref: jest.fn(),
   getStreakDoc: jest.fn(),
+  listTopicTitles: jest.fn(),
   setReminderPref: jest.fn(),
 }));
 jest.mock("@/lib/aiLimits/guard", () => {
@@ -45,9 +46,9 @@ beforeEach(() => {
   jest.resetAllMocks();
   (featureFlags as unknown as { dailyPractice: { enabled: boolean } }).dailyPractice.enabled = true;
   m(actionsMod.getCurrentUserId).mockResolvedValue(uid);
-  m(actionsMod.getTopics).mockResolvedValue([{ title: "Redis" }]);
+  m(store.listTopicTitles).mockResolvedValue(["Redis"]);
   m(cv.listCvTopicsForMatching).mockResolvedValue([]);
-  m(sessions.listInterviewSessions).mockResolvedValue([]);
+  m(sessions.getLatestSessionRole).mockResolvedValue(null);
   m(store.getStreakDoc).mockResolvedValue(null);
   m(store.getPracticeDay).mockResolvedValue(assigned);
   m(enforceAiUse).mockResolvedValue({ exempt: true });
@@ -71,6 +72,34 @@ describe("getTodayPractice", () => {
     expect(v).toMatchObject({ question: "Explain Redis", status: "assigned", current: 0, best: 0 });
     await getTodayPractice();
     expect(store.assignPracticeDay).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getTodayPractice loader efficiency", () => {
+  it("starts the day and streak reads together, before either resolves", async () => {
+    let releaseDay!: (v: unknown) => void;
+    m(store.getPracticeDay).mockReturnValue(new Promise((r) => (releaseDay = r)));
+    const p = getTodayPractice();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(store.getStreakDoc).toHaveBeenCalledTimes(1);
+    releaseDay(assigned);
+    expect(await p).toMatchObject({ question: "Explain Redis" });
+  });
+
+  it("first view reads titles and the latest role only, and picks the same question as full topics would", async () => {
+    m(store.getPracticeDay).mockResolvedValueOnce(null);
+    m(store.assignPracticeDay).mockResolvedValue(assigned);
+    m(sessions.getLatestSessionRole).mockResolvedValue("Backend Engineer");
+    m(store.listTopicTitles).mockResolvedValue(["Redis", "Kafka"]);
+    await getTodayPractice();
+    expect(store.listTopicTitles).toHaveBeenCalledWith(uid);
+    expect(sessions.getLatestSessionRole).toHaveBeenCalledWith(uid);
+    const first = m(store.assignPracticeDay).mock.calls[0][2];
+    // Titles arrive in a different order (as the unsorted find would); the pick must not change.
+    m(store.getPracticeDay).mockResolvedValueOnce(null);
+    m(store.listTopicTitles).mockResolvedValue(["Kafka", "Redis"]);
+    await getTodayPractice();
+    expect(m(store.assignPracticeDay).mock.calls[1][2]).toEqual(first);
   });
 });
 

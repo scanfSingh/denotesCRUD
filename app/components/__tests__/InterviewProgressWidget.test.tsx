@@ -263,3 +263,48 @@ describe("InterviewProgressWidget job ready verdict", () => {
     expect(screen.queryByTestId("job-ready-verdict")).toBeNull();
   });
 });
+
+describe("InterviewProgressWidget fed by the dashboard", () => {
+  type St = "idle" | "loading" | "ready" | "error";
+  const mk = (status: St, data: unknown) => ({ status, data, reload: jest.fn() });
+  const sources = (p: ReturnType<typeof mk>, l: ReturnType<typeof mk>) =>
+    ({ progress: p, plan: l }) as unknown as NonNullable<React.ComponentProps<typeof InterviewProgressWidget>>["sources"];
+
+  it("renders score, revise chips and plan progress without calling the actions", () => {
+    render(<InterviewProgressWidget sources={sources(mk("ready", progressFixture), mk("ready", planFixture))} />);
+    expect(screen.getByText("8.0")).toBeInTheDocument();
+    expect(screen.getByText(/SQL · 3.5/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Learning plan progress" })).toHaveAttribute("aria-valuenow", "2");
+    expect(mockProgress).not.toHaveBeenCalled();
+    expect(mockPlan).not.toHaveBeenCalled();
+  });
+
+  it("shows the skeleton while a requested source loads", () => {
+    render(<InterviewProgressWidget sources={sources(mk("ready", progressFixture), mk("loading", null))} />);
+    expect(screen.getByTestId("progress-skeleton")).toBeInTheDocument();
+  });
+
+  it("ignores idle sources: only the requested one decides the status", () => {
+    render(<InterviewProgressWidget sources={sources(mk("ready", progressFixture), mk("idle", null))} />);
+    expect(screen.queryByTestId("progress-skeleton")).toBeNull();
+    expect(screen.getByText("8.0")).toBeInTheDocument();
+  });
+
+  it("shows a partial error when one source fails", () => {
+    render(<InterviewProgressWidget sources={sources(mk("ready", progressFixture), mk("error", null))} />);
+    expect(screen.getByText("Couldn't load your learning plan.")).toBeInTheDocument();
+    expect(screen.getByText("8.0")).toBeInTheDocument();
+  });
+
+  it("shows the error with Retry that reloads only the errored sources", () => {
+    const p = mk("error", null);
+    const l = mk("error", null);
+    render(<InterviewProgressWidget sources={sources(p, l)} />);
+    expect(screen.getByText(/Couldn't load your interview progress/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(p.reload).toHaveBeenCalledTimes(1);
+    expect(l.reload).toHaveBeenCalledTimes(1);
+    expect(mockProgress).not.toHaveBeenCalled();
+  });
+});
+

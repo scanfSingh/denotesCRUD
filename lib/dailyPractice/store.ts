@@ -44,23 +44,39 @@ export async function assignPracticeDay(
   const db = await getDb();
   const col = db.collection<PracticeDayDoc>("dailyPractice");
   const uid = new ObjectId(userId);
-  await col.updateOne(
-    { userId: uid, day },
-    {
-      $setOnInsert: {
-        userId: uid,
-        day,
-        topic: pick.topic,
-        question: pick.question,
-        status: "assigned",
-        createdAt: new Date(),
+  try {
+    const doc = await col.findOneAndUpdate(
+      { userId: uid, day },
+      {
+        $setOnInsert: {
+          userId: uid,
+          day,
+          topic: pick.topic,
+          question: pick.question,
+          status: "assigned",
+          createdAt: new Date(),
+        },
       },
-    },
-    { upsert: true }
-  );
+      { upsert: true, returnDocument: "after" }
+    );
+    if (doc) return doc;
+  } catch (error) {
+    // Concurrent first views race on the unique (userId, day) index; the winner's doc is the answer.
+    if ((error as { code?: number })?.code !== 11000) throw error;
+  }
   const doc = await col.findOne({ userId: uid, day });
   if (!doc) throw new Error("Failed to assign daily practice");
   return doc;
+}
+
+/** Titles of the user's own topics (projection only), for question picking. */
+export async function listTopicTitles(userId: string): Promise<string[]> {
+  const db = await getDb();
+  const docs = await db
+    .collection<{ title?: string }>("topics")
+    .find({ userId: new ObjectId(userId) }, { projection: { title: 1 } })
+    .toArray();
+  return docs.map((d) => d.title ?? "");
 }
 
 export async function getStreakDoc(userId: string): Promise<StreakState | null> {

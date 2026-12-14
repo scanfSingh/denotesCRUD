@@ -1,7 +1,9 @@
 "use server";
 
 import { getSharedTopics, getSubjects, getTasks, getTopics } from "@/app/actions";
+import { getTodayPractice } from "@/app/daily-practice-actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
+import { getMyLearningPlan } from "@/app/interview-learning-plan-actions";
 import { getJobReadyState, getReadinessSummary } from "@/app/job-ready-actions";
 import type { JobReadyView } from "@/lib/jobReady/types";
 import type { ReadinessView } from "@/lib/jobReady/readiness";
@@ -27,18 +29,26 @@ export async function getHomeDashboard(request: HomeDashboardRequest): Promise<H
   // Avoid an unhandled rejection if nobody awaits it (readiness-only path).
   jobReadyLoad?.catch(() => undefined);
 
-  const [topics, subjects, tasks, shared, interview, jobReady, readiness] = await Promise.all([
-    section(request.topics, getTopics),
-    // Subjects only decorate topics: a failure must not break the topic list.
-    section(request.topics, getSubjects),
-    section(request.tasks, getTasks),
-    section(request.shared, getSharedTopics),
-    section(request.interview, async () => (await getMyInterviewProgress())?.trend ?? []),
-    section(request.jobReady, () => jobReadyLoad!),
-    readinessSection(request.readiness, jobReadyLoad),
-  ]);
+  // One progress read feeds both the trend and the widget's full view.
+  const progressLoad = request.interview || request.interviewProgress ? getMyInterviewProgress() : null;
+  progressLoad?.catch(() => undefined);
 
-  return { topics, subjects, tasks, shared, interview, jobReady, readiness };
+  const [topics, subjects, tasks, shared, interview, jobReady, readiness, dailyPractice, interviewProgress, learningPlan] =
+    await Promise.all([
+      section(request.topics, getTopics),
+      // Subjects only decorate topics: a failure must not break the topic list.
+      section(request.topics, getSubjects),
+      section(request.tasks, getTasks),
+      section(request.shared, getSharedTopics),
+      section(request.interview, async () => (await progressLoad!)?.trend ?? []),
+      section(request.jobReady, () => jobReadyLoad!),
+      readinessSection(request.readiness, jobReadyLoad),
+      section(request.dailyPractice, getTodayPractice),
+      section(request.interviewProgress, () => progressLoad!),
+      section(request.learningPlan, getMyLearningPlan),
+    ]);
+
+  return { topics, subjects, tasks, shared, interview, jobReady, readiness, dailyPractice, interviewProgress, learningPlan };
 }
 
 /** Idle unless job-ready generation is done (or if job-ready itself failed). */

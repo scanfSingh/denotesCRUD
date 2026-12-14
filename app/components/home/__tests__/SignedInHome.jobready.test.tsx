@@ -3,7 +3,7 @@ import SignedInHome from "../SignedInHome";
 
 let flags: Record<string, Record<string, boolean>>;
 jest.mock("../../FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
-type WidgetProps = { hideRevise?: boolean; verdictElsewhere?: boolean };
+type WidgetProps = { hideRevise?: boolean; verdictElsewhere?: boolean; sources?: unknown };
 const mockWidget = jest.fn((_props: WidgetProps) => null as unknown);
 jest.mock("../../InterviewProgressWidget", () => ({
   __esModule: true,
@@ -45,6 +45,10 @@ function home(
     jobReady: { ...jobReady, reload: jest.fn() },
     setJobReady: jest.fn(),
     readiness: { ...readiness, reload: jest.fn() },
+    dailyPractice: src("idle", null),
+    setDailyPractice: jest.fn(),
+    interviewProgress: src("idle", null),
+    learningPlan: src("idle", null),
     reloadTopics: jest.fn(),
   });
 }
@@ -146,7 +150,7 @@ describe("SignedInHome with the readiness summary", () => {
     home({ status: "ready", data: doneView }, { status: "ready", data: readyData });
     render(<SignedInHome name="Sam" />);
     expect(screen.getByRole("heading", { name: "How job-ready am I?" })).toBeInTheDocument();
-    expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: true, verdictElsewhere: true });
+    expect(mockWidget).toHaveBeenLastCalledWith(expect.objectContaining({ hideRevise: true, verdictElsewhere: true }));
   });
 
   it("keeps the widget's revise chips while the summary loads, fails or is empty", () => {
@@ -158,7 +162,7 @@ describe("SignedInHome with the readiness summary", () => {
       mockWidget.mockClear();
       home({ status: "ready", data: doneView }, readiness);
       const { unmount } = render(<SignedInHome name="Sam" />);
-      expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: false, verdictElsewhere: false });
+      expect(mockWidget).toHaveBeenLastCalledWith(expect.objectContaining({ hideRevise: false, verdictElsewhere: false }));
       unmount();
     }
   });
@@ -169,7 +173,7 @@ describe("SignedInHome with the readiness summary", () => {
     render(<SignedInHome name="Sam" />);
     expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
     expect(mockHome.mock.calls[0][0].enabled.readiness).toBe(false);
-    expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: false, verdictElsewhere: false });
+    expect(mockWidget).toHaveBeenLastCalledWith(expect.objectContaining({ hideRevise: false, verdictElsewhere: false }));
   });
 
   it("an error in the summary does not block the rest of home", () => {
@@ -245,7 +249,7 @@ describe("SignedInHome job ready verdict (exactly one on home)", () => {
     const all = screen.getAllByTestId("job-ready-verdict");
     expect(all).toHaveLength(1);
     expect(all[0]).toHaveAttribute("data-from", "widget");
-    expect(mockWidget).toHaveBeenLastCalledWith({ hideRevise: false, verdictElsewhere: false });
+    expect(mockWidget).toHaveBeenLastCalledWith(expect.objectContaining({ hideRevise: false, verdictElsewhere: false }));
   });
 
   it("CV topics not done: the widget owns the verdict", () => {
@@ -284,5 +288,35 @@ describe("SignedInHome job ready verdict (exactly one on home)", () => {
     flags.interview.progressTracking = false;
     render(<SignedInHome name="Sam" />);
     expect(mockHome.mock.calls[1][0].enabled.interview).toBe(false);
+  });
+});
+
+describe("SignedInHome request flags for daily practice and the widget", () => {
+  const enabledOf = () => mockHome.mock.calls[0][0].enabled;
+
+  it("derives them from the flags", () => {
+    flags = {
+      ...flags,
+      dailyPractice: { enabled: true },
+      interview: { enabled: true, homeProgress: true, progressTracking: true, learningPlan: false },
+    };
+    home({ status: "ready", data: view });
+    render(<SignedInHome name="Sam" />);
+    expect(enabledOf()).toEqual(
+      expect.objectContaining({ dailyPractice: true, interviewProgress: true, learningPlan: false })
+    );
+  });
+
+  it("requests neither widget source when the widget is off", () => {
+    flags = {
+      ...flags,
+      dailyPractice: { enabled: false },
+      interview: { enabled: true, homeProgress: false, progressTracking: true, learningPlan: true },
+    };
+    home({ status: "ready", data: view });
+    render(<SignedInHome name="Sam" />);
+    expect(enabledOf()).toEqual(
+      expect.objectContaining({ dailyPractice: false, interviewProgress: false, learningPlan: false })
+    );
   });
 });
