@@ -1,0 +1,148 @@
+package com.denotes.api.topics;
+
+import static com.denotes.api.TestTokens.USER_ID;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.denotes.api.ApiTestBase;
+import com.denotes.api.TestTokens;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.bson.Document;
+import org.bson.types.ObjectId;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+class TopicControllerTest extends ApiTestBase {
+    static final String TID = "507f1f77bcf86cd799439099";
+    @Autowired MockMvc mvc;
+    @MockitoBean TopicRepository repo;
+
+    @BeforeEach void reset() { clearInvocations(repo); }
+
+    private MockHttpServletRequestBuilder auth(MockHttpServletRequestBuilder b) {
+        return b.header("Authorization", "Bearer " + TestTokens.valid()).contentType(MediaType.APPLICATION_JSON);
+    }
+
+    @Test void createReturns201AndScopesToToken() throws Exception {
+        ObjectId id = new ObjectId(TID);
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(id);
+        mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"  Hello \",\"description\":\" d \",\"parentTopicId\":\" \"}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(TID));
+        verify(repo).insert(new ObjectId(USER_ID), "Hello", "d", null, null);
+    }
+
+    @Test void createBlankTitle400() throws Exception {
+        mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"   \"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Title is required"));
+        mvc.perform(auth(post("/api/v1/topics")).content("{}")).andExpect(status().isBadRequest());
+        verifyNoInteractions(repo);
+    }
+
+    @Test void malformedBody400WithoutDetail() throws Exception {
+        mvc.perform(auth(post("/api/v1/topics")).content("{nope"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Invalid request body"));
+    }
+
+    @Test void oversizedDescription400() throws Exception {
+        String big = "a".repeat(1024 * 1024 + 1);
+        mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"t\",\"description\":\"" + big + "\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void listMapsDocuments() throws Exception {
+        Document d = new Document("_id", new ObjectId(TID)).append("title", "T").append("description", "x")
+                .append("linkedTopics", List.of(new ObjectId("507f1f77bcf86cd799439055")))
+                .append("parentTopicId", "p").append("userId", new ObjectId(USER_ID))
+                .append("createdAt", new Date(1700000000000L)).append("updatedAt", new Date(1700000000000L));
+        when(repo.findAll(new ObjectId(USER_ID))).thenReturn(List.of(d));
+        mvc.perform(auth(get("/api/v1/topics")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0]._id").value(TID))
+                .andExpect(jsonPath("$[0].linkedTopics[0]").value("507f1f77bcf86cd799439055"))
+                .andExpect(jsonPath("$[0].parentTopicId").value("p"))
+                .andExpect(jsonPath("$[0].subjectId").doesNotExist())
+                .andExpect(jsonPath("$[0].userId").doesNotExist())
+                .andExpect(jsonPath("$[0].createdAt").value("2023-11-14T22:13:20Z"));
+    }
+
+    @Test void getOtherUsersTopicIs404() throws Exception {
+        when(repo.findById(any(), any())).thenReturn(Optional.empty());
+        mvc.perform(auth(get("/api/v1/topics/" + TID)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
+        verify(repo).findById(new ObjectId(USER_ID), new ObjectId(TID));
+    }
+
+    @Test void invalidIdIs400() throws Exception {
+        mvc.perform(auth(get("/api/v1/topics/not-an-id"))).andExpect(status().isBadRequest());
+    }
+
+    @Test @SuppressWarnings("unchecked") void updateSemantics() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"t\",\"parentTopicId\":\"\",\"subjectId\":\"s1\"}"))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
+        verify(repo).update(eq(new ObjectId(USER_ID)), eq(new ObjectId(TID)), cap.capture());
+        Map<String, Object> set = cap.getValue();
+        org.junit.jupiter.api.Assertions.assertTrue(set.containsKey("parentTopicId") && set.get("parentTopicId") == null);
+        org.junit.jupiter.api.Assertions.assertEquals("s1", set.get("subjectId"));
+        org.junit.jupiter.api.Assertions.assertEquals("", set.get("description"));
+    }
+
+    @Test @SuppressWarnings("unchecked") void updateAbsentAndSelfParentLeftUntouched() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"t\",\"parentTopicId\":\"" + TID + "\"}"))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
+        verify(repo).update(any(), any(), cap.capture());
+        org.junit.jupiter.api.Assertions.assertFalse(cap.getValue().containsKey("parentTopicId"));
+        org.junit.jupiter.api.Assertions.assertFalse(cap.getValue().containsKey("subjectId"));
+    }
+
+    @Test void updateMissingIs404AndBlankTitle400() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(false);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"t\"}"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test void deleteCascadesInOrderAndReturnsCvInfo() throws Exception {
+        ObjectId u = new ObjectId(USER_ID), t = new ObjectId(TID);
+        when(repo.findById(u, t)).thenReturn(Optional.of(new Document("source", "cv").append("cvKey", "react")));
+        when(repo.delete(u, t)).thenReturn(true);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("cv")).andExpect(jsonPath("$.cvKey").value("react"));
+        var order = inOrder(repo);
+        order.verify(repo).pullLinkedTopic(u, t);
+        order.verify(repo).unsetParentReferences(u, t);
+        order.verify(repo).delete(u, t);
+    }
+
+    @Test void deletePlainTopicReturnsEmptyObjectAndMissing404() throws Exception {
+        ObjectId u = new ObjectId(USER_ID), t = new ObjectId(TID);
+        when(repo.findById(u, t)).thenReturn(Optional.of(new Document("title", "x")));
+        when(repo.delete(u, t)).thenReturn(true);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID))).andExpect(status().isOk()).andExpect(content().json("{}"));
+        when(repo.delete(u, t)).thenReturn(false);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
+    }
+
+    @Test void repositoryFailureIs500WithoutDetail() throws Exception {
+        when(repo.findAll(any())).thenThrow(new RuntimeException("mongodb://user:leaky@host"));
+        mvc.perform(auth(get("/api/v1/topics")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("leaky"))));
+    }
+}
