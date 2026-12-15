@@ -90,6 +90,10 @@ After the first admin exists, grant further admins from the admin console; `ADMI
 - Set `GEMINI_API_KEY` and/or `GROQ_API_KEY` and `OPENAI_API_KEY` (audio transcription and audio AI processing). The Gemini key is sent in the `x-goog-api-key` header, never in a URL.
 - Set `ADMIN_EMAIL` so at least one admin exists (admins are exempt from the daily AI limits, but not from the monthly AI budget, and can open `/api/audio/test`).
 
+## Optional: Java backend (topics)
+
+Server-only env vars, off by default (names only; see FEATURE_FLAGS.md "Server-only backend switches" and `infra/README.md`): `JAVA_API_TOPICS`, `JAVA_API_URL`, `JAVA_API_SECRET`, `JAVA_API_TIMEOUT_MS`. Without them the app uses MongoDB directly.
+
 ## AI usage limits
 
 Paid-AI features are limited per user per UTC day. Defaults can be overridden with server-side env vars (optional):

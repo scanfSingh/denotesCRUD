@@ -140,6 +140,21 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 
 Admins can change flags at `/admin/flags`: each row shows the deployment default ("default On/Off"), a dependency hint where one exists, an "Override" badge when the live value differs from the default, and a Reset button that goes back to the default. The page adds no flag of its own.
 
+## Server-only backend switches
+
+These route work to the Java backend (`backend/`, deployed from `infra/`). They are plain server env vars, **not** `NEXT_PUBLIC_FF_*` flags and not in the admin flag page: they are infrastructure routing, are never sent to the browser, and give instant rollback on Vercel (change the var, redeploy). Values live in Vercel / `.env.local`; never commit them.
+
+| Env var | Default | Purpose |
+|---------|---------|---------|
+| `JAVA_API_TOPICS` | off | `true` sends the five topic server actions to the Java API. Anything else is off |
+| `JAVA_API_URL` | none | Base URL, `https://...` (or `http://localhost...` for dev) |
+| `JAVA_API_SECRET` | none | >= 32 random bytes, shared with the Java service. Never reuse `AUTH_SECRET` |
+| `JAVA_API_TIMEOUT_MS` | `5000` | Per-request timeout |
+
+- Enabled only when the switch is `true` and the URL and secret are valid; otherwise the app logs one warning and uses MongoDB as before.
+- Reads (`getTopics`, `getTopic`) fall back to MongoDB if Java times out, errors or rejects the token. Writes (create, update, delete) do not fall back once a request was sent, because the outcome is ambiguous; they return the usual generic error.
+- To roll back: unset `JAVA_API_TOPICS` (or set it to `false`) and redeploy. Data is shared, so there is nothing to migrate.
+
 ## Example .env.local
 
 ```bash

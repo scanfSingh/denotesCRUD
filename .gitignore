@@ -31,3 +31,9 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# java backend + infra
+backend/build
+backend/.gradle
+infra/node_modules
+infra/cdk.out

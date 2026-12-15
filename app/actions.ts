@@ -18,6 +18,9 @@ import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
 import { trackEvent } from "@/lib/analytics/events";
 import { createPendingFriendRequest } from "@/lib/friends/requests";
+import { isJavaTopicsEnabled } from "@/lib/javaApi/config";
+import { JavaApiNotSent, JavaApiHttpError } from "@/lib/javaApi/client";
+import { javaCreateTopic, javaListTopics, javaGetTopic, javaUpdateTopic, javaDeleteTopic, type TopicInput } from "@/lib/javaApi/topicsClient";
 import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
 // Helper function to get current user ID
@@ -769,6 +772,25 @@ export async function toggleTask(taskId: string, completed: boolean) {
   }
 }
 
+// FormData.get() null -> omitted field; "" -> "" (clear). Mirrors the Mongo path's update semantics.
+function topicFormInput(formData: FormData, selfId?: string): TopicInput {
+  const str = (k: string) => {
+    const v = formData.get(k);
+    return v === null ? undefined : (v as string);
+  };
+  const input: TopicInput = {
+    title: (formData.get("title") as string) ?? "",
+    description: sanitizeHtml(((formData.get("description") as string) || "").trim()),
+  };
+  const parent = str("parentTopicId");
+  if (!(selfId !== undefined && parent !== undefined && parent.trim() !== "" && parent === selfId)) {
+    if (parent !== undefined) input.parentTopicId = parent;
+  }
+  const subject = str("subjectId");
+  if (subject !== undefined) input.subjectId = subject;
+  return input;
+}
+
 // ========== TOPIC CRUD OPERATIONS ==========
 
 // CREATE - Add a new topic
@@ -779,6 +801,27 @@ export async function createTopic(formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTopicsEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        const { id } = await javaCreateTopic(userId, topicFormInput(formData));
+        revalidatePath("/topics");
+        scheduleUserContentReindex(userId);
+        return { success: true, id };
+      } catch (e) {
+        // Nothing was sent: safe to use Mongo. Anything else may have reached Java: no fallback.
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 400 && e.message === "Title is required") {
+            return { success: false, error: "Title is required" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -831,6 +874,14 @@ export async function getTopics(): Promise<Topic[]> {
       return [];
     }
 
+    if (isJavaTopicsEnabled()) {
+      try {
+        return await javaListTopics(userId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getTopics", e, { userId, step: "java-fallback" });
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     await ensureAppIndexes(db);
@@ -868,6 +919,14 @@ export async function getTopic(topicId: string): Promise<Topic | null> {
     logUserId = userId;
     if (!userId) {
       return null;
+    }
+
+    if (isJavaTopicsEnabled()) {
+      try {
+        return await javaGetTopic(userId, topicId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getTopic", e, { userId, step: "java-fallback" });
+      }
     }
 
     const mongoClient = await client.connect();
@@ -910,6 +969,29 @@ export async function updateTopic(topicId: string, formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTopicsEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        await javaUpdateTopic(userId, topicId, topicFormInput(formData, topicId));
+        revalidatePath("/topics");
+        scheduleUserContentReindex(userId);
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Topic not found" };
+            if (e.status === 400 && e.message === "Title is required") {
+              return { success: false, error: "Title is required" };
+            }
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -969,6 +1051,29 @@ export async function deleteTopic(topicId: string) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTopicsEnabled()) {
+      try {
+        const removed = await javaDeleteTopic(userId, topicId);
+        if (removed.source === "cv" && typeof removed.cvKey === "string" && removed.cvKey) {
+          try {
+            await addDismissedCvKey(userId, removed.cvKey);
+          } catch (tombstoneError) {
+            logError("action/deleteTopic", tombstoneError, { userId, step: "tombstone" });
+          }
+        }
+        revalidatePath("/topics");
+        scheduleUserContentReindex(userId);
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 404) {
+            return { success: false, error: "Topic not found" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();

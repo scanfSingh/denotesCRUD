@@ -6,7 +6,8 @@ const config = {
   testEnvironment: "jsdom",
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   moduleNameMapper: { "^@/(.*)$": "<rootDir>/$1" },
-  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "<rootDir>/lib/security/__tests__/xssCorpus.ts"],
+  testPathIgnorePatterns: ["<rootDir>/node_modules/", "<rootDir>/.next/", "<rootDir>/lib/security/__tests__/xssCorpus.ts", "<rootDir>/backend/", "<rootDir>/infra/"],
+  modulePathIgnorePatterns: ["<rootDir>/backend/", "<rootDir>/infra/"],
   collectCoverageFrom: ["app/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}", "!**/*.d.ts"],
 };
 

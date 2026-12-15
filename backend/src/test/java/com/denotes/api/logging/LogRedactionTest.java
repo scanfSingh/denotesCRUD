@@ -1,0 +1,49 @@
+package com.denotes.api.logging;
+
+import static com.denotes.api.TestTokens.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.denotes.api.ApiTestBase;
+import com.denotes.api.topics.TopicRepository;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+class LogRedactionTest extends ApiTestBase {
+    @Autowired MockMvc mvc;
+    @MockitoBean TopicRepository repo;
+    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
+
+    @BeforeEach void attach() { appender.start(); root.addAppender(appender); }
+    @AfterEach void detach() { root.detachAppender(appender); }
+
+    @Test
+    void logsRouteUserAndJtiButNoSecrets() throws Exception {
+        String token = valid();
+        mvc.perform(get("/api/v1/topics/507f1f77bcf86cd799439022?leak=" + MONGO_PASSWORD)
+                .header("Authorization", "Bearer " + token));
+        mvc.perform(get("/api/v1/topics").header("Authorization", "Bearer " + token.substring(0, token.length() - 3) + "abc"));
+
+        String all = String.join("\n", appender.list.stream().map(e -> e.getFormattedMessage() + " " + e.getKeyValuePairs()
+                + " " + e.getMDCPropertyMap() + " " + e.getArgumentArray()).toList());
+        List<String> lines = appender.list.stream().map(ILoggingEvent::getFormattedMessage)
+                .filter(m -> m.startsWith("request ")).toList();
+
+        assertFalse(lines.isEmpty());
+        assertTrue(lines.stream().anyMatch(l -> l.contains("route=/api/v1/topics/{id}") && l.contains("userId=" + USER_ID)));
+        for (String forbidden : new String[]{token, token.split("\\.")[2], SECRET, PREVIOUS_SECRET, MONGO_PASSWORD, "Bearer", "leak="}) {
+            assertFalse(all.contains(forbidden), "log leaked: " + forbidden.substring(0, Math.min(6, forbidden.length())));
+        }
+    }
+}
