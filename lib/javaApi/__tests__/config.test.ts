@@ -195,6 +195,18 @@ describe("JAVA_API_ENABLED master switch", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain("short");
     });
   });
+  it("unrecognised area value warns once, by name only", () => {
+    set({ ...base, JAVA_API_ENABLED: "true", JAVA_API_NOTES: "sekret-value" });
+    jest.isolateModules(() => {
+      const fresh = require("../config") as typeof import("../config");
+      const log = (require("@/lib/logger") as { logger: { warn: jest.Mock } }).logger.warn;
+      log.mockClear();
+      for (let i = 0; i < 3; i++) expect(fresh.getJavaApiConfig("notes")).toBeNull();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.mock.calls[0][1])).toContain("JAVA_API_NOTES");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("sekret-value");
+    });
+  });
   it("is not a client-visible flag", () => {
     const ff = readFileSync(join(process.cwd(), "lib/featureFlags.ts"), "utf8");
     expect(ff).not.toContain("JAVA_API_ENABLED");
