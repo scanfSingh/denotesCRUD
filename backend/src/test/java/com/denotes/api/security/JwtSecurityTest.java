@@ -21,6 +21,7 @@ class JwtSecurityTest extends ApiTestBase {
     @Autowired MockMvc mvc;
     @MockitoBean TopicRepository repo;
     @MockitoBean NoteRepository noteRepo;
+    @MockitoBean com.denotes.api.dailypractice.DailyPracticeRepository dailyPracticeRepo;
 
     private ResultActions call(String token) throws Exception {
         var req = get("/api/v1/topics");
@@ -103,5 +104,26 @@ class JwtSecurityTest extends ApiTestBase {
             }
         }
         org.mockito.Mockito.verifyNoInteractions(noteRepo);
+    }
+
+    @Test void dailyPracticeRoutesRequireValidToken() throws Exception {
+        String day = "2026-12-15";
+        var bad = List.of(
+                build(SECRET, JWSAlgorithm.HS256, claims("not-an-object-id", "denotes-web", "denotes-java-api", 60, 0)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", -60, -120)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "someone-else", 60, 0)),
+                build("another-dummy-secret-another-dummy-0000", JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", 60, 0)),
+                "not.a.jwt");
+        var reqs = List.of(
+                (java.util.function.Supplier<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>) () -> get("/api/v1/daily-practice/days/" + day),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/daily-practice/days/" + day + "/open"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/daily-practice/days/" + day + "/complete").contentType("application/json").content("{\"answer\":\"x\",\"score\":5,\"feedback\":\"f\"}"));
+        for (var r : reqs) {
+            mvc.perform(r.get()).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            for (String t : bad) {
+                mvc.perform(r.get().header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            }
+        }
+        org.mockito.Mockito.verifyNoInteractions(dailyPracticeRepo);
     }
 }

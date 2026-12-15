@@ -13,9 +13,19 @@ import { displayStreak, type StreakState } from "@/lib/dailyPractice/streak";
 import { pickDailyQuestion } from "@/lib/dailyPractice/questions";
 import { MAX_ANSWER_LENGTH, MIN_ANSWER_LENGTH } from "@/lib/dailyPractice/limits";
 import { scorePracticeAnswer } from "@/lib/dailyPractice/scorer";
+import { isJavaDailyPracticeEnabled } from "@/lib/javaApi/config";
+import { JavaApiNotSent } from "@/lib/javaApi/client";
+import {
+  javaCompleteDay,
+  javaGetDay,
+  javaOpenDay,
+  type JavaDayResult,
+  type JavaPracticeDay,
+} from "@/lib/javaApi/dailyPracticeClient";
 import {
   assignPracticeDay,
   completePracticeDay,
+  ensureDailyPracticeIndexes,
   getPracticeDay,
   getReminderPref,
   getStreakDoc,
@@ -25,7 +35,7 @@ import {
 } from "@/lib/dailyPractice/store";
 import type { DailyPracticeView, SubmitDailyPracticeResult } from "@/types/dailyPractice";
 
-function toView(doc: PracticeDayDoc, streakDoc: StreakState | null, today: string): DailyPracticeView {
+function toView(doc: PracticeDayDoc | JavaPracticeDay, streakDoc: StreakState | null, today: string): DailyPracticeView {
   const streak = displayStreak(streakDoc, today);
   return {
     day: doc.day,
@@ -37,6 +47,21 @@ function toView(doc: PracticeDayDoc, streakDoc: StreakState | null, today: strin
   };
 }
 
+/**
+ * Runs a Java read when the switch is on and the config is valid. Returns null when Mongo must be used
+ * (switch off, nothing sent, or any failure: reads and the idempotent `open` are safe to repeat on Mongo).
+ */
+async function readViaJava<T>(scope: string, userId: string, call: () => Promise<T>): Promise<{ value: T } | null> {
+  if (!isJavaDailyPracticeEnabled()) return null;
+  try {
+    await ensureDailyPracticeIndexes();
+    return { value: await call() };
+  } catch (error) {
+    if (!(error instanceof JavaApiNotSent)) logError(scope, error, { userId, step: "java-fallback" });
+    return null;
+  }
+}
+
 export async function getTodayPractice(): Promise<DailyPracticeView | null> {
   let logUserId: string | null = null;
   try {
@@ -46,6 +71,9 @@ export async function getTodayPractice(): Promise<DailyPracticeView | null> {
     if (!userId) return null;
 
     const today = istDayKey();
+    const java = await readViaJava("action/getTodayPractice", userId, () => javaOpenDay(userId, today));
+    if (java) return toView(java.value.doc, java.value.streak, today);
+
     const [existing, streakDoc] = await Promise.all([getPracticeDay(userId, today), getStreakDoc(userId)]);
     let doc = existing;
     if (!doc) {
@@ -87,10 +115,13 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
     }
 
     const today = istDayKey();
-    const existing = await getPracticeDay(userId, today);
+    // Java read first (null: use Mongo). Once the read came from Java the completion goes to Java too.
+    const java = await readViaJava<JavaDayResult | null>("action/submitDailyPractice", userId, () => javaGetDay(userId, today));
+    const existing: PracticeDayDoc | JavaPracticeDay | null = java ? (java.value?.doc ?? null) : await getPracticeDay(userId, today);
     if (!existing) return { success: false, error: "Open today's question first." };
     if (existing.status === "completed") {
-      return { success: true, view: toView(existing, await getStreakDoc(userId), today) };
+      const streakDoc = java ? (java.value?.streak ?? null) : await getStreakDoc(userId);
+      return { success: true, view: toView(existing, streakDoc, today) };
     }
 
     await enforceAiUse(userId, "interview");
@@ -100,6 +131,22 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
       topic: existing.topic,
       role: await getLatestSessionRole(userId),
     });
+
+    if (java) {
+      // One request, never retried. After it may have been sent there is no Mongo fallback (the outer catch
+      // answers with the generic error); only "nothing was sent" falls through to Mongo below.
+      let done: JavaDayResult | null | undefined;
+      try {
+        done = await javaCompleteDay(userId, today, { answer: trimmed, score: scored.score, feedback: scored.feedback });
+      } catch (error) {
+        if (!(error instanceof JavaApiNotSent)) throw error;
+      }
+      if (done === null) return { success: false, error: "Could not save your answer. Please try again." };
+      if (done) {
+        void trackEvent(userId, "daily_practice_answered");
+        return { success: true, view: toView(done.doc, done.streak, today) };
+      }
+    }
 
     const won = await completePracticeDay(userId, today, { answer: trimmed, ...scored });
     const doc = won?.doc ?? (await getPracticeDay(userId, today));

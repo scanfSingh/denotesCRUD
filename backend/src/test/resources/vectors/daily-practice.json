@@ -1,0 +1,5849 @@
+{
+ "templates": [
+  "Explain {topic} as you would to a teammate who is new to it.",
+  "What are the most common mistakes people make with {topic}, and how do you avoid them?",
+  "Describe a situation where {topic} mattered in a project. What did you do and what was the outcome?",
+  "What trade-offs would you weigh when deciding how to use {topic}?",
+  "How would you debug a problem related to {topic}? Walk through your steps.",
+  "What are the key concepts of {topic} that an interviewer would expect you to know?"
+ ],
+ "defaultRole": "Software Engineer",
+ "edgeCombos": [
+  {
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "kind": "both"
+  },
+  {
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "kind": "w0"
+  },
+  {
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "kind": "w1"
+  }
+ ],
+ "rolePools": [
+  {
+   "role": null,
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": null,
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "   ",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "Frontend Developer",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "front-end",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "front end",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "frontend",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "front end",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "front_end",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "React dev",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "Web Developer",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "UI engineer",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "quiet",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "squi",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "ui",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "uiX",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "ui_",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "ui-",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "Backend API",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": "back-end",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": "server",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": "rapid",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": "Data Scientist",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "data analyst",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "Data  Engineer",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "machine learning",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "ML",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "html",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "xml!",
+   "expected": [
+    "SQL joins",
+    "Data cleaning",
+    "Model evaluation",
+    "Overfitting",
+    "Data pipelines",
+    "Statistics basics"
+   ]
+  },
+  {
+   "role": "ml1",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "DevOps",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "dev ops",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "devops",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "SRE",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "Site Reliability",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "Cloud Architect",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "Astronaut",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": " Frontend ",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "﻿SRE",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "FRONT END",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "FRONT-END",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "İ-style",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "ſerver",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "Kloud",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "Kubernetes cloud",
+   "expected": [
+    "CI/CD pipelines",
+    "Containers",
+    "Monitoring and alerting",
+    "Infrastructure as code",
+    "Incident response",
+    "Load balancing"
+   ]
+  },
+  {
+   "role": "Software Engineer",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "uié",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "éui",
+   "expected": [
+    "JavaScript closures",
+    "React rendering",
+    "CSS layout",
+    "Browser performance",
+    "Accessibility",
+    "State management"
+   ]
+  },
+  {
+   "role": "Data Scientist",
+   "expected": [
+    "Data structures",
+    "REST APIs",
+    "Databases",
+    "Testing",
+    "System design",
+    "Git"
+   ]
+  },
+  {
+   "role": "api gateway",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": " backend ",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  },
+  {
+   "role": "᠎server",
+   "expected": [
+    "REST API design",
+    "Database indexing",
+    "Caching",
+    "Authentication",
+    "Message queues",
+    "Concurrency"
+   ]
+  }
+ ],
+ "picks": [
+  {
+   "name": "empty everything",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What trade-offs would you weigh when deciding how to use REST APIs?"
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Git",
+    "question": "What are the most common mistakes people make with Git, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What are the most common mistakes people make with REST APIs, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "System design",
+    "question": "How would you debug a problem related to System design? Walk through your steps."
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "How would you debug a problem related to Databases? Walk through your steps."
+   }
+  },
+  {
+   "name": "empty everything",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What trade-offs would you weigh when deciding how to use REST APIs?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What trade-offs would you weigh when deciding how to use REST APIs?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Git",
+    "question": "What are the most common mistakes people make with Git, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What are the most common mistakes people make with REST APIs, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "System design",
+    "question": "How would you debug a problem related to System design? Walk through your steps."
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "How would you debug a problem related to Databases? Walk through your steps."
+   }
+  },
+  {
+   "name": "blank titles fall to role",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [
+    "",
+    "  ",
+    " "
+   ],
+   "topics": [
+    "\t\n"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "REST APIs",
+    "question": "What trade-offs would you weigh when deciding how to use REST APIs?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "What trade-offs would you weigh when deciding how to use c?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "What trade-offs would you weigh when deciding how to use c?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What are the most common mistakes people make with a b, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "What are the most common mistakes people make with c, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "How would you debug a problem related to a b? Walk through your steps."
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "How would you debug a problem related to c? Walk through your steps."
+   }
+  },
+  {
+   "name": "dups differing only by internal whitespace",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "a  b",
+    "a b",
+    "a\t\tb",
+    "a b",
+    "c"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "What trade-offs would you weigh when deciding how to use c?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "X",
+    "question": "What trade-offs would you weigh when deciding how to use X?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Y",
+    "question": "What trade-offs would you weigh when deciding how to use Y?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Y",
+    "question": "What trade-offs would you weigh when deciding how to use Y?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "X",
+    "question": "What are the most common mistakes people make with X, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Y",
+    "question": "What are the most common mistakes people make with Y, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "X",
+    "question": "How would you debug a problem related to X? Walk through your steps."
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Y",
+    "question": "How would you debug a problem related to Y? Walk through your steps."
+   }
+  },
+  {
+   "name": "BOM prefix dedupes",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "﻿X",
+    "X",
+    "Y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Y",
+    "question": "What trade-offs would you weigh when deciding how to use Y?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What are the most common mistakes people make with a b, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What are the most common mistakes people make with a b, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "How would you debug a problem related to a b? Walk through your steps."
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "How would you debug a problem related to a b? Walk through your steps."
+   }
+  },
+  {
+   "name": "single with space",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "a b"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "B",
+    "question": "What trade-offs would you weigh when deciding how to use B?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "b",
+    "question": "What trade-offs would you weigh when deciding how to use b?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "b",
+    "question": "What trade-offs would you weigh when deciding how to use b?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a",
+    "question": "What are the most common mistakes people make with a, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "B",
+    "question": "What are the most common mistakes people make with B, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "A",
+    "question": "How would you debug a problem related to A? Walk through your steps."
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "B",
+    "question": "How would you debug a problem related to B? Walk through your steps."
+   }
+  },
+  {
+   "name": "ordering e acute Z a B",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "é",
+    "Z",
+    "a",
+    "B",
+    "b",
+    "A",
+    "É"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "É",
+    "question": "What trade-offs would you weigh when deciding how to use É?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "z",
+    "question": "What trade-offs would you weigh when deciding how to use z?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "￿",
+    "question": "What trade-offs would you weigh when deciding how to use ￿?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "￿",
+    "question": "What trade-offs would you weigh when deciding how to use ￿?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "",
+    "question": "What are the most common mistakes people make with , and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "😀",
+    "question": "What are the most common mistakes people make with 😀, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "",
+    "question": "How would you debug a problem related to ? Walk through your steps."
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "😀",
+    "question": "How would you debug a problem related to 😀? Walk through your steps."
+   }
+  },
+  {
+   "name": "ordering astral vs bmp",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "😀",
+    "￿",
+    "",
+    "z"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "😀",
+    "question": "What trade-offs would you weigh when deciding how to use 😀?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "question": "What trade-offs would you weigh when deciding how to use LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "short",
+    "question": "What trade-offs would you weigh when deciding how to use short?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "short",
+    "question": "What trade-offs would you weigh when deciding how to use short?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "question": "What are the most common mistakes people make with LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "short",
+    "question": "What are the most common mistakes people make with short, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "question": "How would you debug a problem related to LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL? Walk through your steps."
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "short",
+    "question": "How would you debug a problem related to short? Walk through your steps."
+   }
+  },
+  {
+   "name": "121 chars",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "short"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "short",
+    "question": "What trade-offs would you weigh when deciding how to use short?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What trade-offs would you weigh when deciding how to use xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What trade-offs would you weigh when deciding how to use xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What trade-offs would you weigh when deciding how to use xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What are the most common mistakes people make with xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What are the most common mistakes people make with xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "How would you debug a problem related to xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d? Walk through your steps."
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "How would you debug a problem related to xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d? Walk through your steps."
+   }
+  },
+  {
+   "name": "surrogate pair cut at 120",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx😀tail"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d",
+    "question": "What trade-offs would you weigh when deciding how to use xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\ud83d?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Bar",
+    "question": "What trade-offs would you weigh when deciding how to use Bar?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Foo",
+    "question": "What trade-offs would you weigh when deciding how to use Foo?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Foo",
+    "question": "What trade-offs would you weigh when deciding how to use Foo?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Bar",
+    "question": "What are the most common mistakes people make with Bar, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Foo",
+    "question": "What are the most common mistakes people make with Foo, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Bar",
+    "question": "How would you debug a problem related to Bar? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Foo",
+    "question": "How would you debug a problem related to Foo? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws NBSP",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "  Foo ",
+    "Bar"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Foo",
+    "question": "What trade-offs would you weigh when deciding how to use Foo?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "What trade-offs would you weigh when deciding how to use c?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "d",
+    "question": "What are the most common mistakes people make with d, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What are the most common mistakes people make with a b, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "How would you debug a problem related to c? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "c",
+    "question": "How would you debug a problem related to c? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+2028 and 2029",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "a b",
+    " c ",
+    "d"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "a b",
+    "question": "What trade-offs would you weigh when deciding how to use a b?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Q",
+    "question": "What trade-offs would you weigh when deciding how to use Q?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "v w",
+    "question": "What trade-offs would you weigh when deciding how to use v w?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "v w",
+    "question": "What trade-offs would you weigh when deciding how to use v w?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "t u",
+    "question": "What are the most common mistakes people make with t u, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "r s",
+    "question": "What are the most common mistakes people make with r s, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "t u",
+    "question": "How would you debug a problem related to t u? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "r s",
+    "question": "How would you debug a problem related to r s? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+3000 and U+1680 U+202F U+205F",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "　Q　",
+    "r s",
+    "t u",
+    "v w"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "r s",
+    "question": "What trade-offs would you weigh when deciding how to use r s?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "y",
+    "question": "What trade-offs would you weigh when deciding how to use y?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "᠎x",
+    "question": "What trade-offs would you weigh when deciding how to use ᠎x?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "᠎x",
+    "question": "What trade-offs would you weigh when deciding how to use ᠎x?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "y",
+    "question": "What are the most common mistakes people make with y, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "᠎x",
+    "question": "What are the most common mistakes people make with ᠎x, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "y",
+    "question": "How would you debug a problem related to y? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "᠎x",
+    "question": "How would you debug a problem related to ᠎x? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+180E is not whitespace",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "᠎x",
+    "y"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "᠎x",
+    "question": "What trade-offs would you weigh when deciding how to use ᠎x?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "V",
+    "question": "What trade-offs would you weigh when deciding how to use V?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "W",
+    "question": "What trade-offs would you weigh when deciding how to use W?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "W",
+    "question": "What trade-offs would you weigh when deciding how to use W?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "V",
+    "question": "What are the most common mistakes people make with V, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "W",
+    "question": "What are the most common mistakes people make with W, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "V",
+    "question": "How would you debug a problem related to V? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "W",
+    "question": "How would you debug a problem related to W? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws vertical tab form feed",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "\u000bV\f",
+    "W"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "W",
+    "question": "What trade-offs would you weigh when deciding how to use W?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "o",
+    "question": "What trade-offs would you weigh when deciding how to use o?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "n",
+    "question": "What trade-offs would you weigh when deciding how to use n?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "n",
+    "question": "What trade-offs would you weigh when deciding how to use n?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "o",
+    "question": "What are the most common mistakes people make with o, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "n",
+    "question": "What are the most common mistakes people make with n, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "o",
+    "question": "How would you debug a problem related to o? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "n",
+    "question": "How would you debug a problem related to n? Walk through your steps."
+   }
+  },
+  {
+   "name": "ws U+0085 not whitespace",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "n",
+    "o"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "n",
+    "question": "What trade-offs would you weigh when deciding how to use n?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV one",
+    "question": "What trade-offs would you weigh when deciding how to use CV one?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV two",
+    "question": "What trade-offs would you weigh when deciding how to use CV two?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV two",
+    "question": "What trade-offs would you weigh when deciding how to use CV two?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV one",
+    "question": "What are the most common mistakes people make with CV one, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV two",
+    "question": "What are the most common mistakes people make with CV two, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV one",
+    "question": "How would you debug a problem related to CV one? Walk through your steps."
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV two",
+    "question": "How would you debug a problem related to CV two? Walk through your steps."
+   }
+  },
+  {
+   "name": "cv preferred over topics",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [
+    "CV one",
+    "CV two"
+   ],
+   "topics": [
+    "Own one"
+   ],
+   "role": "Backend",
+   "expected": {
+    "topic": "CV two",
+    "question": "What trade-offs would you weigh when deciding how to use CV two?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own one",
+    "question": "What trade-offs would you weigh when deciding how to use Own one?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own two",
+    "question": "What trade-offs would you weigh when deciding how to use Own two?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own two",
+    "question": "What trade-offs would you weigh when deciding how to use Own two?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own one",
+    "question": "What are the most common mistakes people make with Own one, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own two",
+    "question": "What are the most common mistakes people make with Own two, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own one",
+    "question": "How would you debug a problem related to Own one? Walk through your steps."
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own two",
+    "question": "How would you debug a problem related to Own two? Walk through your steps."
+   }
+  },
+  {
+   "name": "cv all blank falls to topics",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [
+    " ",
+    ""
+   ],
+   "topics": [
+    "Own one",
+    "Own two"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Own two",
+    "question": "What trade-offs would you weigh when deciding how to use Own two?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What trade-offs would you weigh when deciding how to use Own?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What trade-offs would you weigh when deciding how to use Own?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What trade-offs would you weigh when deciding how to use Own?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What are the most common mistakes people make with Own, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What are the most common mistakes people make with Own, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "How would you debug a problem related to Own? Walk through your steps."
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "How would you debug a problem related to Own? Walk through your steps."
+   }
+  },
+  {
+   "name": "topics preferred over role",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "Own"
+   ],
+   "role": "Frontend",
+   "expected": {
+    "topic": "Own",
+    "question": "What trade-offs would you weigh when deciding how to use Own?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What are the most common mistakes people make with {topic}, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What are the most common mistakes people make with {topic}, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "How would you debug a problem related to {topic}? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "How would you debug a problem related to {topic}? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar amp",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$&"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$&",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What trade-offs would you weigh when deciding how to use $?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What trade-offs would you weigh when deciding how to use $?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What trade-offs would you weigh when deciding how to use $?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What are the most common mistakes people make with $, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What are the most common mistakes people make with $, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "How would you debug a problem related to $? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "How would you debug a problem related to $? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar dollar",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$$"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$$",
+    "question": "What trade-offs would you weigh when deciding how to use $?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What trade-offs would you weigh when deciding how to use What trade-offs would you weigh when deciding how to use ?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What trade-offs would you weigh when deciding how to use What trade-offs would you weigh when deciding how to use ?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What trade-offs would you weigh when deciding how to use What trade-offs would you weigh when deciding how to use ?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What are the most common mistakes people make with What are the most common mistakes people make with , and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What are the most common mistakes people make with What are the most common mistakes people make with , and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "How would you debug a problem related to How would you debug a problem related to ? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "How would you debug a problem related to How would you debug a problem related to ? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar backtick",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$`"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$`",
+    "question": "What trade-offs would you weigh when deciding how to use What trade-offs would you weigh when deciding how to use ?"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What trade-offs would you weigh when deciding how to use ??"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What trade-offs would you weigh when deciding how to use ??"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What trade-offs would you weigh when deciding how to use ??"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What are the most common mistakes people make with , and how do you avoid them?, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What are the most common mistakes people make with , and how do you avoid them?, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "How would you debug a problem related to ? Walk through your steps.? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "How would you debug a problem related to ? Walk through your steps.? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar quote",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$'"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$'",
+    "question": "What trade-offs would you weigh when deciding how to use ??"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What trade-offs would you weigh when deciding how to use $1?"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What trade-offs would you weigh when deciding how to use $1?"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What trade-offs would you weigh when deciding how to use $1?"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What are the most common mistakes people make with $1, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What are the most common mistakes people make with $1, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "How would you debug a problem related to $1? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "How would you debug a problem related to $1? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar one",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$1"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$1",
+    "question": "What trade-offs would you weigh when deciding how to use $1?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What trade-offs would you weigh when deciding how to use $<x>?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What trade-offs would you weigh when deciding how to use $<x>?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What trade-offs would you weigh when deciding how to use $<x>?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What are the most common mistakes people make with $<x>, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What are the most common mistakes people make with $<x>, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "How would you debug a problem related to $<x>? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "How would you debug a problem related to $<x>? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar angle",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$<x>"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$<x>",
+    "question": "What trade-offs would you weigh when deciding how to use $<x>?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What trade-offs would you weigh when deciding how to use $0 $$ {topic} $x?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What trade-offs would you weigh when deciding how to use $0 $$ {topic} $x?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What trade-offs would you weigh when deciding how to use $0 $$ {topic} $x?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What are the most common mistakes people make with $0 $$ {topic} $x, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What are the most common mistakes people make with $0 $$ {topic} $x, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "How would you debug a problem related to $0 $$ {topic} $x? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "How would you debug a problem related to $0 $$ {topic} $x? Walk through your steps."
+   }
+  },
+  {
+   "name": "dollar zero and mix",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "$0 $$$ $& $x"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "$0 $$$ $& $x",
+    "question": "What trade-offs would you weigh when deciding how to use $0 $$ {topic} $x?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What are the most common mistakes people make with {topic}, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What are the most common mistakes people make with {topic}, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "How would you debug a problem related to {topic}? Walk through your steps."
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "How would you debug a problem related to {topic}? Walk through your steps."
+   }
+  },
+  {
+   "name": "brace topic literal",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "{topic}"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "{topic}",
+    "question": "What trade-offs would you weigh when deciding how to use {topic}?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What trade-offs would you weigh when deciding how to use Real?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What trade-offs would you weigh when deciding how to use Real?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What trade-offs would you weigh when deciding how to use Real?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What are the most common mistakes people make with Real, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What are the most common mistakes people make with Real, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "How would you debug a problem related to Real? Walk through your steps."
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "How would you debug a problem related to Real? Walk through your steps."
+   }
+  },
+  {
+   "name": "null and undefined titles",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [
+    null,
+    null,
+    "Real"
+   ],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Real",
+    "question": "What trade-offs would you weigh when deciding how to use Real?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 1",
+    "question": "What trade-offs would you weigh when deciding how to use Topic 1?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 4",
+    "question": "What trade-offs would you weigh when deciding how to use Topic 4?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 4",
+    "question": "What trade-offs would you weigh when deciding how to use Topic 4?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 3",
+    "question": "What are the most common mistakes people make with Topic 3, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 1",
+    "question": "What are the most common mistakes people make with Topic 1, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 0",
+    "question": "How would you debug a problem related to Topic 0? Walk through your steps."
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 1",
+    "question": "How would you debug a problem related to Topic 1? Walk through your steps."
+   }
+  },
+  {
+   "name": "many titles",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "Topic 0",
+    "Topic 1",
+    "Topic 2",
+    "Topic 3",
+    "Topic 4",
+    "Topic 5",
+    "Topic 6"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "Topic 5",
+    "question": "What trade-offs would you weigh when deciding how to use Topic 5?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T2",
+    "question": "What trade-offs would you weigh when deciding how to use T2?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T1",
+    "question": "What trade-offs would you weigh when deciding how to use T1?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "0123456789abcdef01234567",
+   "day": "2027-01-01",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T5",
+    "question": "What trade-offs would you weigh when deciding how to use T5?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-01",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T11",
+    "question": "What are the most common mistakes people make with T11, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-02",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T6",
+    "question": "What are the most common mistakes people make with T6, and how do you avoid them?"
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-01-04",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T2",
+    "question": "How would you debug a problem related to T2? Walk through your steps."
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-12-16",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T5",
+    "question": "How would you debug a problem related to T5? Walk through your steps."
+   }
+  },
+  {
+   "name": "many titles 13",
+   "userId": "ffffffffffffffffffffffff",
+   "day": "2028-02-29",
+   "cvTopics": [],
+   "topics": [
+    "T0",
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7",
+    "T8",
+    "T9",
+    "T10",
+    "T11",
+    "T12"
+   ],
+   "role": null,
+   "expected": {
+    "topic": "T6",
+    "question": "What trade-offs would you weigh when deciding how to use T6?"
+   }
+  },
+  {
+   "name": "role null",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role null",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role undefined",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role undefined",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": null,
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"   \"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "   ",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"   \"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "   ",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"Frontend Developer\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Frontend Developer",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"Frontend Developer\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Frontend Developer",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"front-end\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front-end",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"front-end\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front-end",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"front end\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front end",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"front end\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front end",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"frontend\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "frontend",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"frontend\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "frontend",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"front end\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front end",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"front end\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front end",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"front_end\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front_end",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"front_end\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "front_end",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"React dev\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "React dev",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"React dev\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "React dev",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"Web Developer\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Web Developer",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"Web Developer\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Web Developer",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"UI engineer\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "UI engineer",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"UI engineer\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "UI engineer",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"quiet\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "quiet",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"quiet\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "quiet",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"squi\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "squi",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"squi\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "squi",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"ui\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"ui\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"uiX\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "uiX",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"uiX\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "uiX",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"ui_\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui_",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"ui_\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui_",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"ui-\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui-",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"ui-\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ui-",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"Backend API\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Backend API",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"Backend API\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Backend API",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \"back-end\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "back-end",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"back-end\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "back-end",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \"server\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "server",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"server\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "server",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \"rapid\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "rapid",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"rapid\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "rapid",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \"Data Scientist\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data Scientist",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"Data Scientist\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data Scientist",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"data analyst\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "data analyst",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"data analyst\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "data analyst",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"Data  Engineer\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data  Engineer",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"Data  Engineer\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data  Engineer",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"machine learning\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "machine learning",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"machine learning\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "machine learning",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"ML\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ML",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"ML\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ML",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"html\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "html",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"html\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "html",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"xml!\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "xml!",
+   "expected": {
+    "topic": "Data cleaning",
+    "question": "What trade-offs would you weigh when deciding how to use Data cleaning?"
+   }
+  },
+  {
+   "name": "role \"xml!\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "xml!",
+   "expected": {
+    "topic": "Data pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use Data pipelines?"
+   }
+  },
+  {
+   "name": "role \"ml1\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ml1",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"ml1\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ml1",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"DevOps\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "DevOps",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"DevOps\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "DevOps",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"dev ops\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "dev ops",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"dev ops\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "dev ops",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"devops\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "devops",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"devops\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "devops",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"SRE\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "SRE",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"SRE\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "SRE",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"Site Reliability\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Site Reliability",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"Site Reliability\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Site Reliability",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"Cloud Architect\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Cloud Architect",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"Cloud Architect\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Cloud Architect",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"Astronaut\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Astronaut",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"Astronaut\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Astronaut",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \" Frontend \"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": " Frontend ",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \" Frontend \"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": " Frontend ",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"﻿SRE\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "﻿SRE",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"﻿SRE\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "﻿SRE",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"FRONT END\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "FRONT END",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"FRONT END\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "FRONT END",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"FRONT-END\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "FRONT-END",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"FRONT-END\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "FRONT-END",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"İ-style\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "İ-style",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"İ-style\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "İ-style",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"ſerver\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ſerver",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"ſerver\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "ſerver",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"Kloud\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Kloud",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"Kloud\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Kloud",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"Kubernetes cloud\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Kubernetes cloud",
+   "expected": {
+    "topic": "CI/CD pipelines",
+    "question": "What trade-offs would you weigh when deciding how to use CI/CD pipelines?"
+   }
+  },
+  {
+   "name": "role \"Kubernetes cloud\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Kubernetes cloud",
+   "expected": {
+    "topic": "Containers",
+    "question": "What trade-offs would you weigh when deciding how to use Containers?"
+   }
+  },
+  {
+   "name": "role \"Software Engineer\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Software Engineer",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"Software Engineer\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Software Engineer",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"uié\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "uié",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"uié\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "uié",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"éui\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "éui",
+   "expected": {
+    "topic": "Accessibility",
+    "question": "What trade-offs would you weigh when deciding how to use Accessibility?"
+   }
+  },
+  {
+   "name": "role \"éui\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "éui",
+   "expected": {
+    "topic": "Browser performance",
+    "question": "What trade-offs would you weigh when deciding how to use Browser performance?"
+   }
+  },
+  {
+   "name": "role \"Data Scientist\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data Scientist",
+   "expected": {
+    "topic": "Data structures",
+    "question": "What trade-offs would you weigh when deciding how to use Data structures?"
+   }
+  },
+  {
+   "name": "role \"Data Scientist\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "Data Scientist",
+   "expected": {
+    "topic": "Databases",
+    "question": "What trade-offs would you weigh when deciding how to use Databases?"
+   }
+  },
+  {
+   "name": "role \"api gateway\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "api gateway",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"api gateway\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "api gateway",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \" backend \"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": " backend ",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \" backend \"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": " backend ",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  },
+  {
+   "name": "role \"᠎server\"",
+   "userId": "aaaaaaaaaaaaaaaaaaaaaaaa",
+   "day": "2026-12-15",
+   "cvTopics": [],
+   "topics": [],
+   "role": "᠎server",
+   "expected": {
+    "topic": "Authentication",
+    "question": "What trade-offs would you weigh when deciding how to use Authentication?"
+   }
+  },
+  {
+   "name": "role \"᠎server\"",
+   "userId": "507f1f77bcf86cd799439011",
+   "day": "2026-02-28",
+   "cvTopics": [],
+   "topics": [],
+   "role": "᠎server",
+   "expected": {
+    "topic": "Caching",
+    "question": "What trade-offs would you weigh when deciding how to use Caching?"
+   }
+  }
+ ],
+ "istDayKey": [
+  {
+   "instant": "2026-12-05T18:29:59.999Z",
+   "expected": "2026-12-05"
+  },
+  {
+   "instant": "2026-12-05T18:30:00.000Z",
+   "expected": "2026-12-06"
+  },
+  {
+   "instant": "2026-12-05T00:00:00.000Z",
+   "expected": "2026-12-05"
+  },
+  {
+   "instant": "2026-12-31T18:29:59.999Z",
+   "expected": "2026-12-31"
+  },
+  {
+   "instant": "2026-12-31T18:30:00.000Z",
+   "expected": "2027-01-01"
+  },
+  {
+   "instant": "2027-01-01T18:29:59.999Z",
+   "expected": "2027-01-01"
+  },
+  {
+   "instant": "2027-01-01T18:30:00.000Z",
+   "expected": "2027-01-02"
+  },
+  {
+   "instant": "2028-02-28T18:29:59.999Z",
+   "expected": "2028-02-28"
+  },
+  {
+   "instant": "2028-02-28T18:30:00.000Z",
+   "expected": "2028-02-29"
+  },
+  {
+   "instant": "2028-02-29T18:29:59.999Z",
+   "expected": "2028-02-29"
+  },
+  {
+   "instant": "2028-02-29T18:30:00.000Z",
+   "expected": "2028-03-01"
+  },
+  {
+   "instant": "2026-02-28T18:30:00.000Z",
+   "expected": "2026-03-01"
+  },
+  {
+   "instant": "2026-03-01T00:00:00.000Z",
+   "expected": "2026-03-01"
+  },
+  {
+   "instant": "2000-01-01T00:00:00.000Z",
+   "expected": "2000-01-01"
+  },
+  {
+   "instant": "1970-01-01T00:00:00.000Z",
+   "expected": "1970-01-01"
+  },
+  {
+   "instant": "2026-12-15T12:00:00.000Z",
+   "expected": "2026-12-15"
+  }
+ ],
+ "addDays": [
+  {
+   "day": "2026-12-31",
+   "n": 1,
+   "expected": "2027-01-01"
+  },
+  {
+   "day": "2026-12-31",
+   "n": -1,
+   "expected": "2026-12-30"
+  },
+  {
+   "day": "2026-03-01",
+   "n": -1,
+   "expected": "2026-02-28"
+  },
+  {
+   "day": "2028-03-01",
+   "n": -1,
+   "expected": "2028-02-29"
+  },
+  {
+   "day": "2028-02-28",
+   "n": 1,
+   "expected": "2028-02-29"
+  },
+  {
+   "day": "2028-02-29",
+   "n": 1,
+   "expected": "2028-03-01"
+  },
+  {
+   "day": "2026-01-01",
+   "n": -1,
+   "expected": "2025-12-31"
+  },
+  {
+   "day": "2026-06-15",
+   "n": 0,
+   "expected": "2026-06-15"
+  },
+  {
+   "day": "2026-12-15",
+   "n": 2,
+   "expected": "2026-12-17"
+  },
+  {
+   "day": "2026-12-15",
+   "n": -2,
+   "expected": "2026-12-13"
+  },
+  {
+   "day": "2026-12-15",
+   "n": 365,
+   "expected": "2027-12-15"
+  },
+  {
+   "day": "2027-01-01",
+   "n": -1,
+   "expected": "2026-12-31"
+  }
+ ],
+ "streaks": [
+  {
+   "prev": null,
+   "day": "2026-12-15",
+   "expected": {
+    "current": 1,
+    "best": 1,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 3,
+    "best": 5,
+    "lastDay": "2026-12-15"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 3,
+    "best": 5,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 3,
+    "best": 5,
+    "lastDay": "2026-12-14"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 4,
+    "best": 5,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 5,
+    "best": 5,
+    "lastDay": "2026-12-14"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 6,
+    "best": 6,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 4,
+    "best": 9,
+    "lastDay": "2026-12-10"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 1,
+    "best": 9,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 4,
+    "best": 9,
+    "lastDay": "2026-12-13"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 1,
+    "best": 9,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 2,
+    "best": 2,
+    "lastDay": "2026-12-31"
+   },
+   "day": "2027-01-01",
+   "expected": {
+    "current": 3,
+    "best": 3,
+    "lastDay": "2027-01-01"
+   }
+  },
+  {
+   "prev": {
+    "current": 7,
+    "best": 7,
+    "lastDay": "2026-01-31"
+   },
+   "day": "2026-02-01",
+   "expected": {
+    "current": 8,
+    "best": 8,
+    "lastDay": "2026-02-01"
+   }
+  },
+  {
+   "prev": {
+    "current": 1,
+    "best": 1,
+    "lastDay": "2028-02-28"
+   },
+   "day": "2028-02-29",
+   "expected": {
+    "current": 2,
+    "best": 2,
+    "lastDay": "2028-02-29"
+   }
+  },
+  {
+   "prev": {
+    "current": 1,
+    "best": 1,
+    "lastDay": "2028-02-29"
+   },
+   "day": "2028-03-01",
+   "expected": {
+    "current": 2,
+    "best": 2,
+    "lastDay": "2028-03-01"
+   }
+  },
+  {
+   "prev": {
+    "current": 1,
+    "best": 3,
+    "lastDay": "2026-12-16"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 1,
+    "best": 3,
+    "lastDay": "2026-12-15"
+   }
+  },
+  {
+   "prev": {
+    "current": 9,
+    "best": 9,
+    "lastDay": "2026-12-14"
+   },
+   "day": "2026-12-15",
+   "expected": {
+    "current": 10,
+    "best": 10,
+    "lastDay": "2026-12-15"
+   }
+  }
+ ]
+}
