@@ -146,9 +146,10 @@ These route work to the Java backend (`backend/`, deployed on Render via `render
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
-| `JAVA_API_TOPICS` | off | `true` sends the five topic server actions to the Java API. Anything else is off |
-| `JAVA_API_NOTES` | off | `true` sends the five note server actions (`createNote`, `getNotes`, `getNote`, `updateNote`, `deleteNote`) to the Java API. Independent of `JAVA_API_TOPICS`; shares the URL, secret and timeout below |
-| `JAVA_API_DAILY_PRACTICE` | off | `true` sends the data work of Daily practice (`getTodayPractice`: assign/read the day and streak; `submitDailyPractice`: read the day, record the scored answer and update the streak) to the Java API. Independent of the two switches above; shares the URL, secret and timeout below. AI scoring, AI limits/budget and analytics stay in Next; the reminder emails/cron, unsubscribe and reminder preference toggle are not moved |
+| `JAVA_API_ENABLED` | off | Master switch. Exactly `true` turns on every registered Java area (`JAVA_AREAS` in `lib/javaApi/config.ts`) that has no value of its own. Anything else leaves areas to their own vars |
+| `JAVA_API_TOPICS` | off | `true` sends the five topic server actions to the Java API. `false` is off even with the master on; unset/empty follows `JAVA_API_ENABLED`; any other value is off with a warning |
+| `JAVA_API_NOTES` | off | `true` sends the five note server actions (`createNote`, `getNotes`, `getNote`, `updateNote`, `deleteNote`) to the Java API. `false` is off even with the master on; unset/empty follows `JAVA_API_ENABLED`; any other value is off with a warning. Independent of `JAVA_API_TOPICS`; shares the URL, secret and timeout below |
+| `JAVA_API_DAILY_PRACTICE` | off | `true` (`false` is off even with the master on; unset/empty follows `JAVA_API_ENABLED`; any other value is off with a warning) sends the data work of Daily practice (`getTodayPractice`: assign/read the day and streak; `submitDailyPractice`: read the day, record the scored answer and update the streak) to the Java API. Independent of the two switches above; shares the URL, secret and timeout below. AI scoring, AI limits/budget and analytics stay in Next; the reminder emails/cron, unsubscribe and reminder preference toggle are not moved |
 | `JAVA_API_URL` | none | Base URL, `https://...` (or `http://localhost...` for dev) |
 | `JAVA_API_SECRET` | none | >= 32 random bytes, shared with the Java service. Never reuse `AUTH_SECRET` |
 | `JAVA_API_TIMEOUT_MS` | `5000` | Per-request timeout |
@@ -159,7 +160,10 @@ These route work to the Java backend (`backend/`, deployed on Render via `render
 - Deploy order for notes: deploy the Java build that contains `/api/v1/notes` first, then set `JAVA_API_NOTES=true` and redeploy Next. If Next is switched on first, Java answers 404, reads fall back but writes fail with the generic error.
 - Daily practice: the first view of the day (`open`) and day reads fall back to MongoDB on any Java failure (`open` is idempotent). The completion write never falls back or retries once sent; it returns the generic scoring error, and a user retry sees the already-completed day (no second AI call, streak not counted twice). In Java mode Next still ensures the unique `{userId, day}` index before its first Java call.
 - Deploy order for daily practice: deploy the Java build that contains `/api/v1/daily-practice` first, then set `JAVA_API_DAILY_PRACTICE=true` and redeploy Next. If Next is switched on first, reads and the first view fall back to MongoDB but answers cannot be saved (generic error).
-- To roll back: unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` / `JAVA_API_DAILY_PRACTICE` (or set to `false`) and redeploy. Data is shared, so there is nothing to migrate.
+- Per-area rule (shared URL/secret still validated): an area var of exactly `true` is on; unset or empty inherits `JAVA_API_ENABLED` (on only if exactly `true`); `false` and any other value (`off`, `0`, `TRUE`, ` true`) is off, and an unrecognised value logs one warning (name only). So `JAVA_API_ENABLED=true` plus `JAVA_API_NOTES=false` is the emergency off for notes alone.
+- Rollout: deploy the Java build that serves every registered area first, then set `JAVA_API_ENABLED=true` and redeploy Next. The master turns on all areas at once, so a new area is added to `JAVA_AREAS` only after its Java endpoints are deployed.
+- Everything off: unset `JAVA_API_ENABLED` or set it to `false`; areas with their own `=true` stay on until that var is also removed.
+- To roll back: with `JAVA_API_ENABLED=true`, set the area var to `false` (unsetting it leaves the area on, since it inherits the master), or unset/`false` the master (areas with their own `=true` stay on). Without the master, unset or `false` the area var. Redeploy. Data is shared, so there is nothing to migrate.
 
 ## Example .env.local
 

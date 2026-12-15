@@ -2,11 +2,11 @@
 jest.mock("@/lib/logger", () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() } }));
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
-import { getJavaApiConfig, isJavaTopicsEnabled, isJavaNotesEnabled, isJavaDailyPracticeEnabled } from "../config";
+import { JAVA_AREAS, getJavaApiConfig, isJavaTopicsEnabled, isJavaNotesEnabled, isJavaDailyPracticeEnabled } from "../config";
 import { logger } from "@/lib/logger";
 
 const DUMMY = "dummy-secret-dummy-secret-dummy-secret-0000";
-const keys = ["JAVA_API_TOPICS", "JAVA_API_NOTES", "JAVA_API_DAILY_PRACTICE", "JAVA_API_URL", "JAVA_API_SECRET", "JAVA_API_TIMEOUT_MS"];
+const keys = ["JAVA_API_ENABLED", "JAVA_API_TOPICS", "JAVA_API_NOTES", "JAVA_API_DAILY_PRACTICE", "JAVA_API_URL", "JAVA_API_SECRET", "JAVA_API_TIMEOUT_MS"];
 beforeEach(() => keys.forEach((k) => delete process.env[k]));
 
 function set(o: Record<string, string>) {
@@ -130,5 +130,85 @@ describe("JAVA_API_DAILY_PRACTICE is server-only and documented", () => {
     for (const f of [...walk(join(root, "app/components")), ...walk(join(root, "app/profile"))]) {
       expect(readFileSync(f, "utf8")).not.toMatch(/lib\/javaApi/);
     }
+  });
+});
+
+describe("JAVA_API_ENABLED master switch", () => {
+  const base = { JAVA_API_URL: "https://x.example", JAVA_API_SECRET: DUMMY };
+  const areas = Object.entries(JAVA_AREAS) as [keyof typeof JAVA_AREAS, string][];
+  const on = (a: keyof typeof JAVA_AREAS) => getJavaApiConfig(a) !== null;
+
+  it("registry has the three areas with JAVA_API_ names", () => {
+    expect(JAVA_AREAS).toEqual({ topics: "JAVA_API_TOPICS", notes: "JAVA_API_NOTES", dailyPractice: "JAVA_API_DAILY_PRACTICE" });
+    Object.values(JAVA_AREAS).forEach((v) => expect(v.startsWith("JAVA_API_")).toBe(true));
+  });
+  it("nothing set: all off", () => {
+    set(base);
+    areas.forEach(([a]) => expect(on(a)).toBe(false));
+  });
+  it("master on enables every area", () => {
+    set({ ...base, JAVA_API_ENABLED: "true" });
+    areas.forEach(([a]) => expect(getJavaApiConfig(a)).toEqual({ baseUrl: "https://x.example", secret: DUMMY, timeoutMs: 5000 }));
+    expect(isJavaTopicsEnabled() && isJavaNotesEnabled() && isJavaDailyPracticeEnabled()).toBe(true);
+  });
+  it("area=false is an emergency off for that area only", () => {
+    for (const [slice, name] of areas) {
+      keys.forEach((k) => delete process.env[k]);
+      set({ ...base, JAVA_API_ENABLED: "true", [name]: "false" });
+      areas.forEach(([a]) => expect(on(a)).toBe(a !== slice));
+    }
+  });
+  it("per-area opt-in works with master unset or false", () => {
+    for (const master of [undefined, "false"]) {
+      for (const [slice, name] of areas) {
+        keys.forEach((k) => delete process.env[k]);
+        set({ ...base, [name]: "true" });
+        if (master) set({ JAVA_API_ENABLED: master });
+        areas.forEach(([a]) => expect(on(a)).toBe(a === slice));
+      }
+    }
+  });
+  it("unknown area values fail safe to off", () => {
+    for (const v of ["off", "0", "False", "TRUE", " true", "yes", "1"]) {
+      for (const [slice, name] of areas) {
+        keys.forEach((k) => delete process.env[k]);
+        set({ ...base, JAVA_API_ENABLED: "true", [name]: v });
+        areas.forEach(([a]) => expect(on(a)).toBe(a !== slice));
+      }
+    }
+  });
+  it("master must be exactly true", () => {
+    for (const v of ["1", "TRUE", "yes", "false", "", " true"]) {
+      keys.forEach((k) => delete process.env[k]);
+      set({ ...base, JAVA_API_ENABLED: v });
+      areas.forEach(([a]) => expect(on(a)).toBe(false));
+    }
+  });
+  it("master does not bypass validation and warns once per area without the secret", () => {
+    set({ JAVA_API_ENABLED: "true", JAVA_API_URL: "http://api.example.com", JAVA_API_SECRET: "short" });
+    jest.isolateModules(() => {
+      const fresh = require("../config") as typeof import("../config");
+      const log = (require("@/lib/logger") as { logger: { warn: jest.Mock } }).logger.warn;
+      log.mockClear();
+      for (let i = 0; i < 3; i++) areas.forEach(([a]) => expect(fresh.getJavaApiConfig(a)).toBeNull());
+      for (const [, name] of areas) expect(log.mock.calls.filter((c) => String(c[1]).includes(name))).toHaveLength(1);
+      expect(JSON.stringify(log.mock.calls)).not.toContain("short");
+    });
+  });
+  it("unrecognised area value warns once, by name only", () => {
+    set({ ...base, JAVA_API_ENABLED: "true", JAVA_API_NOTES: "sekret-value" });
+    jest.isolateModules(() => {
+      const fresh = require("../config") as typeof import("../config");
+      const log = (require("@/lib/logger") as { logger: { warn: jest.Mock } }).logger.warn;
+      log.mockClear();
+      for (let i = 0; i < 3; i++) expect(fresh.getJavaApiConfig("notes")).toBeNull();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.mock.calls[0][1])).toContain("JAVA_API_NOTES");
+      expect(JSON.stringify(log.mock.calls)).not.toContain("sekret-value");
+    });
+  });
+  it("is not a client-visible flag", () => {
+    const ff = readFileSync(join(process.cwd(), "lib/featureFlags.ts"), "utf8");
+    expect(ff).not.toContain("JAVA_API_ENABLED");
   });
 });
