@@ -1,6 +1,6 @@
-# Placeholders only. Real values come from the environment (ECS secrets); never commit them.
+# Placeholders only. Real values come from the environment (Render dashboard env vars); never commit them.
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
   error:
     include-stacktrace: never
     include-message: never

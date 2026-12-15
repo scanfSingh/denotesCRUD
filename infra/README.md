@@ -1,3 +1,5 @@
+> **Not the current deploy target.** The Java backend currently deploys on Render (see `../render.yaml` and `../backend/README.md`). This AWS stack is kept as a later option.
+
 # denotes-api infrastructure (AWS CDK)
 
 Dev-sized stack for the Java backend in `../backend`: VPC (2 AZs, one NAT gateway with a fixed Elastic IP), ECR repo `denotes-api`, ECS Fargate service (0.25 vCPU / 512 MiB, private subnets), public ALB (443 with your ACM certificate, 80 redirects to 443), two empty Secrets Manager secrets, a 30-day CloudWatch log group. Not covered: WAF, autoscaling, CI/CD, EventBridge Scheduler for the two Vercel crons.

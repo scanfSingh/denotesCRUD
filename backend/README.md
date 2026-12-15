@@ -14,7 +14,8 @@ Requires JDK 21. Set the environment (names only here; never commit values):
 | `JAVA_API_SECRET_PREVIOUS` | no | Also accepted while rotating |
 | `JAVA_API_AUDIENCE` | no | default `denotes-java-api` |
 | `JAVA_API_ISSUER` | no | default `denotes-web` |
-| `SERVER_PORT` | no | default 8080 |
+| `PORT` | no | Injected by Render (default 10000); wins over `SERVER_PORT` |
+| `SERVER_PORT` | no | Fallback when `PORT` is unset; default 8080 |
 | `LOG_LEVEL` | no | default `INFO` |
 
 ```bash
@@ -25,6 +26,19 @@ cd backend
 ```
 
 The service fails to start if `MONGODB_URI` or `JAVA_API_SECRET` is missing or weak.
+
+## Deploy on Render
+
+The root `render.yaml` Blueprint describes one Docker web service (`denotes-api`, Starter plan, Singapore, 512 MB) built from `backend/`. No values are stored in git.
+
+1. Render dashboard: New > Blueprint, connect this repo, branch `main`. Render prompts for the `sync: false` secrets: `MONGODB_URI` and `JAVA_API_SECRET` (>= 32 random bytes, not `AUTH_SECRET`). Use a least-privilege Atlas DB user.
+2. Health check is `/actuator/health/liveness` (set in the Blueprint). Liveness does not ping Mongo, so an Atlas blip does not restart the service. After the first deploy, call `/actuator/health/readiness` once to confirm Mongo is reachable.
+3. Custom domain: add `api.denotes.co.in` under the service Settings > Custom Domains, and create a CNAME to the `*.onrender.com` hostname Render shows. Render issues the certificate. TLS ends at Render; the service is plain HTTP inside.
+4. Atlas Network Access: in the service Connect > Outbound tab, copy the Singapore outbound IP ranges and add each as its own entry with a comment. Do **not** use `0.0.0.0/0`. The ranges are shared by Render services in the region, so the JWT secret and the DB user remain the real protection. Keep TLS strict: do not add `tlsAllowInvalid*` or `tlsInsecure` to the URI. Recheck the ranges when Render announces changes.
+5. Vercel env vars (server-only): `JAVA_API_URL=https://api.denotes.co.in`, the same `JAVA_API_SECRET`, optionally `JAVA_API_TIMEOUT_MS`. Set `JAVA_API_TOPICS=true`, redeploy, verify, then set `JAVA_API_NOTES=true` and redeploy (topics before notes).
+6. Rollback: unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` on Vercel and redeploy. Data is shared, nothing to migrate.
+
+Rotation: add `JAVA_API_SECRET_PREVIOUS` in the Render dashboard only while rotating (it is not in the Blueprint). Validate the Blueprint in the dashboard before merging changes to `render.yaml`.
 
 ## Token format
 

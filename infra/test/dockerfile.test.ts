@@ -12,7 +12,7 @@ describe("backend/Dockerfile", () => {
   it("uses a JRE 21 runtime stage and exposes 8080", () => {
     expect(text).toMatch(/FROM\s+eclipse-temurin:21-jre/);
     expect(text).toMatch(/EXPOSE\s+8080/);
-    expect(text).toMatch(/SERVER_PORT=8080/);
+    expect(text).not.toMatch(/^ENV\s+SERVER_PORT/m);
   });
   it("contains no secrets", () => {
     expect(text).not.toMatch(/MONGODB_URI\s*=|JAVA_API_SECRET\s*=/);

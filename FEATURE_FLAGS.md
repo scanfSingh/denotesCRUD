@@ -142,7 +142,7 @@ Admins can change flags at `/admin/flags`: each row shows the deployment default
 
 ## Server-only backend switches
 
-These route work to the Java backend (`backend/`, deployed from `infra/`). They are plain server env vars, **not** `NEXT_PUBLIC_FF_*` flags and not in the admin flag page: they are infrastructure routing, are never sent to the browser, and give instant rollback on Vercel (change the var, redeploy). Values live in Vercel / `.env.local`; never commit them.
+These route work to the Java backend (`backend/`, deployed on Render via `render.yaml`; see `backend/README.md`). They are plain server env vars, **not** `NEXT_PUBLIC_FF_*` flags and not in the admin flag page: they are infrastructure routing, are never sent to the browser, and give instant rollback on Vercel (change the var, redeploy). Values live in Vercel / `.env.local`; never commit them.
 
 | Env var | Default | Purpose |
 |---------|---------|---------|
