@@ -12,6 +12,7 @@
 - [x] `QUICK_START.md`: add `JAVA_API_ENABLED` to the "Optional: Java backend" paragraph
 - [x] `.claude/skills/denotes-project/SKILL.md`: update the `lib/javaApi/*` line, env var list, and add the "new area = one registry entry, only after its Java endpoints are deployed" convention
 - [x] Verify `render.yaml` needs no change (assert, do not edit)
+- [x] `app/__tests__/java-roadmap.test.ts`: roadmap lists every exported action and every `app/api` route.ts (added per test.md #11)
 - [x] Run `npx tsc --noEmit`, the Jest files touching `lib/javaApi` and the three `*.java.test.ts` files under `app/__tests__`
 
 ## Notes
