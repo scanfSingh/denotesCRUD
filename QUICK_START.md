@@ -92,7 +92,7 @@ After the first admin exists, grant further admins from the admin console; `ADMI
 
 ## Optional: Java backend (topics)
 
-Server-only env vars, off by default (names only; see FEATURE_FLAGS.md "Server-only backend switches" and `infra/README.md`): `JAVA_API_TOPICS`, `JAVA_API_NOTES`, `JAVA_API_URL`, `JAVA_API_SECRET`, `JAVA_API_TIMEOUT_MS`. Without them the app uses MongoDB directly.
+Server-only env vars, off by default (names only; see FEATURE_FLAGS.md "Server-only backend switches" and the "Deploy on Render" section of `backend/README.md`): `JAVA_API_TOPICS`, `JAVA_API_NOTES`, `JAVA_API_URL`, `JAVA_API_SECRET`, `JAVA_API_TIMEOUT_MS`. Without them the app uses MongoDB directly.
 
 ## AI usage limits
 

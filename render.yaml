@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: denotes-api
+    runtime: docker
+    plan: starter
+    region: singapore
+    branch: main
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health/liveness
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/**
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: JAVA_API_SECRET
+        sync: false
+      - key: JAVA_API_AUDIENCE
+        value: denotes-java-api
+      - key: JAVA_API_ISSUER
+        value: denotes-web
+      - key: LOG_LEVEL
+        value: INFO
