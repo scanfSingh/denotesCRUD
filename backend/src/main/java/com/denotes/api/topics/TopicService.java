@@ -1,5 +1,7 @@
 package com.denotes.api.topics;
 
+import static com.denotes.api.common.Ids.oid;
+
 import com.denotes.api.error.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -98,13 +100,6 @@ public class TopicService {
 
     private static String nonBlank(String s) {
         return s == null || s.isBlank() ? null : s.trim();
-    }
-
-    private static ObjectId oid(String s) {
-        if (s == null || !ObjectId.isValid(s)) {
-            throw new ApiException(400, "Invalid id");
-        }
-        return new ObjectId(s);
     }
 
     private static ApiException notFound() {

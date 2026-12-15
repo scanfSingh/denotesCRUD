@@ -66,3 +66,19 @@ describe("javaFetch", () => {
     await javaFetch(opts).catch((e) => expect(String(e.message)).not.toContain(SECRET));
   });
 });
+
+describe("javaFetch slice option", () => {
+  it("uses the notes switch when slice is notes", async () => {
+    delete process.env.JAVA_API_TOPICS;
+    process.env.JAVA_API_NOTES = "true";
+    fetchMock.mockResolvedValue(resp(200, []));
+    await javaFetch({ ...opts, path: "/api/v1/notes", slice: "notes" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://x.example/api/v1/notes");
+    await expect(javaFetch(opts)).rejects.toBeInstanceOf(JavaApiNotSent);
+    delete process.env.JAVA_API_NOTES;
+  });
+  it("notes slice is NotSent when only topics is on", async () => {
+    await expect(javaFetch({ ...opts, slice: "notes" })).rejects.toBeInstanceOf(JavaApiNotSent);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

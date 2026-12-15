@@ -1,5 +1,5 @@
 // Server-only HTTP client for the Java API. Never logs the secret, token or request bodies.
-import { getJavaApiConfig } from "./config";
+import { getJavaApiConfig, type JavaSlice } from "./config";
 import { signServiceToken } from "./token";
 
 /** Nothing was sent (config invalid, signing failed). Safe to fall back to Mongo, even for writes. */
@@ -18,10 +18,11 @@ export interface JavaFetchOptions {
   path: string;
   userId: string;
   body?: unknown;
+  slice?: JavaSlice;
 }
 
 export async function javaFetch<T = unknown>(opts: JavaFetchOptions): Promise<T | null> {
-  const cfg = getJavaApiConfig();
+  const cfg = getJavaApiConfig(opts.slice ?? "topics");
   if (!cfg) throw new JavaApiNotSent("java api disabled");
   let token: string;
   try {
