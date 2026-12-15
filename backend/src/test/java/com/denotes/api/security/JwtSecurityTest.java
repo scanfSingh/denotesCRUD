@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.denotes.api.ApiTestBase;
+import com.denotes.api.notes.NoteRepository;
 import com.denotes.api.topics.TopicRepository;
 import com.nimbusds.jose.JWSAlgorithm;
 import java.util.List;
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class JwtSecurityTest extends ApiTestBase {
     @Autowired MockMvc mvc;
     @MockitoBean TopicRepository repo;
+    @MockitoBean NoteRepository noteRepo;
 
     private ResultActions call(String token) throws Exception {
         var req = get("/api/v1/topics");
@@ -78,5 +80,28 @@ class JwtSecurityTest extends ApiTestBase {
     @Test void badSub() throws Exception {
         assertRejected(build(SECRET, JWSAlgorithm.HS256, claims("not-an-object-id", "denotes-web", "denotes-java-api", 60, 0)));
         assertRejected(build(SECRET, JWSAlgorithm.HS256, claims("507f1f77bcf86cd79943901", "denotes-web", "denotes-java-api", 60, 0)));
+    }
+
+    @Test void notesRoutesRequireValidToken() throws Exception {
+        String id = "507f1f77bcf86cd799439099";
+        var bad = List.of(
+                build(SECRET, JWSAlgorithm.HS256, claims("not-an-object-id", "denotes-web", "denotes-java-api", 60, 0)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", -60, -120)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "someone-else", 60, 0)),
+                build("another-dummy-secret-another-dummy-0000", JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", 60, 0)),
+                "not.a.jwt");
+        var reqs = List.of(
+                (java.util.function.Supplier<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>) () -> get("/api/v1/notes"),
+                () -> get("/api/v1/notes/" + id),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/notes").contentType("application/json").content("{\"title\":\"t\"}"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/notes/" + id).contentType("application/json").content("{\"title\":\"t\"}"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/notes/" + id));
+        for (var r : reqs) {
+            mvc.perform(r.get()).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            for (String t : bad) {
+                mvc.perform(r.get().header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            }
+        }
+        org.mockito.Mockito.verifyNoInteractions(noteRepo);
     }
 }

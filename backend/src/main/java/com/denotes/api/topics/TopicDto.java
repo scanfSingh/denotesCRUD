@@ -1,8 +1,9 @@
 package com.denotes.api.topics;
 
+import static com.denotes.api.common.Ids.iso;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import java.util.Date;
 import java.util.List;
 import org.bson.Document;
 
@@ -38,9 +39,5 @@ public record TopicDto(
 
     private static String str(Object o) {
         return o == null ? null : o.toString();
-    }
-
-    private static String iso(Object o) {
-        return o instanceof Date dt ? dt.toInstant().toString() : null;
     }
 }

@@ -18,8 +18,9 @@ import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
 import { trackEvent } from "@/lib/analytics/events";
 import { createPendingFriendRequest } from "@/lib/friends/requests";
-import { isJavaTopicsEnabled } from "@/lib/javaApi/config";
+import { isJavaTopicsEnabled, isJavaNotesEnabled } from "@/lib/javaApi/config";
 import { JavaApiNotSent, JavaApiHttpError } from "@/lib/javaApi/client";
+import { javaCreateNote, javaListNotes, javaGetNote, javaUpdateNote, javaDeleteNote, type NoteInput } from "@/lib/javaApi/notesClient";
 import { javaCreateTopic, javaListTopics, javaGetTopic, javaUpdateTopic, javaDeleteTopic, type TopicInput } from "@/lib/javaApi/topicsClient";
 import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
@@ -1744,6 +1745,21 @@ export interface Note {
   updatedAt?: Date;
 }
 
+// Java mode: mirror the Mongo path's trimming here (JS trim differs from Java's), so Java stores values as received.
+function noteFormInput(formData: FormData, forUpdate: boolean): NoteInput {
+  const text = (k: string) => ((formData.get(k) as string | null)?.trim() || "");
+  const topicId = ((formData.get("topicId") as string | null) ?? "").trim();
+  const input: NoteInput = {
+    title: ((formData.get("title") as string) ?? "").trim(),
+    content: text("content"),
+    summary: text("summary"),
+  };
+  if (!forUpdate) input.transcription = text("transcription");
+  if (forUpdate) input.topicId = topicId !== "" ? topicId : null;
+  else if (topicId !== "") input.topicId = topicId;
+  return input;
+}
+
 // CREATE - Add a new note
 export async function createNote(formData: FormData) {
   let logUserId: string | null = null;
@@ -1752,6 +1768,27 @@ export async function createNote(formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaNotesEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        const { id } = await javaCreateNote(userId, noteFormInput(formData, false));
+        revalidatePath("/audio-notes");
+        scheduleUserContentReindex(userId);
+        return { success: true, id };
+      } catch (e) {
+        // Nothing was sent: safe to use Mongo. Anything else may have reached Java: no fallback.
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 400 && e.message === "Title is required") {
+            return { success: false, error: "Title is required" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1802,6 +1839,14 @@ export async function getNotes(): Promise<Note[]> {
       return [];
     }
 
+    if (isJavaNotesEnabled()) {
+      try {
+        return await javaListNotes(userId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getNotes", e, { userId, step: "java-fallback" });
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     await ensureAppIndexes(db);
@@ -1836,6 +1881,14 @@ export async function getNote(noteId: string): Promise<Note | null> {
     logUserId = userId;
     if (!userId) {
       return null;
+    }
+
+    if (isJavaNotesEnabled()) {
+      try {
+        return await javaGetNote(userId, noteId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getNote", e, { userId, step: "java-fallback" });
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1875,6 +1928,29 @@ export async function updateNote(noteId: string, formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaNotesEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        await javaUpdateNote(userId, noteId, noteFormInput(formData, true));
+        revalidatePath("/audio-notes");
+        scheduleUserContentReindex(userId);
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Note not found" };
+            if (e.status === 400 && e.message === "Title is required") {
+              return { success: false, error: "Title is required" };
+            }
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1929,6 +2005,22 @@ export async function deleteNote(noteId: string) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaNotesEnabled()) {
+      try {
+        await javaDeleteNote(userId, noteId);
+        revalidatePath("/audio-notes");
+        scheduleUserContentReindex(userId);
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 404) {
+            return { success: false, error: "Note not found" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();

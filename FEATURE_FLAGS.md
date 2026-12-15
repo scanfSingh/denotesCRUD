@@ -147,13 +147,16 @@ These route work to the Java backend (`backend/`, deployed from `infra/`). They 
 | Env var | Default | Purpose |
 |---------|---------|---------|
 | `JAVA_API_TOPICS` | off | `true` sends the five topic server actions to the Java API. Anything else is off |
+| `JAVA_API_NOTES` | off | `true` sends the five note server actions (`createNote`, `getNotes`, `getNote`, `updateNote`, `deleteNote`) to the Java API. Independent of `JAVA_API_TOPICS`; shares the URL, secret and timeout below |
 | `JAVA_API_URL` | none | Base URL, `https://...` (or `http://localhost...` for dev) |
 | `JAVA_API_SECRET` | none | >= 32 random bytes, shared with the Java service. Never reuse `AUTH_SECRET` |
 | `JAVA_API_TIMEOUT_MS` | `5000` | Per-request timeout |
 
 - Enabled only when the switch is `true` and the URL and secret are valid; otherwise the app logs one warning and uses MongoDB as before.
 - Reads (`getTopics`, `getTopic`) fall back to MongoDB if Java times out, errors or rejects the token. Writes (create, update, delete) do not fall back once a request was sent, because the outcome is ambiguous; they return the usual generic error.
-- To roll back: unset `JAVA_API_TOPICS` (or set it to `false`) and redeploy. Data is shared, so there is nothing to migrate.
+- Notes follow the same policy: `getNotes` and `getNote` fall back to MongoDB; create, update and delete do not once sent.
+- Deploy order for notes: deploy the Java build that contains `/api/v1/notes` first, then set `JAVA_API_NOTES=true` and redeploy Next. If Next is switched on first, Java answers 404, reads fall back but writes fail with the generic error.
+- To roll back: unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` (or set to `false`) and redeploy. Data is shared, so there is nothing to migrate.
 
 ## Example .env.local
 
