@@ -30,6 +30,26 @@ async function getDb(): Promise<Db> {
   return db;
 }
 
+let indexesEnsured: Promise<void> | null = null;
+
+/**
+ * Java mode: the Java service creates no indexes, but the unique (userId, day) index is what turns concurrent
+ * first views into a duplicate-key race instead of two documents. Memoised per process; never rejects.
+ */
+export function ensureDailyPracticeIndexes(): Promise<void> {
+  if (!indexesEnsured) {
+    indexesEnsured = (async () => {
+      try {
+        const mongoClient = await client.connect();
+        await ensureAppIndexes(mongoClient.db());
+      } catch {
+        // Best-effort, same as Mongo mode where a failed index build does not fail the request.
+      }
+    })();
+  }
+  return indexesEnsured;
+}
+
 export async function getPracticeDay(userId: string, day: string): Promise<PracticeDayDoc | null> {
   const db = await getDb();
   return db.collection<PracticeDayDoc>("dailyPractice").findOne({ userId: new ObjectId(userId), day });

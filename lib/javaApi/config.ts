@@ -10,9 +10,13 @@ export interface JavaApiConfig {
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const MIN_SECRET_BYTES = 32;
-export type JavaSlice = "topics" | "notes";
-const SWITCH_ENV: Record<JavaSlice, string> = { topics: "JAVA_API_TOPICS", notes: "JAVA_API_NOTES" };
-const warned: Record<JavaSlice, boolean> = { topics: false, notes: false };
+export type JavaSlice = "topics" | "notes" | "dailyPractice";
+const SWITCH_ENV: Record<JavaSlice, string> = {
+  topics: "JAVA_API_TOPICS",
+  notes: "JAVA_API_NOTES",
+  dailyPractice: "JAVA_API_DAILY_PRACTICE",
+};
+const warned: Record<JavaSlice, boolean> = { topics: false, notes: false, dailyPractice: false };
 
 function validUrl(raw: string): string | null {
   let u: URL;
@@ -49,4 +53,8 @@ export function isJavaTopicsEnabled(): boolean {
 
 export function isJavaNotesEnabled(): boolean {
   return getJavaApiConfig("notes") !== null;
+}
+
+export function isJavaDailyPracticeEnabled(): boolean {
+  return getJavaApiConfig("dailyPractice") !== null;
 }

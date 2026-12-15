@@ -81,4 +81,14 @@ describe("javaFetch slice option", () => {
     await expect(javaFetch({ ...opts, slice: "notes" })).rejects.toBeInstanceOf(JavaApiNotSent);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+  it("dailyPractice slice follows only its own switch", async () => {
+    delete process.env.JAVA_API_TOPICS;
+    await expect(javaFetch({ ...opts, slice: "dailyPractice" })).rejects.toBeInstanceOf(JavaApiNotSent);
+    process.env.JAVA_API_DAILY_PRACTICE = "true";
+    fetchMock.mockResolvedValue(resp(200, {}));
+    await javaFetch({ ...opts, path: "/api/v1/daily-practice/days/2026-12-15", slice: "dailyPractice" });
+    expect(fetchMock.mock.calls[0][0]).toBe("https://x.example/api/v1/daily-practice/days/2026-12-15");
+    await expect(javaFetch(opts)).rejects.toBeInstanceOf(JavaApiNotSent);
+    delete process.env.JAVA_API_DAILY_PRACTICE;
+  });
 });

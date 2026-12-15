@@ -35,8 +35,8 @@ The root `render.yaml` Blueprint describes one Docker web service (`denotes-api`
 2. Health check is `/actuator/health/liveness` (set in the Blueprint). Liveness does not ping Mongo, so an Atlas blip does not restart the service. After the first deploy, call `/actuator/health/readiness` once to confirm Mongo is reachable.
 3. Custom domain: add `api.denotes.co.in` under the service Settings > Custom Domains, and create a CNAME to the `*.onrender.com` hostname Render shows. Render issues the certificate. TLS ends at Render; the service is plain HTTP inside.
 4. Atlas Network Access: in the service Connect > Outbound tab, copy the Singapore outbound IP ranges and add each as its own entry with a comment. Do **not** use `0.0.0.0/0`. The ranges are shared by Render services in the region, so the JWT secret and the DB user remain the real protection. Keep TLS strict: do not add `tlsAllowInvalid*` or `tlsInsecure` to the URI. Recheck the ranges when Render announces changes.
-5. Vercel env vars (server-only): `JAVA_API_URL=https://api.denotes.co.in`, the same `JAVA_API_SECRET`, optionally `JAVA_API_TIMEOUT_MS`. Set `JAVA_API_TOPICS=true`, redeploy, verify, then set `JAVA_API_NOTES=true` and redeploy (topics before notes).
-6. Rollback: unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` on Vercel and redeploy. Data is shared, nothing to migrate.
+5. Vercel env vars (server-only): `JAVA_API_URL=https://api.denotes.co.in`, the same `JAVA_API_SECRET`, optionally `JAVA_API_TIMEOUT_MS`. Set `JAVA_API_TOPICS=true`, redeploy, verify, then set `JAVA_API_NOTES=true` and redeploy (topics before notes), then `JAVA_API_DAILY_PRACTICE=true` the same way.
+6. Rollback: unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` / `JAVA_API_DAILY_PRACTICE` on Vercel and redeploy. Data is shared, nothing to migrate.
 
 Rotation: add `JAVA_API_SECRET_PREVIOUS` in the Render dashboard only while rotating (it is not in the Blueprint). Validate the Blueprint in the dashboard before merging changes to `render.yaml`.
 
@@ -67,12 +67,17 @@ All routes except health require the token; every query is scoped by `userId = s
 | `GET /api/v1/notes/{id}` | | 200 `Note`; 400 invalid id; 404 |
 | `PUT /api/v1/notes/{id}` | `{title, content?, summary?, topicId?}`; blank or absent `topicId` clears it; `transcription` ignored | 204; 400; 404 |
 | `DELETE /api/v1/notes/{id}` | | 204; 400; 404 |
+| `POST /api/v1/daily-practice/days/{day}/open` | path `day` (IST `YYYY-MM-DD`, within 2 days of Java's IST today) | 200 `{day:{day,topic,question,status,score?,feedback?}, streak:{current,best,lastDay}\|null}`; 400 `{error:"Invalid day"}` |
+| `GET /api/v1/daily-practice/days/{day}` | | 200 same body; 404 `{error:"Day not found"}`; 400 |
+| `POST /api/v1/daily-practice/days/{day}/complete` | `{answer, score, feedback}` (answer 20..2000 UTF-16 units, not trimmed; score integer 1..10; feedback at most 600) | 200 `{day, streak, won}`; 404 `{error:"Day not found"}`; 400 `{error:"Invalid day"\|"Invalid answer"\|"Invalid score"\|"Invalid feedback"}` |
 
 Errors are `{"error": "..."}`. Descriptions are stored as sent (max 1 MiB): Next.js sanitizes HTML before calling. Do not expose this service to other clients until a Java sanitizer exists.
 
 ## Notes
 
 - Notes API: collection `notes`, text fields max 1 MiB each, stored exactly as received (Next does the JS `trim()`; no sanitization, same as the Mongo path). Deploy order: ship this build before setting `JAVA_API_NOTES=true` on Vercel, otherwise note writes fail with the generic error (reads fall back to Mongo).
+- Daily practice API: collections `dailyPractice` and `dailyPracticeStreaks` (read/write), `topics` and `interviewSessions` (read-only, always scoped by user). `open` assigns the day with one `$setOnInsert` upsert on the unique `{userId, day}` key (Next ensures that index; duplicate-key falls back to a read) and is idempotent; `complete` takes an already-scored answer (Java never calls an LLM), does the atomic `assigned -> completed` transition and only the winner updates the streak. Answers, feedback and questions are never logged. Deploy order: ship this build before setting `JAVA_API_DAILY_PRACTICE=true` on Vercel.
+- Shared vectors: `src/test/resources/vectors/daily-practice.json` was generated once from `lib/dailyPractice/{questions,istDay,streak}.ts` and is asserted by both Jest (`lib/dailyPractice/__tests__/vectors.test.ts`) and JUnit (`QuestionPickerVectorsTest`, `StreaksAndDaysVectorsTest`). The question picker, IST day and streak rules must be changed in TypeScript and Java together, then the vectors regenerated from the TypeScript side; do not hand-edit the JSON.
 - Same Atlas database and `topics` collection as the web app, same document shape, no migration.
 - `deleteTopic` parity quirk: the `$unset` of `parentTopicId` matches an ObjectId while stored values are strings, so it is a no-op (same as the Next.js code). Pinned by a test; fix separately.
 - No indexes are created here; the Next.js app still creates them.

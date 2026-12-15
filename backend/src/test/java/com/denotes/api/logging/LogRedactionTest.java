@@ -24,6 +24,7 @@ class LogRedactionTest extends ApiTestBase {
     @Autowired MockMvc mvc;
     @MockitoBean TopicRepository repo;
     @MockitoBean NoteRepository noteRepo;
+    @MockitoBean com.denotes.api.dailypractice.DailyPracticeRepository dailyPracticeRepo;
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
     private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
 
@@ -64,5 +65,20 @@ class LogRedactionTest extends ApiTestBase {
         assertFalse(all.contains(secretBody));
         assertFalse(all.contains(token));
         assertTrue(all.contains("route=/api/v1/notes"));
+    }
+
+    @Test
+    void dailyPracticeAnswerIsNotLogged() throws Exception {
+        String secretAnswer = "super-private-practice-answer-xyz";
+        String day = java.time.LocalDate.now(java.time.ZoneOffset.ofHoursMinutes(5, 30)).toString();
+        String token = valid();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/daily-practice/days/" + day + "/complete")
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content("{\"answer\":\"" + secretAnswer + "\",\"score\":5,\"feedback\":\"" + secretAnswer + "\"}"));
+        String all = String.join("\n", appender.list.stream().map(e -> e.getFormattedMessage() + " " + e.getKeyValuePairs()
+                + " " + e.getMDCPropertyMap() + " " + java.util.Arrays.toString(e.getArgumentArray())).toList());
+        assertFalse(all.contains(secretAnswer));
+        assertFalse(all.contains(token));
+        assertTrue(all.contains("route=/api/v1/daily-practice/days/{day}/complete"));
     }
 }
