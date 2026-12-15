@@ -22,6 +22,9 @@ class JwtSecurityTest extends ApiTestBase {
     @MockitoBean TopicRepository repo;
     @MockitoBean NoteRepository noteRepo;
     @MockitoBean com.denotes.api.dailypractice.DailyPracticeRepository dailyPracticeRepo;
+    @MockitoBean com.denotes.api.subjects.SubjectRepository subjectRepo;
+    @MockitoBean com.denotes.api.tasks.TaskRepository taskRepo;
+    @MockitoBean com.denotes.api.topiclinks.TopicLinkRepository topicLinkRepo;
 
     private ResultActions call(String token) throws Exception {
         var req = get("/api/v1/topics");
@@ -125,5 +128,36 @@ class JwtSecurityTest extends ApiTestBase {
             }
         }
         org.mockito.Mockito.verifyNoInteractions(dailyPracticeRepo);
+    }
+
+    @Test void coreDataRoutesRequireValidToken() throws Exception {
+        String id = "507f1f77bcf86cd799439099";
+        var bad = List.of(
+                build(SECRET, JWSAlgorithm.HS256, claims("not-an-object-id", "denotes-web", "denotes-java-api", 60, 0)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", -60, -120)),
+                build(SECRET, JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "someone-else", 60, 0)),
+                build("another-dummy-secret-another-dummy-0000", JWSAlgorithm.HS256, claims(USER_ID, "denotes-web", "denotes-java-api", 60, 0)),
+                "not.a.jwt");
+        String json = "{\"title\":\"t\"}";
+        var reqs = List.of(
+                (java.util.function.Supplier<org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder>) () -> get("/api/v1/subjects"),
+                () -> get("/api/v1/subjects/" + id),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/subjects").contentType("application/json").content(json),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/subjects/" + id).contentType("application/json").content(json),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/subjects/" + id),
+                () -> get("/api/v1/tasks"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/tasks").contentType("application/json").content(json),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/tasks/" + id).contentType("application/json").content(json),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/tasks/" + id + "/completed").contentType("application/json").content("{\"completed\":true}"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/tasks/" + id),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/topic-links").contentType("application/json").content("{\"topicId\":\"" + id + "\",\"linkedTopicId\":\"" + id + "\"}"),
+                () -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/v1/topic-links/" + id + "/" + id));
+        for (var r : reqs) {
+            mvc.perform(r.get()).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            for (String t : bad) {
+                mvc.perform(r.get().header("Authorization", "Bearer " + t)).andExpect(status().isUnauthorized()).andExpect(content().string(""));
+            }
+        }
+        org.mockito.Mockito.verifyNoInteractions(subjectRepo, taskRepo, topicLinkRepo);
     }
 }

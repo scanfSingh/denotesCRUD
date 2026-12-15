@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 57 in the 14 `app/*-actions.ts` files) and 17 `route.ts` files under `app/api`. 12 actions are already routable to Java (topics 5, notes 5, daily practice 2). Remaining: 90 actions and 16 route files that are candidates, plus the Auth.js route that stays.
+Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 57 in the 14 `app/*-actions.ts` files) and 17 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 78 actions and 16 route files that are candidates, plus the Auth.js route that stays.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -27,23 +27,23 @@ Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 5
 | removeFriend | S2 |
 | getFriends | S2 |
 | getPendingFriendRequests | S2 |
-| createTask | S1 |
-| getTasks | S1 |
-| updateTask | S1 |
-| deleteTask | S1 |
-| toggleTask | S1 |
+| createTask | done (JAVA_API_TASKS) |
+| getTasks | done (JAVA_API_TASKS) |
+| updateTask | done (JAVA_API_TASKS) |
+| deleteTask | done (JAVA_API_TASKS) |
+| toggleTask | done (JAVA_API_TASKS) |
 | createTopic | done (JAVA_API_TOPICS) |
 | getTopics | done |
 | getTopic | done |
 | updateTopic | done |
 | deleteTopic | done |
-| linkTopics | S1 |
-| unlinkTopics | S1 |
-| createSubject | S1 |
-| getSubjects | S1 |
-| getSubject | S1 |
-| updateSubject | S1 |
-| deleteSubject | S1 |
+| linkTopics | done (JAVA_API_TOPIC_LINKS) |
+| unlinkTopics | done (JAVA_API_TOPIC_LINKS) |
+| createSubject | done (JAVA_API_SUBJECTS) |
+| getSubjects | done (JAVA_API_SUBJECTS) |
+| getSubject | done (JAVA_API_SUBJECTS) |
+| updateSubject | done (JAVA_API_SUBJECTS) |
+| deleteSubject | done (JAVA_API_SUBJECTS) |
 | shareTopics | S2 |
 | getSharedTopics | S2 |
 | getSharedTopicsByMe | S2 |
@@ -112,7 +112,7 @@ Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 7 + 5 + 1 = 102.
 
 Order rationale: pure data first (cheap, the pattern is proven), then admin/ops data, then email and cron (needed before AI features can notify), then the shared AI core, then AI features by risk (interviews, CV, audio, RAG), then auth-adjacent routes last because they touch sign-in.
 
-### S1. Core data: subjects, tasks, topic links
+### S1. Core data: subjects, tasks, topic links (done: specs/changes/java-core-data-slice)
 - Actions: createSubject, getSubjects, getSubject, updateSubject, deleteSubject; createTask, getTasks, updateTask, deleteTask, toggleTask; linkTopics, unlinkTopics (12 actions). `createTask`/`updateTask` can assign a task to a friend (the assignee must be an accepted friend), so their design must read `friendRequests` (read-only) consistently with S2.
 - Routes: none.
 - Collections: `subjects`, `tasks`, `topics` (link arrays), read of `sharedTopics`/`friendRequests` only if tasks/links check sharing.

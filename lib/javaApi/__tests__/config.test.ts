@@ -2,11 +2,20 @@
 jest.mock("@/lib/logger", () => ({ logger: { warn: jest.fn(), info: jest.fn(), error: jest.fn() } }));
 import { readFileSync, readdirSync, statSync } from "fs";
 import { join } from "path";
-import { JAVA_AREAS, getJavaApiConfig, isJavaTopicsEnabled, isJavaNotesEnabled, isJavaDailyPracticeEnabled } from "../config";
+import {
+  JAVA_AREAS,
+  getJavaApiConfig,
+  isJavaTopicsEnabled,
+  isJavaNotesEnabled,
+  isJavaDailyPracticeEnabled,
+  isJavaSubjectsEnabled,
+  isJavaTasksEnabled,
+  isJavaTopicLinksEnabled,
+} from "../config";
 import { logger } from "@/lib/logger";
 
 const DUMMY = "dummy-secret-dummy-secret-dummy-secret-0000";
-const keys = ["JAVA_API_ENABLED", "JAVA_API_TOPICS", "JAVA_API_NOTES", "JAVA_API_DAILY_PRACTICE", "JAVA_API_URL", "JAVA_API_SECRET", "JAVA_API_TIMEOUT_MS"];
+const keys = ["JAVA_API_ENABLED", "JAVA_API_TOPICS", "JAVA_API_NOTES", "JAVA_API_DAILY_PRACTICE", "JAVA_API_SUBJECTS", "JAVA_API_TASKS", "JAVA_API_TOPIC_LINKS", "JAVA_API_URL", "JAVA_API_SECRET", "JAVA_API_TIMEOUT_MS"];
 beforeEach(() => keys.forEach((k) => delete process.env[k]));
 
 function set(o: Record<string, string>) {
@@ -111,6 +120,50 @@ describe("isJavaDailyPracticeEnabled", () => {
   });
 });
 
+describe.each([
+  ["subjects", "JAVA_API_SUBJECTS", isJavaSubjectsEnabled],
+  ["tasks", "JAVA_API_TASKS", isJavaTasksEnabled],
+  ["topicLinks", "JAVA_API_TOPIC_LINKS", isJavaTopicLinksEnabled],
+] as const)("core data area %s (%s)", (slice, name, isOn) => {
+  const base = { JAVA_API_URL: "https://x.example", JAVA_API_SECRET: DUMMY };
+  const others = Object.keys(JAVA_AREAS).filter((a) => a !== slice) as (keyof typeof JAVA_AREAS)[];
+  it("truth table: exact true on, unset or empty inherits the master, false off, anything else off", () => {
+    set(base);
+    expect(isOn()).toBe(false);
+    set({ [name]: "true" });
+    expect(isOn()).toBe(true);
+    set({ [name]: "", JAVA_API_ENABLED: "true" });
+    expect(isOn()).toBe(true);
+    delete process.env[name];
+    expect(isOn()).toBe(true);
+    set({ [name]: "false" });
+    expect(isOn()).toBe(false);
+    for (const v of ["TRUE", "1"]) {
+      set({ [name]: v });
+      expect(isOn()).toBe(false);
+    }
+  });
+  it("is independent of every other area", () => {
+    set({ ...base, [name]: "true" });
+    expect(isOn()).toBe(true);
+    others.forEach((o) => expect(getJavaApiConfig(o)).toBeNull());
+    keys.forEach((k) => delete process.env[k]);
+    set({ ...base, [JAVA_AREAS[others[0]]]: "true", JAVA_API_ENABLED: "false" });
+    expect(isOn()).toBe(false);
+  });
+  it("warns once for unrecognised values, naming the variable only", () => {
+    jest.isolateModules(() => {
+      set({ ...base, [name]: "TRUE" });
+      const fresh = require("../config") as typeof import("../config");
+      const log = (require("@/lib/logger") as { logger: { warn: jest.Mock } }).logger.warn;
+      log.mockClear();
+      for (let i = 0; i < 3; i++) expect(fresh.getJavaApiConfig(slice)).toBeNull();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.mock.calls[0][1])).toContain(name);
+    });
+  });
+});
+
 describe("JAVA_API_DAILY_PRACTICE is server-only and documented", () => {
   const root = process.cwd();
   const read = (f: string) => readFileSync(join(root, f), "utf8");
@@ -138,8 +191,15 @@ describe("JAVA_API_ENABLED master switch", () => {
   const areas = Object.entries(JAVA_AREAS) as [keyof typeof JAVA_AREAS, string][];
   const on = (a: keyof typeof JAVA_AREAS) => getJavaApiConfig(a) !== null;
 
-  it("registry has the three areas with JAVA_API_ names", () => {
-    expect(JAVA_AREAS).toEqual({ topics: "JAVA_API_TOPICS", notes: "JAVA_API_NOTES", dailyPractice: "JAVA_API_DAILY_PRACTICE" });
+  it("registry has the six areas with JAVA_API_ names", () => {
+    expect(JAVA_AREAS).toEqual({
+      topics: "JAVA_API_TOPICS",
+      notes: "JAVA_API_NOTES",
+      dailyPractice: "JAVA_API_DAILY_PRACTICE",
+      subjects: "JAVA_API_SUBJECTS",
+      tasks: "JAVA_API_TASKS",
+      topicLinks: "JAVA_API_TOPIC_LINKS",
+    });
     Object.values(JAVA_AREAS).forEach((v) => expect(v.startsWith("JAVA_API_")).toBe(true));
   });
   it("nothing set: all off", () => {
@@ -149,7 +209,14 @@ describe("JAVA_API_ENABLED master switch", () => {
   it("master on enables every area", () => {
     set({ ...base, JAVA_API_ENABLED: "true" });
     areas.forEach(([a]) => expect(getJavaApiConfig(a)).toEqual({ baseUrl: "https://x.example", secret: DUMMY, timeoutMs: 5000 }));
-    expect(isJavaTopicsEnabled() && isJavaNotesEnabled() && isJavaDailyPracticeEnabled()).toBe(true);
+    expect(
+      isJavaTopicsEnabled() &&
+        isJavaNotesEnabled() &&
+        isJavaDailyPracticeEnabled() &&
+        isJavaSubjectsEnabled() &&
+        isJavaTasksEnabled() &&
+        isJavaTopicLinksEnabled()
+    ).toBe(true);
   });
   it("area=false is an emergency off for that area only", () => {
     for (const [slice, name] of areas) {

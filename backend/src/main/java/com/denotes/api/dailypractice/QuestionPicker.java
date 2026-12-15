@@ -1,5 +1,6 @@
 package com.denotes.api.dailypractice;
 
+import com.denotes.api.common.JsWhitespace;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
