@@ -13,6 +13,7 @@
 - [x] `FEATURE_FLAGS.md`: replace "deployed from `infra/`" with Render.
 - [x] `.claude/skills/denotes-project/SKILL.md`: update the `backend/` / `infra/` layout line and add `render.yaml`.
 - [x] `infra/README.md`: add a banner that Render is the current target and this stack is a later option (do not delete anything).
+- [x] `infra/test/dockerfile.test.ts`: drop the `SERVER_PORT=8080` assertion (rejection issue 1); keep `EXPOSE 8080`, assert no `ENV SERVER_PORT`.
 - [x] Run `npm test`, `npx tsc --noEmit`, and `./gradlew test` in `backend/`.
 
 ## Notes

@@ -62,6 +62,7 @@ Decisions:
 | `FEATURE_FLAGS.md` | modify | "deployed from `infra/`" becomes Render; deploy order |
 | `.claude/skills/denotes-project/SKILL.md` | modify | Layout line: `render.yaml` current target; `infra/` later option |
 | `infra/README.md` | modify | Banner: not the current target, kept as a later option |
+| `infra/test/dockerfile.test.ts` | modify | Replace the `SERVER_PORT=8080` assertion (Dockerfile no longer sets it) with a no-`ENV SERVER_PORT` assertion; `infra/lib/api-stack.ts` already sets `SERVER_PORT` itself, so no stack change |
 
 ## Data Model
 None.
