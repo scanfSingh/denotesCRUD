@@ -239,17 +239,17 @@ Order rationale: pure data first (cheap, the pattern is proven), then admin/ops 
 ## 6. Decisions the owner must make
 | # | Decision | Recommendation |
 | --- | --- | --- |
-| D1 | Per-action shells with typed client wrappers (today) vs one generic proxy | Keep shells; they hold validation, sanitising and error mapping |
-| D2 | Browser calls Java directly (needs CORS, browser-usable token minted by Next, a Java sanitiser) vs always through Next | Through Next for everything except maybe audio upload (S8) and later RAG streaming; decide at S8 |
-| D3 | Cron: Render cron jobs calling a Java endpoint vs a Java `@Scheduled` task | Render cron jobs (no double-run if the web service scales to 2 instances) |
-| D4 | Unsubscribe and invite tokens are signed with `AUTH_SECRET` / `INVITE_TOKEN_SECRET`: give Java a dedicated key and accept both for a transition, or keep signing/verifying in Next | Dedicated `UNSUBSCRIBE_SECRET` verified in both for one release; never put `AUTH_SECRET` on Render |
-| D5 | Do `registerUser`, `resendVerificationEmail`, `requestPasswordReset`, `resetPassword` move at all | Stay in Next (they sit next to Auth.js, bcrypt and the rate limiter) |
-| D6 | Feature-flag overrides: keep Next reading `settings` directly (cached) vs calling Java | Keep direct reads; hot path on every page |
-| D7 | Drop the Gmail SMTP fallback in Java (Resend only) | Yes, Resend only; remove SMTP from Next at the end state |
-| D8 | Per-call timeout for AI endpoints (default `JAVA_API_TIMEOUT_MS` is 5 s) | Add an optional per-area timeout override; AI areas need up to 55 s |
-| D9 | Analytics (`trackEvent`) written by Next vs Java | Java writes it where the event happens, Next keeps UI-only events |
-| D10 | Delete `/api/audio/test` instead of porting | Delete |
-| D11 | Is RAG streaming in scope (today chat returns one JSON body) | Out of parity scope; separate feature after S9 |
-| D12 | Keep the old Mongo path for one release after soak, or delete immediately when fallbacks are removed | Keep for one release, then delete |
-| D13 | Render plan: `starter` and one instance is enough for CRUD; AI/RAG/audio slices need more memory/CPU and longer request timeouts | Re-size before S5 |
-| D14 | Slice 1 area granularity: one registry entry per slice or one per action group | One per action group (subjects, tasks, topic links) for finer emergency offs |
+| D1 | Per-action shells with typed client wrappers (today) vs one generic proxy | Keep shells; they hold validation, sanitising and error mapping (Accepted (owner, 2026-12-15)) |
+| D2 | Browser calls Java directly (needs CORS, browser-usable token minted by Next, a Java sanitiser) vs always through Next | Through Next for everything except maybe audio upload (S8) and later RAG streaming; decide at S8 (Accepted (owner, 2026-12-15)) |
+| D3 | Cron: Render cron jobs calling a Java endpoint vs a Java `@Scheduled` task | Render cron jobs (no double-run if the web service scales to 2 instances) (Accepted (owner, 2026-12-15)) |
+| D4 | Unsubscribe and invite tokens are signed with `AUTH_SECRET` / `INVITE_TOKEN_SECRET`: give Java a dedicated key and accept both for a transition, or keep signing/verifying in Next | Dedicated `UNSUBSCRIBE_SECRET` verified in both for one release; never put `AUTH_SECRET` on Render (Accepted (owner, 2026-12-15)) |
+| D5 | Do `registerUser`, `resendVerificationEmail`, `requestPasswordReset`, `resetPassword` move at all | Stay in Next (they sit next to Auth.js, bcrypt and the rate limiter) (Accepted (owner, 2026-12-15)) |
+| D6 | Feature-flag overrides: keep Next reading `settings` directly (cached) vs calling Java | Keep direct reads; hot path on every page (Accepted (owner, 2026-12-15)) |
+| D7 | Drop the Gmail SMTP fallback in Java (Resend only) | Yes, Resend only; remove SMTP from Next at the end state (Accepted (owner, 2026-12-15)) |
+| D8 | Per-call timeout for AI endpoints (default `JAVA_API_TIMEOUT_MS` is 5 s) | Add an optional per-area timeout override; AI areas need up to 55 s (Accepted (owner, 2026-12-15)) |
+| D9 | Analytics (`trackEvent`) written by Next vs Java | Java writes it where the event happens, Next keeps UI-only events (Accepted (owner, 2026-12-15)) |
+| D10 | Delete `/api/audio/test` instead of porting | Delete (Accepted (owner, 2026-12-15)) |
+| D11 | Is RAG streaming in scope (today chat returns one JSON body) | Out of parity scope; separate feature after S9 (Accepted (owner, 2026-12-15)) |
+| D12 | Keep the old Mongo path for one release after soak, or delete immediately when fallbacks are removed | Keep for one release, then delete (Accepted (owner, 2026-12-15)) |
+| D13 | Render plan: `starter` and one instance is enough for CRUD; AI/RAG/audio slices need more memory/CPU and longer request timeouts | Re-size before S5 (Accepted (owner, 2026-12-15)) |
+| D14 | Slice 1 area granularity: one registry entry per slice or one per action group | One per action group (subjects, tasks, topic links) for finer emergency offs (Accepted (owner, 2026-12-15)) |

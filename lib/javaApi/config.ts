@@ -10,13 +10,29 @@ export interface JavaApiConfig {
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const MIN_SECRET_BYTES = 32;
-export type JavaSlice = "topics" | "notes" | "dailyPractice";
-const SWITCH_ENV: Record<JavaSlice, string> = {
+/** Registry of areas that can be served by the Java backend. A new area is one entry here, added only after its Java endpoints are deployed. */
+export const JAVA_AREAS = {
   topics: "JAVA_API_TOPICS",
   notes: "JAVA_API_NOTES",
   dailyPractice: "JAVA_API_DAILY_PRACTICE",
-};
-const warned: Record<JavaSlice, boolean> = { topics: false, notes: false, dailyPractice: false };
+} as const;
+export type JavaSlice = keyof typeof JAVA_AREAS;
+const MASTER_ENV = "JAVA_API_ENABLED";
+const warned = new Set<JavaSlice>();
+const warnedUnknown = new Set<JavaSlice>();
+
+/** Exact "true" opts in; unset/empty inherits the master; anything else (including "false") is off. */
+function areaOn(slice: JavaSlice): boolean {
+  const name = JAVA_AREAS[slice];
+  const own = process.env[name];
+  if (own === "true") return true;
+  if (own === undefined || own === "") return process.env[MASTER_ENV] === "true";
+  if (own !== "false" && !warnedUnknown.has(slice)) {
+    warnedUnknown.add(slice);
+    logger.warn("javaApi/config", `${name} has an unrecognised value; treating it as off (use true or false)`);
+  }
+  return false;
+}
 
 function validUrl(raw: string): string | null {
   let u: URL;
@@ -30,15 +46,15 @@ function validUrl(raw: string): string | null {
   return raw.replace(/\/+$/, "");
 }
 
-/** Returns the config when the slice's switch is on and the shared config is valid, else null. */
+/** Returns the config when the slice is on (own switch or JAVA_API_ENABLED) and the shared config is valid, else null. */
 export function getJavaApiConfig(slice: JavaSlice = "topics"): JavaApiConfig | null {
-  const name = SWITCH_ENV[slice];
-  if (process.env[name] !== "true") return null;
+  if (!areaOn(slice)) return null;
+  const name = JAVA_AREAS[slice];
   const baseUrl = validUrl(process.env.JAVA_API_URL ?? "");
   const secret = process.env.JAVA_API_SECRET ?? "";
   if (!baseUrl || Buffer.byteLength(secret) < MIN_SECRET_BYTES) {
-    if (!warned[slice]) {
-      warned[slice] = true;
+    if (!warned.has(slice)) {
+      warned.add(slice);
       logger.warn("javaApi/config", `${name} is on but JAVA_API_URL or JAVA_API_SECRET is missing or invalid; using Mongo`);
     }
     return null;
@@ -47,14 +63,18 @@ export function getJavaApiConfig(slice: JavaSlice = "topics"): JavaApiConfig | n
   return { baseUrl, secret, timeoutMs: Number.isFinite(t) && t > 0 ? t : DEFAULT_TIMEOUT_MS };
 }
 
+export function isJavaAreaEnabled(area: JavaSlice): boolean {
+  return getJavaApiConfig(area) !== null;
+}
+
 export function isJavaTopicsEnabled(): boolean {
-  return getJavaApiConfig() !== null;
+  return isJavaAreaEnabled("topics");
 }
 
 export function isJavaNotesEnabled(): boolean {
-  return getJavaApiConfig("notes") !== null;
+  return isJavaAreaEnabled("notes");
 }
 
 export function isJavaDailyPracticeEnabled(): boolean {
-  return getJavaApiConfig("dailyPractice") !== null;
+  return isJavaAreaEnabled("dailyPractice");
 }
