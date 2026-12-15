@@ -25,6 +25,9 @@ class LogRedactionTest extends ApiTestBase {
     @MockitoBean TopicRepository repo;
     @MockitoBean NoteRepository noteRepo;
     @MockitoBean com.denotes.api.dailypractice.DailyPracticeRepository dailyPracticeRepo;
+    @MockitoBean com.denotes.api.tasks.TaskRepository taskRepo;
+    @MockitoBean com.denotes.api.tasks.UserNameLookup userNameLookup;
+    @MockitoBean com.denotes.api.friends.FriendshipLookup friendshipLookup;
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
     private final Logger root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
 
@@ -80,5 +83,32 @@ class LogRedactionTest extends ApiTestBase {
         assertFalse(all.contains(secretAnswer));
         assertFalse(all.contains(token));
         assertTrue(all.contains("route=/api/v1/daily-practice/days/{day}/complete"));
+    }
+
+    @Test
+    void taskBodyNamesAndEmailsAreNotLogged() throws Exception {
+        String secretBody = "super-private-task-body-xyz";
+        String friendEmail = "private.friend@example.com";
+        String friendId = "507f1f77bcf86cd799439022";
+        org.mockito.Mockito.when(friendshipLookup.areAcceptedFriends(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        org.mockito.Mockito.when(userNameLookup.find(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(java.util.Optional.of(new com.denotes.api.tasks.UserNameLookup.UserInfo("Secret Person Name", friendEmail)));
+        org.mockito.Mockito.when(taskRepo.insert(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(new org.bson.types.ObjectId("507f1f77bcf86cd799439099"));
+        String token = valid();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/tasks")
+                .header("Authorization", "Bearer " + token).contentType("application/json")
+                .content("{\"title\":\"" + secretBody + "\",\"description\":\"" + secretBody + "\",\"assignedTo\":\"" + friendId + "\"}"));
+        String all = String.join("\n", appender.list.stream().map(e -> e.getFormattedMessage() + " " + e.getKeyValuePairs()
+                + " " + e.getMDCPropertyMap() + " " + java.util.Arrays.toString(e.getArgumentArray())).toList());
+        assertFalse(all.contains(secretBody));
+        assertFalse(all.contains(friendEmail));
+        assertFalse(all.contains("Secret Person Name"));
+        assertFalse(all.contains(token));
+        assertFalse(all.contains(SECRET));
+        assertTrue(all.contains("route=/api/v1/tasks"));
     }
 }

@@ -8,7 +8,7 @@ const read = (f: string) => readFileSync(join(__dirname, "..", "..", f), "utf8")
 describe("java backend docs", () => {
   it("FEATURE_FLAGS.md documents the server-only switches", () => {
     const doc = read("FEATURE_FLAGS.md");
-    for (const v of ["JAVA_API_ENABLED", "JAVA_API_TOPICS", "JAVA_API_URL", "JAVA_API_SECRET"]) expect(doc).toContain(v);
+    for (const v of ["JAVA_API_ENABLED", "JAVA_API_TOPICS", "JAVA_API_SUBJECTS", "JAVA_API_TASKS", "JAVA_API_TOPIC_LINKS", "JAVA_API_URL", "JAVA_API_SECRET"]) expect(doc).toContain(v);
     expect(doc).not.toMatch(/NEXT_PUBLIC_\w*JAVA/);
   });
   it("every registered Java area env var is documented", () => {

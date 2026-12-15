@@ -1,0 +1,416 @@
+{
+  "maskEmail": [
+    {
+      "in": null,
+      "out": ""
+    },
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "   ",
+      "out": ""
+    },
+    {
+      "in": "noat",
+      "out": "***"
+    },
+    {
+      "in": "@x.com",
+      "out": "***"
+    },
+    {
+      "in": "a@",
+      "out": "***"
+    },
+    {
+      "in": "a@.",
+      "out": "***"
+    },
+    {
+      "in": "ab@gmail.com",
+      "out": "***@gmail.com"
+    },
+    {
+      "in": "abc@gmail.com",
+      "out": "a***@gmail.com"
+    },
+    {
+      "in": "Jo.Smith@Gmail.com",
+      "out": "j***@gmail.com"
+    },
+    {
+      "in": "jo+news@gmail.com",
+      "out": "j***@gmail.com"
+    },
+    {
+      "in": "+a@gmail.com",
+      "out": "***@gmail.com"
+    },
+    {
+      "in": "a+b@gmail.com",
+      "out": "a***@gmail.com"
+    },
+    {
+      "in": "ab+tag@gmail.com",
+      "out": "a***@gmail.com"
+    },
+    {
+      "in": "john@acme.co.uk",
+      "out": "j***@a***.co.uk"
+    },
+    {
+      "in": "john@acme",
+      "out": "j***@a***"
+    },
+    {
+      "in": "a@b@c.com",
+      "out": "a***@c***.com"
+    },
+    {
+      "in": "  Padded@Yahoo.com  ",
+      "out": "p***@yahoo.com"
+    },
+    {
+      "in": " nbsp@gmail.com ",
+      "out": "n***@gmail.com"
+    },
+    {
+      "in": "﻿bom@corp.io﻿",
+      "out": "b***@c***.io"
+    },
+    {
+      "in": "😀😀😀@gmail.com",
+      "out": "😀***@gmail.com"
+    },
+    {
+      "in": "😀xyz@😀corp.com",
+      "out": "😀***@😀***.com"
+    },
+    {
+      "in": "jürgen@münchen.de",
+      "out": "j***@m***.de"
+    },
+    {
+      "in": "x@Proton.Me",
+      "out": "***@proton.me"
+    },
+    {
+      "in": "user@icloud.com",
+      "out": "u***@icloud.com"
+    },
+    {
+      "in": "user@sub.domain.example.org",
+      "out": "u***@s***.domain.example.org"
+    },
+    {
+      "in": "u@...",
+      "out": "***"
+    }
+  ],
+  "maskEmailsInText": [
+    {
+      "in": null,
+      "out": ""
+    },
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "plain name",
+      "out": "plain name"
+    },
+    {
+      "in": "John",
+      "out": "John"
+    },
+    {
+      "in": "john@acme.com",
+      "out": "j***@a***.com"
+    },
+    {
+      "in": "Mail john@acme.com now",
+      "out": "Mail j***@a***.com now"
+    },
+    {
+      "in": "a@b@c",
+      "out": "a***@c***"
+    },
+    {
+      "in": "x@y@z@w",
+      "out": "x***@w***"
+    },
+    {
+      "in": "a@@b",
+      "out": "a@@b"
+    },
+    {
+      "in": "@",
+      "out": "@"
+    },
+    {
+      "in": "@@",
+      "out": "@@"
+    },
+    {
+      "in": "a@",
+      "out": "a@"
+    },
+    {
+      "in": "@a",
+      "out": "@a"
+    },
+    {
+      "in": "first.last@gmail.com  second@corp.io",
+      "out": "f***@gmail.com  s***@c***.io"
+    },
+    {
+      "in": "tab\tsep nbsp ls　ideo a@b.c",
+      "out": "tab\tsep nbsp ls　ideo ***@b***.c"
+    },
+    {
+      "in": "foo@bar baz",
+      "out": "f***@b*** baz"
+    },
+    {
+      "in": "😀@😀.com",
+      "out": "***@😀***.com"
+    },
+    {
+      "in": "ab+tag@gmail.com is me",
+      "out": "a***@gmail.com is me"
+    }
+  ],
+  "clampName": [
+    {
+      "in": null,
+      "out": ""
+    },
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "  ",
+      "out": ""
+    },
+    {
+      "in": "Alice",
+      "out": "Alice"
+    },
+    {
+      "in": "  Alice  ",
+      "out": "Alice"
+    },
+    {
+      "in": " ﻿  Bob 　 ",
+      "out": "Bob"
+    },
+    {
+      "in": "x@y.com",
+      "out": "x@y.com"
+    },
+    {
+      "in": "Carol carol@corp.io",
+      "out": "Carol carol@corp.io"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀tail",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀tail",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀"
+    },
+    {
+      "in": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb tail",
+      "out": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "in": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz                                                            end",
+      "out": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "in": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "out": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "in": "Dr. Jürgen Özdemir",
+      "out": "Dr. Jürgen Özdemir"
+    },
+    {
+      "in": "a@b@c",
+      "out": "a@b@c"
+    },
+    {
+      "in": "name@gmail.com@x",
+      "out": "name@gmail.com@x"
+    }
+  ],
+  "sanitizeStoredName": [
+    {
+      "in": null,
+      "out": ""
+    },
+    {
+      "in": "",
+      "out": ""
+    },
+    {
+      "in": "  ",
+      "out": ""
+    },
+    {
+      "in": "Alice",
+      "out": "Alice"
+    },
+    {
+      "in": "  Alice  ",
+      "out": "Alice"
+    },
+    {
+      "in": " ﻿  Bob 　 ",
+      "out": "Bob"
+    },
+    {
+      "in": "x@y.com",
+      "out": "***@y***.com"
+    },
+    {
+      "in": "Carol carol@corp.io",
+      "out": "Carol c***@c***.io"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀tail",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"
+    },
+    {
+      "in": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀tail",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀"
+    },
+    {
+      "in": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb tail",
+      "out": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "in": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz                                                            end",
+      "out": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+    },
+    {
+      "in": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+      "out": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+    },
+    {
+      "in": "Dr. Jürgen Özdemir",
+      "out": "Dr. Jürgen Özdemir"
+    },
+    {
+      "in": "a@b@c",
+      "out": "a***@c***"
+    },
+    {
+      "in": "name@gmail.com@x",
+      "out": "n***@x***"
+    }
+  ],
+  "publicDisplayName": [
+    {
+      "name": "Alice",
+      "email": "alice@gmail.com",
+      "out": "Alice"
+    },
+    {
+      "name": null,
+      "email": "alice@gmail.com",
+      "out": "a***@gmail.com"
+    },
+    {
+      "name": "",
+      "email": "bob@acme.com",
+      "out": "b***@a***.com"
+    },
+    {
+      "name": "   ",
+      "email": "bob@acme.com",
+      "out": "b***@a***.com"
+    },
+    {
+      "name": "x@y.com",
+      "email": "other@corp.io",
+      "out": "***@y***.com"
+    },
+    {
+      "name": null,
+      "email": null,
+      "out": "Unnamed user"
+    },
+    {
+      "name": "",
+      "email": "",
+      "out": "Unnamed user"
+    },
+    {
+      "name": "   ",
+      "email": "   ",
+      "out": "Unnamed user"
+    },
+    {
+      "name": null,
+      "email": "noat",
+      "out": "***"
+    },
+    {
+      "name": "Carol carol@corp.io",
+      "email": "c@d.com",
+      "out": "Carol c***@c***.io"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "email": "long@gmail.com",
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "name": " 　",
+      "email": "jo+news@gmail.com",
+      "out": "j***@gmail.com"
+    },
+    {
+      "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀tail",
+      "email": null,
+      "out": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d"
+    },
+    {
+      "name": "Plain",
+      "email": null,
+      "out": "Plain"
+    },
+    {
+      "name": null,
+      "email": "😀😀😀@gmail.com",
+      "out": "😀***@gmail.com"
+    },
+    {
+      "name": null,
+      "email": "jürgen@münchen.de",
+      "out": "j***@m***.de"
+    }
+  ]
+}

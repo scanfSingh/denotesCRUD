@@ -2,6 +2,7 @@ package com.denotes.api.dailypractice;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.denotes.api.common.JsWhitespace;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 

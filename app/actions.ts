@@ -18,10 +18,13 @@ import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
 import { trackEvent } from "@/lib/analytics/events";
 import { createPendingFriendRequest } from "@/lib/friends/requests";
-import { isJavaTopicsEnabled, isJavaNotesEnabled } from "@/lib/javaApi/config";
+import { isJavaTopicsEnabled, isJavaNotesEnabled, isJavaSubjectsEnabled, isJavaTasksEnabled, isJavaTopicLinksEnabled } from "@/lib/javaApi/config";
 import { JavaApiNotSent, JavaApiHttpError } from "@/lib/javaApi/client";
 import { javaCreateNote, javaListNotes, javaGetNote, javaUpdateNote, javaDeleteNote, type NoteInput } from "@/lib/javaApi/notesClient";
 import { javaCreateTopic, javaListTopics, javaGetTopic, javaUpdateTopic, javaDeleteTopic, type TopicInput } from "@/lib/javaApi/topicsClient";
+import { javaCreateSubject, javaListSubjects, javaGetSubject, javaUpdateSubject, javaDeleteSubject, type SubjectInput } from "@/lib/javaApi/subjectsClient";
+import { javaCreateTask, javaListTasks, javaUpdateTask, javaDeleteTask, javaSetTaskCompleted, type TaskInput } from "@/lib/javaApi/tasksClient";
+import { javaLinkTopics, javaUnlinkTopics } from "@/lib/javaApi/topicLinksClient";
 import { toPublicUser, publicDisplayName, sanitizeStoredName, clampName } from "@/lib/privacy/publicUser";
 
 // Helper function to get current user ID
@@ -377,6 +380,26 @@ export async function getFriendsForSharing(): Promise<User[]> {
   }
 }
 
+// Java mode: mirror the Mongo path's trimming and date parsing here (JS semantics differ from Java's).
+// An unparsable deadline is stored by the BSON serializer as epoch 0, so Invalid Date is sent as 0.
+function taskFormInput(formData: FormData, forUpdate: boolean): TaskInput {
+  const input: TaskInput = {
+    title: ((formData.get("title") as string) ?? "").trim(),
+    description: ((formData.get("description") as string | null)?.trim() || ""),
+  };
+  if (forUpdate) input.completed = formData.get("completed") === "true";
+  const assignedToId = formData.get("assignedTo") as string;
+  if (assignedToId && assignedToId.trim() !== "") input.assignedTo = assignedToId;
+  const deadlineStr = formData.get("deadline") as string;
+  if (deadlineStr && deadlineStr.trim() !== "") {
+    const ms = new Date(deadlineStr).getTime();
+    input.deadlineMs = Number.isNaN(ms) ? 0 : ms;
+  }
+  return input;
+}
+
+const TASK_FRIEND_ERROR = "You can only assign tasks to your friends";
+
 // CREATE - Add a new task
 export async function createTask(formData: FormData) {
   let logUserId: string | null = null;
@@ -385,6 +408,33 @@ export async function createTask(formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTasksEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        const input = taskFormInput(formData, false);
+        const { id, notify } = await javaCreateTask(userId, input);
+        if (notify) {
+          sendTaskAssignedEmail(notify.to, notify.toName, notify.fromName, input.title, (formData.get("description") as string)?.trim()).catch((error) => {
+            logError("action/createTask", error, { userId: logUserId, operation: "sendEmail" });
+          });
+        }
+        revalidatePath("/crud");
+        return { success: true, id };
+      } catch (e) {
+        // Nothing was sent: safe to use Mongo. Anything else may have reached Java: no fallback.
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 400 && e.message === "Title is required") return { success: false, error: "Title is required" };
+            if (e.status === 422) return { success: false, error: TASK_FRIEND_ERROR };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -491,6 +541,19 @@ export async function getTasks(): Promise<Task[]> {
       return [];
     }
 
+    if (isJavaTasksEnabled()) {
+      try {
+        const javaTasks = await javaListTasks(userId);
+        return javaTasks.map((t) => ({
+          ...t,
+          assignedToName: t.assignedToName ? sanitizeStoredName(t.assignedToName) : t.assignedToName,
+          createdByName: sanitizeStoredName(t.createdByName) || "Unknown",
+        }));
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getTasks", e, { userId, step: "java-fallback" });
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     await ensureAppIndexes(db);
@@ -557,6 +620,34 @@ export async function updateTask(taskId: string, formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTasksEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        const input = taskFormInput(formData, true);
+        const { notify } = await javaUpdateTask(userId, taskId, input);
+        if (notify) {
+          sendTaskAssignedEmail(notify.to, notify.toName, notify.fromName, input.title, (formData.get("description") as string)?.trim()).catch((error) => {
+            logError("action/updateTask", error, { userId: logUserId, operation: "sendEmail" });
+          });
+        }
+        revalidatePath("/crud");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Task not found" };
+            if (e.status === 409) return { success: false, error: "You don't have permission to update this task" };
+            if (e.status === 422) return { success: false, error: TASK_FRIEND_ERROR };
+            if (e.status === 400 && e.message === "Title is required") return { success: false, error: "Title is required" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -694,6 +785,22 @@ export async function deleteTask(taskId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
+    if (isJavaTasksEnabled()) {
+      try {
+        await javaDeleteTask(userId, taskId);
+        revalidatePath("/crud");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Task not found" };
+            if (e.status === 409) return { success: false, error: "You don't have permission to delete this task" };
+          }
+          throw e;
+        }
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("tasks");
@@ -735,6 +842,23 @@ export async function toggleTask(taskId: string, completed: boolean) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaTasksEnabled()) {
+      try {
+        // The argument is the current state; the stored value becomes its negation.
+        await javaSetTaskCompleted(userId, taskId, !completed);
+        revalidatePath("/crud");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Task not found" };
+            if (e.status === 409) return { success: false, error: "You don't have permission to toggle this task" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1142,6 +1266,23 @@ export async function linkTopics(topicId: string, linkedTopicId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
+    if (isJavaTopicLinksEnabled()) {
+      // Raw string compare, before any id validation or request, exactly as the Mongo path.
+      if (topicId === linkedTopicId) {
+        return { success: false, error: "A topic cannot be linked to itself" };
+      }
+      try {
+        await javaLinkTopics(userId, topicId, linkedTopicId);
+        revalidatePath("/topics");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 404) return { success: false, error: "Topic not found" };
+          throw e;
+        }
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("topics");
@@ -1193,6 +1334,16 @@ export async function unlinkTopics(topicId: string, linkedTopicId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
+    if (isJavaTopicLinksEnabled()) {
+      try {
+        await javaUnlinkTopics(userId, topicId, linkedTopicId);
+        revalidatePath("/topics");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) throw e;
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("topics");
@@ -1218,6 +1369,15 @@ export async function unlinkTopics(topicId: string, linkedTopicId: string) {
 
 // ========== SUBJECT CRUD OPERATIONS ==========
 
+// Java mode: mirror the Mongo path's trimming and color default here, so Java stores values as received.
+function subjectFormInput(formData: FormData): SubjectInput {
+  return {
+    title: ((formData.get("title") as string) ?? "").trim(),
+    description: ((formData.get("description") as string | null)?.trim() || ""),
+    color: ((formData.get("color") as string | null)?.trim() || "#6366f1"),
+  };
+}
+
 // CREATE - Add a new subject
 export async function createSubject(formData: FormData) {
   let logUserId: string | null = null;
@@ -1226,6 +1386,25 @@ export async function createSubject(formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaSubjectsEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        const { id } = await javaCreateSubject(userId, subjectFormInput(formData));
+        revalidatePath("/topics");
+        return { success: true, id };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 400 && e.message === "Title is required") {
+            return { success: false, error: "Title is required" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1268,6 +1447,14 @@ export async function getSubjects(): Promise<Subject[]> {
       return [];
     }
 
+    if (isJavaSubjectsEnabled()) {
+      try {
+        return await javaListSubjects(userId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getSubjects", e, { userId, step: "java-fallback" });
+      }
+    }
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("subjects");
@@ -1300,6 +1487,14 @@ export async function getSubject(subjectId: string): Promise<Subject | null> {
     logUserId = userId;
     if (!userId) {
       return null;
+    }
+
+    if (isJavaSubjectsEnabled()) {
+      try {
+        return await javaGetSubject(userId, subjectId);
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) logError("action/getSubject", e, { userId, step: "java-fallback" });
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1338,6 +1533,26 @@ export async function updateSubject(subjectId: string, formData: FormData) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    if (isJavaSubjectsEnabled()) {
+      const title = formData.get("title") as string;
+      if (!title || title.trim() === "") {
+        return { success: false, error: "Title is required" };
+      }
+      try {
+        await javaUpdateSubject(userId, subjectId, subjectFormInput(formData));
+        revalidatePath("/topics");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError) {
+            if (e.status === 404) return { success: false, error: "Subject not found" };
+            if (e.status === 400 && e.message === "Title is required") return { success: false, error: "Title is required" };
+          }
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();
@@ -1384,6 +1599,21 @@ export async function deleteSubject(subjectId: string) {
     logUserId = userId;
     if (!userId) {
       return { success: false, error: "Unauthorized" };
+    }
+
+    // Ids that are not 24-hex take the Mongo path (nothing is sent): it unsets matching topics first and then
+    // fails on the invalid ObjectId, which Java cannot reproduce byte-for-byte.
+    if (isJavaSubjectsEnabled() && /^[0-9a-fA-F]{24}$/.test(subjectId)) {
+      try {
+        await javaDeleteSubject(userId, subjectId);
+        revalidatePath("/topics");
+        return { success: true };
+      } catch (e) {
+        if (!(e instanceof JavaApiNotSent)) {
+          if (e instanceof JavaApiHttpError && e.status === 404) return { success: false, error: "Subject not found" };
+          throw e;
+        }
+      }
     }
 
     const mongoClient = await client.connect();

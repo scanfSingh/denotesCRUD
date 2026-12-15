@@ -15,6 +15,9 @@ export const JAVA_AREAS = {
   topics: "JAVA_API_TOPICS",
   notes: "JAVA_API_NOTES",
   dailyPractice: "JAVA_API_DAILY_PRACTICE",
+  subjects: "JAVA_API_SUBJECTS",
+  tasks: "JAVA_API_TASKS",
+  topicLinks: "JAVA_API_TOPIC_LINKS",
 } as const;
 export type JavaSlice = keyof typeof JAVA_AREAS;
 const MASTER_ENV = "JAVA_API_ENABLED";
@@ -77,4 +80,16 @@ export function isJavaNotesEnabled(): boolean {
 
 export function isJavaDailyPracticeEnabled(): boolean {
   return isJavaAreaEnabled("dailyPractice");
+}
+
+export function isJavaSubjectsEnabled(): boolean {
+  return isJavaAreaEnabled("subjects");
+}
+
+export function isJavaTasksEnabled(): boolean {
+  return isJavaAreaEnabled("tasks");
+}
+
+export function isJavaTopicLinksEnabled(): boolean {
+  return isJavaAreaEnabled("topicLinks");
 }

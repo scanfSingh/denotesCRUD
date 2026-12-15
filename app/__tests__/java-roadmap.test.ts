@@ -33,3 +33,17 @@ describe("java migration roadmap completeness", () => {
     expect(routes.filter((r) => !roadmap.includes(r))).toEqual([]);
   });
 });
+
+describe("S1 roadmap rows", () => {
+  it("marks the 12 core data actions done with their area env var", () => {
+    const expected: Record<string, string> = {
+      createSubject: "SUBJECTS", getSubjects: "SUBJECTS", getSubject: "SUBJECTS", updateSubject: "SUBJECTS", deleteSubject: "SUBJECTS",
+      createTask: "TASKS", getTasks: "TASKS", updateTask: "TASKS", deleteTask: "TASKS", toggleTask: "TASKS",
+      linkTopics: "TOPIC_LINKS", unlinkTopics: "TOPIC_LINKS",
+    };
+    for (const [action, area] of Object.entries(expected)) {
+      expect(roadmap).toContain(`| ${action} | done (JAVA_API_${area}) |`);
+    }
+    expect(roadmap).toMatch(/### S1\..*done: specs\/changes\/java-core-data-slice/);
+  });
+});
