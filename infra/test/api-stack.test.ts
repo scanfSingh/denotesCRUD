@@ -4,9 +4,9 @@ import { ApiStack } from "../lib/api-stack";
 
 const CERT = "arn:aws:acm:us-east-1:000000000000:certificate/00000000-0000-0000-0000-000000000000";
 
-function synth() {
+function synth(imageTag?: string) {
   const app = new cdk.App();
-  const stack = new ApiStack(app, "TestStack", { certificateArn: CERT });
+  const stack = new ApiStack(app, "TestStack", { certificateArn: CERT, imageTag });
   return { template: Template.fromStack(stack), json: JSON.stringify(Template.fromStack(stack).toJSON()) };
 }
 const { template, json } = synth();
@@ -116,5 +116,21 @@ describe("ApiStack", () => {
     for (const o of ["AlbDnsName", "RepositoryUri", "MongoUriSecretArn", "JavaApiSecretArn", "NatEipAddress"]) {
       expect(template.toJSON().Outputs[o]).toBeDefined();
     }
+  });
+
+  it("builds the image from the backend asset by default", () => {
+    const defs = Object.values(template.findResources("AWS::ECS::TaskDefinition")) as any[];
+    const image = JSON.stringify(defs[0].Properties.ContainerDefinitions[0].Image);
+    expect(image).toContain("cdk-");
+    expect(image).not.toContain("denotes-api:latest");
+    expect(image).not.toMatch(/Ref.*Repo/);
+  });
+
+  it("uses the denotes-api ECR repo when imageTag is set", () => {
+    const { json: tagged } = synth("v1");
+    expect(tagged).toContain(":v1");
+    const t = synth("v1").template;
+    const defs = Object.values(t.findResources("AWS::ECS::TaskDefinition")) as any[];
+    expect(JSON.stringify(defs[0].Properties.ContainerDefinitions[0].Image)).toContain("Repo");
   });
 });

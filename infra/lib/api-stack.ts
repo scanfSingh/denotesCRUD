@@ -1,7 +1,9 @@
+import * as path from "path";
 import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
 import * as ec2 from "aws-cdk-lib/aws-ec2";
 import * as ecr from "aws-cdk-lib/aws-ecr";
+import * as ecrAssets from "aws-cdk-lib/aws-ecr-assets";
 import * as ecs from "aws-cdk-lib/aws-ecs";
 import * as elbv2 from "aws-cdk-lib/aws-elasticloadbalancingv2";
 import * as iam from "aws-cdk-lib/aws-iam";
@@ -14,7 +16,7 @@ export interface ApiStackProps extends cdk.StackProps {
   /** Used for outputs only; the owner creates the DNS record. */
   domainName?: string;
   desiredCount?: number;
-  /** ECR image tag to run. */
+  /** Optional override: run this tag from the `denotes-api` ECR repo instead of building ../backend as an asset. */
   imageTag?: string;
 }
 
@@ -78,7 +80,11 @@ export class ApiStack extends cdk.Stack {
     });
 
     taskDef.addContainer("api", {
-      image: ecs.ContainerImage.fromEcrRepository(repo, props.imageTag ?? "latest"),
+      image: props.imageTag
+        ? ecs.ContainerImage.fromEcrRepository(repo, props.imageTag)
+        : ecs.ContainerImage.fromAsset(path.join(__dirname, "..", "..", "backend"), {
+            platform: ecrAssets.Platform.LINUX_AMD64,
+          }),
       portMappings: [{ containerPort: 8080 }],
       environment: {
         SERVER_PORT: "8080",

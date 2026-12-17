@@ -1,0 +1,117 @@
+name: Deploy Java API
+
+on:
+  workflow_dispatch:
+    inputs:
+      desiredCount:
+        description: Number of ECS tasks (0 for the first deploy, before the secrets are filled)
+        type: string
+        default: "1"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "infra/**"
+      - ".github/workflows/deploy-java-api.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-java-api
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Backend build and tests
+        working-directory: backend
+        run: ./gradlew --no-daemon build
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - name: Infra tests
+        working-directory: infra
+        run: |
+          npm ci
+          npm test
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    env:
+      DESIRED_COUNT: ${{ inputs.desiredCount || '1' }}
+    steps:
+      - name: Check required variables
+        env:
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+        run: |
+          missing=0
+          for name in AWS_REGION AWS_DEPLOY_ROLE_ARN CERTIFICATE_ARN DOMAIN_NAME; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub repository variable: $name (Settings > Secrets and variables > Actions > Variables)"
+              missing=1
+            fi
+          done
+          if ! [[ "$DESIRED_COUNT" =~ ^[0-9]+$ ]]; then
+            echo "::error::desiredCount must be a non-negative integer, got: $DESIRED_COUNT"
+            missing=1
+          fi
+          if [ "$missing" -ne 0 ]; then exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: infra/package-lock.json
+      - name: Install infra dependencies
+        working-directory: infra
+        run: npm ci
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: CDK deploy
+        working-directory: infra
+        env:
+          CERTIFICATE_ARN: ${{ vars.CERTIFICATE_ARN }}
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+        run: |
+          npx cdk deploy DenotesApiStack --require-approval never \
+            -c certificateArn="$CERTIFICATE_ARN" \
+            -c domainName="$DOMAIN_NAME" \
+            -c desiredCount="$DESIRED_COUNT" \
+            --outputs-file cdk-outputs.json
+      - name: Smoke check
+        if: env.DESIRED_COUNT != '0'
+        working-directory: infra
+        env:
+          DOMAIN_NAME: ${{ vars.DOMAIN_NAME }}
+        run: |
+          ALB=$(node -e 'const o=require("./cdk-outputs.json").DenotesApiStack; process.stdout.write(o.AlbDnsName)')
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 10 --connect-to "$DOMAIN_NAME:443:$ALB:443" "https://$DOMAIN_NAME/actuator/health/liveness"; then
+              echo
+              echo "Healthy after $i attempt(s)"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Service did not become healthy after 30 attempts"
+          exit 1
