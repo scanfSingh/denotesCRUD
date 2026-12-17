@@ -14,7 +14,7 @@ Requires JDK 21. Set the environment (names only here; never commit values):
 | `JAVA_API_SECRET_PREVIOUS` | no | Also accepted while rotating |
 | `JAVA_API_AUDIENCE` | no | default `denotes-java-api` |
 | `JAVA_API_ISSUER` | no | default `denotes-web` |
-| `PORT` | no | Injected by Render (default 10000); wins over `SERVER_PORT` |
+| `PORT` | no | Optional; wins over `SERVER_PORT` (PaaS compatibility) |
 | `SERVER_PORT` | no | Fallback when `PORT` is unset; default 8080 |
 | `LOG_LEVEL` | no | default `INFO` |
 
@@ -27,18 +27,17 @@ cd backend
 
 The service fails to start if `MONGODB_URI` or `JAVA_API_SECRET` is missing or weak.
 
-## Deploy on Render
+## Deploy on AWS
 
-The root `render.yaml` Blueprint describes one Docker web service (`denotes-api`, Starter plan, Singapore, 512 MB) built from `backend/`. No values are stored in git.
+The service runs on AWS ECS Fargate behind an ALB, deployed by the GitHub Actions workflow `.github/workflows/deploy-java-api.yml` using the CDK stack in `infra/`. The owner's one-time setup (OIDC role, bootstrap, secrets, DNS, Atlas allowlist) is the ordered runbook in [`infra/README.md`](../infra/README.md). No values are stored in git.
 
-1. Render dashboard: New > Blueprint, connect this repo, branch `main`. Render prompts for the `sync: false` secrets: `MONGODB_URI` and `JAVA_API_SECRET` (>= 32 random bytes, not `AUTH_SECRET`). Use a least-privilege Atlas DB user.
-2. Health check is `/actuator/health/liveness` (set in the Blueprint). Liveness does not ping Mongo, so an Atlas blip does not restart the service. After the first deploy, call `/actuator/health/readiness` once to confirm Mongo is reachable.
-3. Custom domain: add `api.denotes.co.in` under the service Settings > Custom Domains, and create a CNAME to the `*.onrender.com` hostname Render shows. Render issues the certificate. TLS ends at Render; the service is plain HTTP inside.
-4. Atlas Network Access: in the service Connect > Outbound tab, copy the Singapore outbound IP ranges and add each as its own entry with a comment. Do **not** use `0.0.0.0/0`. The ranges are shared by Render services in the region, so the JWT secret and the DB user remain the real protection. Keep TLS strict: do not add `tlsAllowInvalid*` or `tlsInsecure` to the URI. Recheck the ranges when Render announces changes.
-5. Vercel env vars (server-only): `JAVA_API_URL=https://api.denotes.co.in`, the same `JAVA_API_SECRET`, optionally `JAVA_API_TIMEOUT_MS`. Once the deployed Java build serves every area, set `JAVA_API_ENABLED=true` and redeploy (or enable areas one at a time with `JAVA_API_TOPICS` / `JAVA_API_NOTES` / `JAVA_API_DAILY_PRACTICE` / `JAVA_API_SUBJECTS` / `JAVA_API_TASKS` / `JAVA_API_TOPIC_LINKS`). Java never reads these switches; they exist only on Vercel.
-6. Rollback: set the affected area to `false` (e.g. `JAVA_API_NOTES=false`) or unset `JAVA_API_ENABLED`, and/or unset `JAVA_API_TOPICS` / `JAVA_API_NOTES` / `JAVA_API_DAILY_PRACTICE` / `JAVA_API_SUBJECTS` / `JAVA_API_TASKS` / `JAVA_API_TOPIC_LINKS` on Vercel and redeploy. Data is shared, nothing to migrate.
+Health checks use `/actuator/health/liveness` (no Mongo ping, so an Atlas blip does not restart the service); call `/actuator/health/readiness` once after the first deploy to confirm Mongo is reachable.
 
-Rotation: add `JAVA_API_SECRET_PREVIOUS` in the Render dashboard only while rotating (it is not in the Blueprint). Validate the Blueprint in the dashboard before merging changes to `render.yaml`.
+Vercel env vars (server-only): `JAVA_API_URL=https://api.denotes.co.in`, the same `JAVA_API_SECRET`, optionally `JAVA_API_TIMEOUT_MS`. Once the deployed Java build serves every area, set `JAVA_API_ENABLED=true` and redeploy (or enable areas one at a time with `JAVA_API_TOPICS` / `JAVA_API_NOTES` / `JAVA_API_DAILY_PRACTICE` / `JAVA_API_SUBJECTS` / `JAVA_API_TASKS` / `JAVA_API_TOPIC_LINKS`). Java never reads these switches; they exist only on Vercel.
+
+Rollback: set the affected area to `false` (e.g. `JAVA_API_NOTES=false`) or unset `JAVA_API_ENABLED`, and/or unset the area switches on Vercel and redeploy. Data is shared, nothing to migrate.
+
+Rotation: store the new value in the `denotes/api/java-api-secret` Secrets Manager secret. While rotating, `JAVA_API_SECRET_PREVIOUS` must also be supplied to the service (add it to the task definition temporarily) until Vercel has the new value.
 
 ## Token format
 

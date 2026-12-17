@@ -22,9 +22,10 @@ describe("repo exclusions for backend/ and infra/", () => {
     expect(lines).toEqual(expect.arrayContaining(["backend", "infra"]));
   });
 
-  it(".vercelignore lists render.yaml", () => {
+  it(".vercelignore lists .github and no longer render.yaml", () => {
     const lines = read(".vercelignore").split("\n").map((l) => l.trim());
-    expect(lines).toContain("render.yaml");
+    expect(lines).toContain(".github");
+    expect(lines).not.toContain("render.yaml");
   });
 
   it(".gitignore covers build output", () => {

@@ -49,7 +49,13 @@ None.
   4. `npx cdk deploy DenotesApiStack --require-approval never -c certificateArn="$CERTIFICATE_ARN" -c domainName="$DOMAIN_NAME" -c desiredCount="$DESIRED_COUNT" --outputs-file cdk-outputs.json` (values passed via `env`, never interpolated into the script). Docker is available on `ubuntu-latest` for the asset build.
   5. Smoke check (skipped when `desiredCount` is `0`): read `AlbDnsName` from `cdk-outputs.json` with `node`/`jq`, then up to 30 attempts, 10 s apart: `curl -fsS --max-time 10 --connect-to "$DOMAIN_NAME:443:$ALB:443" "https://$DOMAIN_NAME/actuator/health/liveness"` (validates the ACM certificate for the real domain without needing DNS to be switched yet). Fail with a clear message after the last attempt.
   - `desiredCount` for push-triggered runs: defaults to `1` (`${{ inputs.desiredCount || '1' }}`).
-- Third-party `uses:` are written as `owner/repo@vX.Y.Z # TODO(owner): pin to full SHA`, since SHAs cannot be verified here. Chosen tags (owner to confirm latest at pin time): `actions/checkout@v4`, `actions/setup-java@v4`, `actions/setup-node@v4`, `gradle/actions/setup-gradle@v4`, `aws-actions/configure-aws-credentials@v4`. First-party `actions/*` are third-party for this requirement as well.
+- Third-party `uses:` are pinned to full commit SHAs with a version comment (resolved by the orchestrator via `git ls-remote`):
+  - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`
+  - `actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0`
+  - `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0`
+  - `gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0`
+  - `aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3`
+  Inputs used are the conventional ones (`distribution`/`java-version`, `node-version`/`cache`/`cache-dependency-path`, `role-to-assume`/`aws-region`); setup-gradle takes none.
 
 ## OIDC role template (`infra/bootstrap/github-oidc-role.yaml`)
 - Parameters: `GitHubRepo` (default `scanfSingh/denotesCRUD`, AllowedPattern `^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`, so no `*`), `Environment` (default `production`), `Branch` (default `main`), `CreateOidcProvider` (`true`/`false`, default `true`; owner sets `false` if the account already has `token.actions.githubusercontent.com`), `CdkQualifier` (default `hnb659fds`).
