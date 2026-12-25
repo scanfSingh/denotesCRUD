@@ -72,8 +72,8 @@ export async function javaUpdateTopic(userId: string, id: string, input: TopicIn
 export async function javaDeleteTopic(
   userId: string,
   id: string
-): Promise<{ source?: string; cvKey?: string }> {
-  const r = await javaFetch<{ source?: string; cvKey?: string }>({
+): Promise<{ source?: string; cvKey?: string; cvKeys?: string[] }> {
+  const r = await javaFetch<{ source?: string; cvKey?: string; cvKeys?: string[] }>({
     method: "DELETE",
     path: `/api/v1/topics/${enc(id)}`,
     userId,

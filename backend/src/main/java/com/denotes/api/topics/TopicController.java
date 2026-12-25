@@ -49,7 +49,7 @@ public class TopicController {
     }
 
     @DeleteMapping("/{id}")
-    public Map<String, String> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
+    public Map<String, Object> delete(@AuthenticationPrincipal Jwt jwt, @PathVariable String id) {
         return service.delete(jwt.getSubject(), id);
     }
 }

@@ -47,4 +47,8 @@ describe("topicsClient", () => {
     mockFetch.mockResolvedValueOnce(null);
     expect(await javaDeleteTopic(U, "i")).toEqual({});
   });
+  it("delete passes cvKeys through", async () => {
+    mockFetch.mockResolvedValueOnce({ cvKeys: ["a", "b"] });
+    expect(await javaDeleteTopic(U, "i")).toEqual({ cvKeys: ["a", "b"] });
+  });
 });

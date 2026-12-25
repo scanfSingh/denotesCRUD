@@ -14,6 +14,7 @@ const coll = {
   updateOne: jest.fn(),
   updateMany: jest.fn(),
   deleteOne: jest.fn(),
+  deleteMany: jest.fn(),
 };
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
@@ -69,6 +70,7 @@ beforeEach(() => {
   coll.findOne.mockResolvedValue(null);
   coll.updateMany.mockResolvedValue({});
   coll.deleteOne.mockResolvedValue({ deletedCount: 1 });
+  coll.deleteMany.mockResolvedValue({ deletedCount: 1 });
   mockAddKey.mockResolvedValue(true);
   off();
 });
@@ -79,7 +81,10 @@ describe("switch off", () => {
     expect(await getTopics()).toEqual([]);
     expect(await getTopic(TID)).toBeNull();
     expect(await updateTopic(TID, form({ title: "t" }))).toEqual({ success: true });
+    coll.findOne.mockResolvedValue({ title: "t" });
+    coll.find.mockReturnValue({ toArray: async () => [] });
     expect(await deleteTopic(TID)).toEqual({ success: true });
+    expect(coll.deleteMany).toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(coll.insertOne).toHaveBeenCalled();
   });
@@ -167,9 +172,20 @@ describe("switch on", () => {
     fetchMock.mockResolvedValue(resp(200, { source: "cv", cvKey: "react" }));
     expect(await deleteTopic(TID)).toEqual({ success: true });
     expect(mockAddKey).toHaveBeenCalledWith(UID, "react");
-    expect(coll.deleteOne).not.toHaveBeenCalled();
+    expect(coll.deleteMany).not.toHaveBeenCalled();
     expect(mockRevalidate).toHaveBeenCalledWith("/topics");
     expect(mockReindex).toHaveBeenCalledWith(UID);
+  });
+
+  it("delete tombstones every key in cvKeys once", async () => {
+    fetchMock.mockResolvedValue(resp(200, { source: "cv", cvKey: "react", cvKeys: ["react", "sql"] }));
+    expect(await deleteTopic(TID)).toEqual({ success: true });
+    expect(mockAddKey.mock.calls).toEqual([
+      [UID, "react"],
+      [UID, "sql"],
+    ]);
+    expect(mockRevalidate).toHaveBeenCalledTimes(1);
+    expect(mockReindex).toHaveBeenCalledTimes(1);
   });
 
   it("delete: no tombstone for plain topic, 404 mapped, 5xx generic without Mongo", async () => {
@@ -180,7 +196,7 @@ describe("switch on", () => {
     expect(await deleteTopic(TID)).toEqual({ success: false, error: "Topic not found" });
     fetchMock.mockResolvedValueOnce(resp(502));
     expect(await deleteTopic(TID)).toEqual({ success: false, error: "Failed to delete topic" });
-    expect(coll.deleteOne).not.toHaveBeenCalled();
+    expect(coll.deleteMany).not.toHaveBeenCalled();
   });
 
   it("falls back to Mongo for writes when config becomes invalid (nothing sent)", async () => {

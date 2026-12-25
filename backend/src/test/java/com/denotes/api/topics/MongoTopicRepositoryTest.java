@@ -13,6 +13,8 @@ import com.mongodb.client.result.UpdateResult;
 import java.util.List;
 import java.util.Map;
 import org.bson.BsonDocument;
+import org.bson.BsonObjectId;
+import org.bson.BsonString;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 import org.bson.types.ObjectId;
@@ -23,13 +25,18 @@ import org.mockito.ArgumentCaptor;
 @SuppressWarnings({"unchecked", "rawtypes"})
 class MongoTopicRepositoryTest {
     MongoCollection<Document> coll = mock(MongoCollection.class);
+    MongoCollection<Document> notes = mock(MongoCollection.class);
+    MongoCollection<Document> shared = mock(MongoCollection.class);
     MongoTopicRepository repo;
     final ObjectId user = new ObjectId("507f1f77bcf86cd799439011");
     final ObjectId topic = new ObjectId("507f1f77bcf86cd799439099");
+    final ObjectId other = new ObjectId("507f1f77bcf86cd799439088");
 
     @BeforeEach void setUp() {
         MongoDatabase db = mock(MongoDatabase.class);
         when(db.getCollection("topics")).thenReturn(coll);
+        when(db.getCollection("notes")).thenReturn(notes);
+        when(db.getCollection("sharedTopics")).thenReturn(shared);
         repo = new MongoTopicRepository(db);
     }
 
@@ -99,24 +106,71 @@ class MongoTopicRepositoryTest {
         assertFalse(repo.update(user, topic, Map.of("title", "x")));
     }
 
-    @Test void cascadeFiltersPinned() {
-        repo.pullLinkedTopic(user, topic);
+    /** The $in members of a field, asserting both stored forms of each id are present. */
+    private static void assertBothForms(BsonDocument filter, String field, ObjectId... ids) {
+        var values = filter.getDocument(field).getArray("$in");
+        assertEquals(ids.length * 2, values.size());
+        for (ObjectId id : ids) {
+            assertTrue(values.contains(new BsonString(id.toHexString())), field + " string form");
+            assertTrue(values.contains(new BsonObjectId(id)), field + " ObjectId form");
+        }
+    }
+
+    private static void assertObjectIds(BsonDocument filter, String field, ObjectId... ids) {
+        var values = filter.getDocument(field).getArray("$in");
+        assertEquals(java.util.Arrays.stream(ids).map(BsonObjectId::new).toList(), values.getValues());
+    }
+
+    @Test void findChildrenMatchesStringAndObjectIdParentsForTheUser() {
+        FindIterable<Document> it = mock(FindIterable.class);
+        when(coll.find(any(Bson.class))).thenReturn(it);
+        when(it.projection(any())).thenReturn(it);
+        when(it.into(any())).thenReturn(new java.util.ArrayList<>());
+        repo.findChildren(user, List.of(topic, other));
+        ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
+        verify(coll).find(f.capture());
+        BsonDocument filter = bson(f.getValue());
+        assertEquals(user, filter.getObjectId("userId").getValue());
+        assertBothForms(filter, "parentTopicId", topic, other);
+    }
+
+    @Test void pullLinkedTopicsScopesByUser() {
+        repo.pullLinkedTopics(user, List.of(topic, other));
         ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
         ArgumentCaptor<Bson> u = ArgumentCaptor.forClass(Bson.class);
         verify(coll).updateMany(f.capture(), u.capture());
-        BsonDocument pf = bson(f.getValue());
-        assertEquals(user, pf.getObjectId("userId").getValue());
-        assertEquals(topic, pf.getObjectId("linkedTopics").getValue());
-        assertEquals(topic, bson(u.getValue()).getDocument("$pull").getObjectId("linkedTopics").getValue());
+        assertEquals(user, bson(f.getValue()).getObjectId("userId").getValue());
+        assertObjectIds(bson(f.getValue()), "linkedTopics", topic, other);
+        assertEquals(2, bson(u.getValue()).getDocument("$pullAll").getArray("linkedTopics").size());
+    }
 
-        reset(coll);
-        repo.unsetParentReferences(user, topic);
-        verify(coll).updateMany(f.capture(), u.capture());
-        BsonDocument uf = bson(f.getAllValues().get(f.getAllValues().size() - 1));
-        assertEquals(user, uf.getObjectId("userId").getValue());
-        // Parity quirk pinned: matched as ObjectId although parentTopicId is stored as a string.
-        assertTrue(uf.get("parentTopicId").isObjectId());
-        assertTrue(bson(u.getValue()).getDocument("$unset").containsKey("parentTopicId"));
+    @Test void deleteNotesMatchesBothFormsForTheUser() {
+        repo.deleteNotes(user, List.of(topic, other));
+        ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
+        verify(notes).deleteMany(f.capture());
+        BsonDocument filter = bson(f.getValue());
+        assertEquals(user, filter.getObjectId("userId").getValue());
+        assertBothForms(filter, "topicId", topic, other);
+        verifyNoInteractions(coll);
+    }
+
+    @Test void pullSharedTopicsScopesBySharer() {
+        repo.pullSharedTopics(user, List.of(topic));
+        ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
+        ArgumentCaptor<Bson> u = ArgumentCaptor.forClass(Bson.class);
+        verify(shared).updateMany(f.capture(), u.capture());
+        assertEquals(user, bson(f.getValue()).getObjectId("sharedBy").getValue());
+        assertObjectIds(bson(f.getValue()), "topicIds", topic);
+        assertEquals(1, bson(u.getValue()).getDocument("$pullAll").getArray("topicIds").size());
+    }
+
+    @Test void deleteManyScopesByUser() {
+        when(coll.deleteMany(any(Bson.class))).thenReturn(DeleteResult.acknowledged(2));
+        assertEquals(2, repo.deleteMany(user, List.of(topic, other)));
+        ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
+        verify(coll).deleteMany(f.capture());
+        assertEquals(user, bson(f.getValue()).getObjectId("userId").getValue());
+        assertObjectIds(bson(f.getValue()), "_id", topic, other);
     }
 
     @Test void deleteScopesByUser() {

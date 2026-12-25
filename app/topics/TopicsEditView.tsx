@@ -18,7 +18,7 @@ import {
   type Subject,
 } from "../actions";
 import ShareTopicsModal from "../components/ShareTopicsModal";
-import { buildTree, countBySubject, filterTopics, getTopicSubject } from "@/lib/topics/tree";
+import { buildTree, countBySubject, filterTopics, getDescendantIds, getTopicSubject } from "@/lib/topics/tree";
 import { computeTopicStats } from "@/lib/topics/stats";
 import { readNavCollapsed, writeNavCollapsed } from "@/lib/topics/prefs";
 import TopicsHeader from "./components/TopicsHeader";
@@ -118,6 +118,9 @@ export default function TopicsEditView({
     : false;
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
+  // Read after awaits, where `selectedTopic` from the closure may be out of date.
+  const openIdRef = useRef<string | undefined>(undefined);
+  openIdRef.current = selectedTopic?._id;
 
   // The collapsed preference is browser-local; read it after mount to avoid a hydration mismatch.
   useEffect(() => {
@@ -322,12 +325,18 @@ export default function TopicsEditView({
   };
 
   const handleDelete = async (topicId: string) => {
-    if (!confirm("Are you sure you want to delete this topic?")) return;
+    const descendants = getDescendantIds(topicId, topics);
+    const count = descendants.size;
+    const target = count
+      ? `this topic and its ${count} ${count === 1 ? "subtopic" : "subtopics"}? Notes attached to them`
+      : "this topic? Notes attached to it";
+    if (!confirm(`Delete ${target} will also be deleted. This cannot be undone.`)) return;
     clearMessages();
     const result = await deleteTopic(topicId);
     if (result.success) {
       setSuccess("Topic deleted successfully!");
-      if (selectedTopic?._id === topicId) {
+      const openId = openIdRef.current;
+      if (openId && (openId === topicId || descendants.has(openId))) {
         setSelectedTopic(null);
         setFormData(EMPTY_FORM);
       }

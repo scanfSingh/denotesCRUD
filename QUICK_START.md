@@ -94,6 +94,19 @@ After the first admin exists, grant further admins from the admin console; `ADMI
 
 Server-only env vars, off by default (names only; see FEATURE_FLAGS.md "Server-only backend switches" and the "Deploy on AWS" section of `backend/README.md` (deployed to AWS via GitHub Actions; see `infra/README.md`)): `JAVA_API_ENABLED` (master), `JAVA_API_TOPICS`, `JAVA_API_NOTES`, `JAVA_API_DAILY_PRACTICE`, `JAVA_API_SUBJECTS`, `JAVA_API_TASKS`, `JAVA_API_TOPIC_LINKS`, `JAVA_API_URL`, `JAVA_API_SECRET`, `JAVA_API_TIMEOUT_MS`. Without them the app uses MongoDB directly.
 
+## Deleting topics
+
+Deleting a topic also deletes all its subtopics (any depth) and the notes attached to any of them, and removes them from topic links and shares. This cannot be undone. With `JAVA_API_TOPICS` on, deploy the Java build with this behaviour; an older build deletes only the one topic.
+
+Earlier deletes may have left orphaned data. To list it (read-only, ids only; uses `MONGODB_URI` from `.env.local`):
+
+```bash
+npm run topics:orphans                      # all users
+npm run topics:orphans -- --user <userId>   # one user
+```
+
+Removing anything it lists is not automated and needs the owner's approval.
+
 ## AI usage limits
 
 Paid-AI features are limited per user per UTC day. Defaults can be overridden with server-side env vars (optional):

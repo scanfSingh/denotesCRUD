@@ -1,0 +1,27 @@
+# Test Plan: delete-topic-cascade
+
+## Coverage Map
+| # | Acceptance criterion | Behaviour to assert | Test file | Mocks needed |
+| - | -------------------- | ------------------- | --------- | ------------ |
+| 1 | A>B>C all removed (string parents) | with mocked `find` returning B for [A] then C for [B] then none, `topics.deleteMany` is called with `_id.$in` = A,B,C and the user id | app/__tests__/actions.deleteTopic-tombstone.test.ts (or new actions.deleteTopic-cascade.test.ts); backend MongoTopicRepositoryTest + TopicControllerTest (same scenario) | mongodb (collection mocks), `@/lib/auth`, `@/lib/rag/ingest`, `next/cache` |
+| 2 | Legacy ObjectId parents matched | child lookup filter `parentTopicId.$in` contains both the string and the ObjectId form of each frontier id (Java: BSON captured with `bson()` helper asserts both `isString` and `isObjectId` members) | lib/topics/__tests__/cascade.test.ts; MongoTopicRepositoryTest | none / Mockito collection |
+| 3 | Siblings and other users untouched | every captured filter (find, updateMany, deleteMany on topics, notes, sharedTopics) includes `userId` equal to the session user (shares use `sharedBy`); delete ids exclude siblings | actions.deleteTopic-cascade.test.ts; MongoTopicRepositoryTest | mongodb, Mockito |
+| 4 | Cycle terminates | find returns A for [B] and B for [A]; walk ends, `deleteMany` ids = {A,B}, find called a bounded number of times | lib/topics/__tests__/cascade.test.ts; TopicControllerTest | none / Mockito repo |
+| 5 | Notes removed (string and ObjectId topicId) | `notes.deleteMany` filter has `userId` and `topicId.$in` with string and ObjectId forms of all deleted ids; not called with empty ids | actions.deleteTopic-cascade.test.ts; MongoTopicRepositoryTest | mongodb, Mockito |
+| 6 | linkedTopics cleaned | `topics.updateMany` with `$pull: {linkedTopics: {$in: ids}}` scoped by user, called before `deleteMany` | actions.deleteTopic-cascade.test.ts; MongoTopicRepositoryTest | mongodb, Mockito |
+| 7 | sharedTopics cleaned | `sharedTopics.updateMany({sharedBy: user, topicIds:{$in: ids}}, $pull)` | actions.deleteTopic-cascade.test.ts; MongoTopicRepositoryTest | mongodb, Mockito |
+| 8 | Missing/foreign root -> not found, no writes | `findOne` null -> `{success:false,error:"Topic not found"}`; no updateMany/deleteMany/notes calls and no reindex; Java 404 and `verify(repo, never())` on cascade methods | actions.deleteTopic-tombstone.test.ts (update the "not found" case); TopicControllerTest | mongodb, Mockito |
+| 9 | CV tombstones for whole subtree | subtree with 2 CV topics -> `addDismissedCvKey` called for both keys with the session user; tombstone rejection logs once and still returns success; Java-mode uses `cvKeys`, falling back to `source/cvKey` | actions.deleteTopic-tombstone.test.ts; app/__tests__/topic-actions.java.test.ts; TopicControllerTest (JSON has `cvKeys`) | mongodb, `@/lib/jobReady/stateStore`, `fetch` |
+| 10 | Revalidate + reindex once; Java has none | after success `revalidatePath("/topics")` and `scheduleUserContentReindex(UID)` once each; failure path neither; Java sources contain no `revalidate`/reindex (existing grep guard stays green) | actions.deleteTopic-tombstone.test.ts; topic-actions.java.test.ts | `next/cache`, `@/lib/rag/ingest` |
+| 11 | Confirm text and selection clearing | confirm message contains the descendant count (e.g. "2 subtopics"); cancel -> `deleteTopic` not called; deleting an ancestor of the open topic clears the editor | app/topics/__tests__/TopicsEditView.test.tsx | `@/app/actions` mock, `window.confirm` |
+| 12 | Java response contract | plain topic -> `{}`; CV root -> `source`,`cvKey`, `cvKeys:[...]`; 404 body `{error:"Topic not found"}`; order of repo calls verified with `inOrder` | TopicControllerTest | `@MockitoBean TopicRepository` |
+| 13 | Old pins replaced | `cascadeFiltersPinned` and the "Parity quirk pinned" assertion no longer exist; replacement asserts `parentTopicId` filter is NOT ObjectId-only; reviewer greps for `Parity quirk` / `no-op today` | MongoTopicRepositoryTest (review by grep) | none |
+| 14 | Orphan report is read-only and correct | `findOrphans` returns topics with missing parent (string or ObjectId form), notes with missing topic, shared ids with no topic, grouped per user, ids only; a source scan of the script finds none of `insert`, `update`, `delete`, `drop`, `bulkWrite`, `$set`, `$unset` (case-insensitive on call names) | scripts/__tests__/report-orphan-topics.test.ts | none (pure function, fs read) |
+| 15 | No new env/flags | `lib/featureFlags.ts` unchanged; no new `process.env.*` name in changed files other than `MONGODB_URI` in the script (git diff check) | reviewer diff inspection | none |
+
+## Notes
+- Criterion 15 and the "no write ops" half of 14 beyond the string scan are verified by diff inspection by the reviewer.
+- Parity between Jest and JUnit is by mirrored scenarios (1, 2, 4, 5, 8, 9); there are no shared JSON vectors for topics. If the developer prefers, a shared vector file under `backend/src/test/resources/vectors/` is optional, not required.
+- The visual rendering of the tree after deletion is not unit-tested beyond the selection-clear assertion.
+- Jest server-action tests use `/** @jest-environment node */` where existing sibling tests do; use dummy secrets only; never hit real Mongo, Upstash or the Java service.
+- Commands run by the reviewer: `./gradlew test` (in `backend/`), `npm test`, `npx tsc --noEmit`, `npm run build`.
