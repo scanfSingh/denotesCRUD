@@ -4,10 +4,11 @@ import static com.denotes.api.common.Ids.oid;
 
 import com.denotes.api.error.ApiException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 public class TopicService {
 
     static final int MAX_DESCRIPTION_BYTES = 1024 * 1024;
+    static final int MAX_SUBTREE = 10_000;
     private final TopicRepository repo;
 
     public TopicService(TopicRepository repo) {
@@ -63,24 +65,61 @@ public class TopicService {
         }
     }
 
-    /** Cascade then delete. Returns {source, cvKey} of the removed topic when it was CV-generated. */
-    public Map<String, String> delete(String userId, String id) {
+    /**
+     * Deletes the topic, every descendant and what depends on them. Same order as the Next.js action:
+     * dependents go first so a partial failure leaves the topic in place to be deleted again.
+     * Returns {source, cvKey} when the root was CV-generated, and cvKeys for every CV topic removed.
+     */
+    public Map<String, Object> delete(String userId, String id) {
         ObjectId uid = oid(userId);
         ObjectId tid = oid(id);
-        Optional<Document> existing = repo.findById(uid, tid);
-        repo.pullLinkedTopic(uid, tid);
-        repo.unsetParentReferences(uid, tid);
-        if (!repo.delete(uid, tid)) {
+        Document root = repo.findById(uid, tid).orElseThrow(TopicService::notFound);
+        Map<ObjectId, Document> subtree = subtree(uid, tid, root);
+        List<ObjectId> ids = List.copyOf(subtree.keySet());
+
+        repo.pullLinkedTopics(uid, ids);
+        repo.deleteNotes(uid, ids);
+        repo.pullSharedTopics(uid, ids);
+        if (repo.deleteMany(uid, ids) == 0) {
             throw notFound();
         }
-        Map<String, String> out = new LinkedHashMap<>();
-        existing.ifPresent(d -> {
-            if ("cv".equals(d.get("source")) && d.get("cvKey") instanceof String k && !k.isEmpty()) {
-                out.put("source", "cv");
-                out.put("cvKey", k);
-            }
-        });
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        String rootKey = cvKey(root);
+        if (rootKey != null) {
+            out.put("source", "cv");
+            out.put("cvKey", rootKey);
+        }
+        List<String> keys = subtree.values().stream().map(TopicService::cvKey).filter(Objects::nonNull)
+                .distinct().toList();
+        if (!keys.isEmpty()) {
+            out.put("cvKeys", keys);
+        }
         return out;
+    }
+
+    /** Breadth-first from the root; already-seen ids are skipped so parent cycles terminate. */
+    private Map<ObjectId, Document> subtree(ObjectId userId, ObjectId rootId, Document root) {
+        Map<ObjectId, Document> seen = new LinkedHashMap<>();
+        seen.put(rootId, root);
+        List<ObjectId> frontier = List.of(rootId);
+        while (!frontier.isEmpty()) {
+            List<ObjectId> next = new ArrayList<>();
+            for (Document child : repo.findChildren(userId, frontier)) {
+                ObjectId childId = child.getObjectId("_id");
+                if (seen.putIfAbsent(childId, child) != null) continue;
+                if (seen.size() > MAX_SUBTREE) {
+                    throw new IllegalStateException("topic subtree too large");
+                }
+                next.add(childId);
+            }
+            frontier = next;
+        }
+        return seen;
+    }
+
+    private static String cvKey(Document d) {
+        return "cv".equals(d.get("source")) && d.get("cvKey") instanceof String k && !k.isEmpty() ? k : null;
     }
 
     private static String requireTitle(TopicRequest req) {

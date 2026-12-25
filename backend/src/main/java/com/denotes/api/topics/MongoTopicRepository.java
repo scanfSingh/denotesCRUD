@@ -2,9 +2,11 @@ package com.denotes.api.topics;
 
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Filters.in;
 
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
 import com.mongodb.client.model.Updates;
 import java.util.ArrayList;
@@ -22,6 +24,8 @@ import org.springframework.stereotype.Repository;
 public class MongoTopicRepository implements TopicRepository {
 
     static final String COLLECTION = "topics";
+    static final String NOTES = "notes";
+    static final String SHARED_TOPICS = "sharedTopics";
     private final MongoDatabase db;
 
     public MongoTopicRepository(MongoDatabase db) {
@@ -66,15 +70,39 @@ public class MongoTopicRepository implements TopicRepository {
     }
 
     @Override
-    public void pullLinkedTopic(ObjectId userId, ObjectId id) {
-        topics().updateMany(and(eq("userId", userId), eq("linkedTopics", id)), Updates.pull("linkedTopics", id));
+    public List<Document> findChildren(ObjectId userId, List<ObjectId> parentIds) {
+        return topics().find(and(eq("userId", userId), in("parentTopicId", idForms(parentIds))))
+                .projection(Projections.include("source", "cvKey"))
+                .into(new ArrayList<>());
     }
 
     @Override
-    public void unsetParentReferences(ObjectId userId, ObjectId id) {
-        // Parity with the Next.js app: parentTopicId is stored as a string but matched as an ObjectId,
-        // so this is a no-op today. Deliberately not fixed in this change; do not "correct" it silently.
-        topics().updateMany(and(eq("userId", userId), eq("parentTopicId", id)), Updates.unset("parentTopicId"));
+    public void pullLinkedTopics(ObjectId userId, List<ObjectId> ids) {
+        topics().updateMany(and(eq("userId", userId), in("linkedTopics", ids)), Updates.pullAll("linkedTopics", ids));
+    }
+
+    @Override
+    public void deleteNotes(ObjectId userId, List<ObjectId> ids) {
+        db.getCollection(NOTES).deleteMany(and(eq("userId", userId), in("topicId", idForms(ids))));
+    }
+
+    @Override
+    public void pullSharedTopics(ObjectId userId, List<ObjectId> ids) {
+        db.getCollection(SHARED_TOPICS)
+                .updateMany(and(eq("sharedBy", userId), in("topicIds", ids)), Updates.pullAll("topicIds", ids));
+    }
+
+    @Override
+    public long deleteMany(ObjectId userId, List<ObjectId> ids) {
+        return topics().deleteMany(and(eq("userId", userId), in("_id", ids))).getDeletedCount();
+    }
+
+    /** parentTopicId and notes.topicId are stored as strings; legacy documents may hold ObjectIds. */
+    private static List<Object> idForms(List<ObjectId> ids) {
+        List<Object> forms = new ArrayList<>(ids.size() * 2);
+        ids.forEach(id -> forms.add(id.toHexString()));
+        forms.addAll(ids);
+        return forms;
     }
 
     @Override

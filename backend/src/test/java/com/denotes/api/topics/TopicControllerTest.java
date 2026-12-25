@@ -117,24 +117,84 @@ class TopicControllerTest extends ApiTestBase {
         mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"\"}")).andExpect(status().isBadRequest());
     }
 
-    @Test void deleteCascadesInOrderAndReturnsCvInfo() throws Exception {
-        ObjectId u = new ObjectId(USER_ID), t = new ObjectId(TID);
-        when(repo.findById(u, t)).thenReturn(Optional.of(new Document("source", "cv").append("cvKey", "react")));
-        when(repo.delete(u, t)).thenReturn(true);
-        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("cv")).andExpect(jsonPath("$.cvKey").value("react"));
-        var order = inOrder(repo);
-        order.verify(repo).pullLinkedTopic(u, t);
-        order.verify(repo).unsetParentReferences(u, t);
-        order.verify(repo).delete(u, t);
+    private static final ObjectId U = new ObjectId(USER_ID);
+    private static final ObjectId A = new ObjectId(TID);
+    private static final ObjectId B = new ObjectId("507f1f77bcf86cd7994390b2");
+    private static final ObjectId C = new ObjectId("507f1f77bcf86cd7994390c3");
+
+    private static Document child(ObjectId id) {
+        return new Document("_id", id);
     }
 
-    @Test void deletePlainTopicReturnsEmptyObjectAndMissing404() throws Exception {
-        ObjectId u = new ObjectId(USER_ID), t = new ObjectId(TID);
-        when(repo.findById(u, t)).thenReturn(Optional.of(new Document("title", "x")));
-        when(repo.delete(u, t)).thenReturn(true);
+    @Test void deleteCascadesInOrderAndReturnsCvInfo() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A).append("source", "cv").append("cvKey", "react")));
+        when(repo.findChildren(U, List.of(A))).thenReturn(List.of());
+        when(repo.deleteMany(U, List.of(A))).thenReturn(1L);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("cv"))
+                .andExpect(jsonPath("$.cvKey").value("react")).andExpect(jsonPath("$.cvKeys[0]").value("react"));
+        var order = inOrder(repo);
+        order.verify(repo).findById(U, A);
+        order.verify(repo).findChildren(U, List.of(A));
+        order.verify(repo).pullLinkedTopics(U, List.of(A));
+        order.verify(repo).deleteNotes(U, List.of(A));
+        order.verify(repo).pullSharedTopics(U, List.of(A));
+        order.verify(repo).deleteMany(U, List.of(A));
+    }
+
+    @Test void deleteRemovesWholeSubtreeAndReturnsEveryCvKey() throws Exception {
+        List<ObjectId> all = List.of(A, B, C);
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A)));
+        when(repo.findChildren(U, List.of(A))).thenReturn(List.of(child(B).append("source", "cv").append("cvKey", "go")));
+        when(repo.findChildren(U, List.of(B))).thenReturn(List.of(child(C).append("source", "cv").append("cvKey", "sql")));
+        when(repo.findChildren(U, List.of(C))).thenReturn(List.of());
+        when(repo.deleteMany(U, all)).thenReturn(3L);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.source").doesNotExist())
+                .andExpect(jsonPath("$.cvKey").doesNotExist())
+                .andExpect(jsonPath("$.cvKeys", org.hamcrest.Matchers.contains("go", "sql")));
+        verify(repo).pullLinkedTopics(U, all);
+        verify(repo).deleteNotes(U, all);
+        verify(repo).pullSharedTopics(U, all);
+        verify(repo).deleteMany(U, all);
+    }
+
+    @Test void deleteTerminatesOnParentCycle() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A)));
+        when(repo.findChildren(U, List.of(A))).thenReturn(List.of(child(B)));
+        when(repo.findChildren(U, List.of(B))).thenReturn(List.of(child(A)));
+        when(repo.deleteMany(U, List.of(A, B))).thenReturn(2L);
         mvc.perform(auth(delete("/api/v1/topics/" + TID))).andExpect(status().isOk()).andExpect(content().json("{}"));
-        when(repo.delete(u, t)).thenReturn(false);
+        verify(repo, times(2)).findChildren(any(), any());
+        verify(repo).deleteMany(U, List.of(A, B));
+    }
+
+    @Test void deleteOversizedSubtreeFailsWithoutWriting() throws Exception {
+        List<Document> many = java.util.stream.Stream.generate(() -> child(new ObjectId()))
+                .limit(TopicService.MAX_SUBTREE).toList();
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A)));
+        when(repo.findChildren(U, List.of(A))).thenReturn(many);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID))).andExpect(status().isInternalServerError());
+        verify(repo, never()).deleteMany(any(), any());
+        verify(repo, never()).deleteNotes(any(), any());
+    }
+
+    @Test void deleteMissingTopicIs404AndWritesNothing() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.empty());
+        mvc.perform(auth(delete("/api/v1/topics/" + TID)))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
+        verify(repo, never()).findChildren(any(), any());
+        verify(repo, never()).pullLinkedTopics(any(), any());
+        verify(repo, never()).deleteNotes(any(), any());
+        verify(repo, never()).pullSharedTopics(any(), any());
+        verify(repo, never()).deleteMany(any(), any());
+    }
+
+    @Test void deletePlainTopicReturnsEmptyObjectAndRaced404() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A).append("title", "x")));
+        when(repo.deleteMany(U, List.of(A))).thenReturn(1L);
+        mvc.perform(auth(delete("/api/v1/topics/" + TID))).andExpect(status().isOk()).andExpect(content().json("{}"));
+        when(repo.deleteMany(U, List.of(A))).thenReturn(0L);
         mvc.perform(auth(delete("/api/v1/topics/" + TID)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
     }

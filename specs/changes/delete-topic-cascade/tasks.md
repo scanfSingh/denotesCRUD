@@ -3,11 +3,11 @@
 ## Implementation Checklist
 - [x] Add `lib/topics/cascade.ts` with `idForms`, `collectSubtree` (BFS, visited set, cap) and its unit tests `lib/topics/__tests__/cascade.test.ts`
 - [x] Extend `javaDeleteTopic` return type with optional `cvKeys` in `lib/javaApi/topicsClient.ts` and update `topicsClient.test.ts`
-- [ ] Java: update `TopicRepository` interface (findChildren, pullLinkedTopics, deleteNotes, pullSharedTopics, deleteMany; remove `unsetParentReferences`)
-- [ ] Java: implement the new methods in `MongoTopicRepository` (string + ObjectId matching, `userId` on every filter, remove the "quirk" comment)
-- [ ] Java: rewrite `TopicService.delete` (existence check first, BFS with visited set and cap, cascade order, `cvKeys`)
-- [ ] Java: confirm `TopicController` serialises `cvKeys`; adjust if it copies only `source`/`cvKey`
-- [ ] Java: replace `cascadeFiltersPinned` and update `deleteCascadesInOrderAndReturnsCvInfo`; add new cascade tests in `MongoTopicRepositoryTest` / `TopicControllerTest`
+- [x] Java: update `TopicRepository` interface (findChildren, pullLinkedTopics, deleteNotes, pullSharedTopics, deleteMany; remove `unsetParentReferences`)
+- [x] Java: implement the new methods in `MongoTopicRepository` (string + ObjectId matching, `userId` on every filter, remove the "quirk" comment)
+- [x] Java: rewrite `TopicService.delete` (existence check first, BFS with visited set and cap, cascade order, `cvKeys`)
+- [x] Java: confirm `TopicController` serialises `cvKeys`; adjust if it copies only `source`/`cvKey`
+- [x] Java: replace `cascadeFiltersPinned` and update `deleteCascadesInOrderAndReturnsCvInfo`; add new cascade tests in `MongoTopicRepositoryTest` / `TopicControllerTest`
 - [ ] Next: rewrite the Mongo path of `deleteTopic` in `app/actions.ts`; Java path tombstones from `cvKeys`
 - [ ] Update `app/__tests__/actions.deleteTopic-tombstone.test.ts` and `app/__tests__/topic-actions.java.test.ts`
 - [ ] UI: update `TopicsEditView.handleDelete` (confirm text with descendant count, clear selection for subtree) and its tests

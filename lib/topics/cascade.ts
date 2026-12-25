@@ -39,5 +39,5 @@ export async function collectSubtree<T extends { _id: unknown }>(
     }
     frontier = next;
   }
-  return { ids: [...seen], descendants };
+  return { ids: Array.from(seen), descendants };
 }
