@@ -6,9 +6,9 @@
 - [x] Match both `subjectId` forms in the empty-subject count; update the doc comment
 - [x] Add `countUneditedCvCleanup` (read-only)
 - [x] Add the `getCvCleanupCounts` server action
-- [ ] Show the warning and counts in `CvSection`
-- [ ] Update and extend the three test files per test.md
-- [ ] Update the "Unedited topics" bullet in `MOCK_INTERVIEW_SETUP.md`: subtopics and their notes are deleted, kept CV topics and their subtrees are preserved, notes on removed CV topics are kept
+- [x] Show the warning and counts in `CvSection`
+- [x] Update and extend the three test files per test.md
+- [x] Update the "Unedited topics" bullet in `MOCK_INTERVIEW_SETUP.md`: subtopics and their notes are deleted, kept CV topics and their subtrees are preserved, notes on removed CV topics are kept
 
 ## Notes
 - Do not call `dismissCvKeys` or `addDismissedCvKey`.

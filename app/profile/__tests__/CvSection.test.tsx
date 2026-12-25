@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import CvSection from "../CvSection";
 import {
   deleteMyCv,
+  getCvCleanupCounts,
   getJobReadyState,
   restoreCvPrompt,
   restoreSkippedCvTopics,
@@ -14,6 +15,7 @@ jest.mock("@/app/components/FeatureFlagsProvider", () => ({ useFeatureFlags: () 
 jest.mock("@/app/job-ready-actions", () => ({
   getJobReadyState: jest.fn(),
   deleteMyCv: jest.fn(),
+  getCvCleanupCounts: jest.fn(),
   restoreCvPrompt: jest.fn(),
   restoreSkippedCvTopics: jest.fn(),
   setInterviewFeedbackAppend: jest.fn(),
@@ -23,6 +25,7 @@ jest.mock("@/app/components/home/useCvUpload", () => ({ useCvUpload: (...a: unkn
 
 const getState = getJobReadyState as jest.Mock;
 const del = deleteMyCv as jest.Mock;
+const getCounts = getCvCleanupCounts as jest.Mock;
 const restorePrompt = restoreCvPrompt as jest.Mock;
 const restoreSkipped = restoreSkippedCvTopics as jest.Mock;
 const setAppend = setInterviewFeedbackAppend as jest.Mock;
@@ -51,6 +54,7 @@ beforeEach(() => {
   restorePrompt.mockResolvedValue({ success: true });
   restoreSkipped.mockResolvedValue({ success: true, cleared: 2 });
   setAppend.mockResolvedValue({ success: true });
+  getCounts.mockResolvedValue({ success: true, topics: 3, subtopics: 2, notes: 4 });
 });
 
 async function renderLoaded(view: JobReadyView = base) {
@@ -148,6 +152,54 @@ describe("delete dialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("status")).toHaveTextContent("3 topics removed, 2 kept");
     expect(screen.getByRole("status")).toHaveTextContent("4 past interviews");
+  });
+
+  const chooseDelete = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Delete topics I haven't edited"));
+    });
+  };
+  const GENERIC = "Subtopics under them, and those subtopics' notes, are deleted too. This cannot be undone.";
+
+  it("warns with counts only while the delete choice is selected", async () => {
+    const dialog = await openDialog();
+    expect(dialog).not.toHaveTextContent(/cannot be undone/);
+    expect(getCounts).not.toHaveBeenCalled();
+    await chooseDelete();
+    expect(dialog).toHaveTextContent("Also deletes 2 subtopics under them and 4 notes on those subtopics. This cannot be undone.");
+    expect(dialog).toHaveTextContent("Topics you edited from your CV are kept, with everything under them. Notes directly on the removed topics are kept.");
+    fireEvent.click(screen.getByLabelText("Keep all generated topics"));
+    expect(dialog).not.toHaveTextContent(/cannot be undone/);
+  });
+
+  it("uses singular forms and shows zeros as numbers", async () => {
+    getCounts.mockResolvedValue({ success: true, topics: 1, subtopics: 1, notes: 0 });
+    const dialog = await openDialog();
+    await chooseDelete();
+    expect(dialog).toHaveTextContent("Also deletes 1 subtopic under them and 0 notes on those subtopics.");
+  });
+
+  it("refetches on each selection without showing old numbers", async () => {
+    const dialog = await openDialog();
+    await chooseDelete();
+    fireEvent.click(screen.getByLabelText("Keep all generated topics"));
+    getCounts.mockReturnValue(new Promise(() => {}));
+    await chooseDelete();
+    expect(getCounts).toHaveBeenCalledTimes(2);
+    expect(dialog).toHaveTextContent(GENERIC);
+    expect(dialog).not.toHaveTextContent(/Also deletes/);
+    expect(within(dialog).getByRole("button", { name: "Delete CV" })).toBeEnabled();
+  });
+
+  it.each([
+    ["is refused", () => getCounts.mockResolvedValue({ success: false, error: "x" })],
+    ["rejects", () => getCounts.mockRejectedValue(new Error("offline"))],
+  ])("warns without numbers when the count request %s", async (_name, arrange) => {
+    arrange();
+    const dialog = await openDialog();
+    await chooseDelete();
+    expect(dialog).toHaveTextContent(GENERIC);
+    expect(dialog).not.toHaveTextContent(/Also deletes/);
   });
 
   it("Cancel closes without calling the action", async () => {
