@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 57 in the 14 `app/*-actions.ts` files) and 17 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 78 actions and 16 route files that are candidates, plus the Auth.js route that stays.
+Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 58 in the 14 `app/*-actions.ts` files) and 17 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 79 actions and 16 route files that are candidates, plus the Auth.js route that stays.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -57,7 +57,7 @@ Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 5
 | getAdminStats | S3 |
 | setUserAdmin | S3 |
 
-### 1.2 Other action files (57)
+### 1.2 Other action files (58)
 | File | Actions | Slice |
 | --- | --- | --- |
 | `app/feature-flags-actions.ts` (4) | getFeatureFlagDashboard, setFeatureFlagOverride, clearFeatureFlagOverride, getAllFeatureFlags | S3 |
@@ -71,11 +71,11 @@ Counted from the source: 102 exported server actions (45 in `app/actions.ts` + 5
 | `app/interview-learning-plan-actions.ts` (3) | getMyLearningPlan, generateMyLearningPlan, setLearningPlanItemDone | S5 |
 | `app/interview-actions.ts` (7) | submitInterviewAnswer, retryInterviewAnswer, endInterviewEarly, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights | S6 |
 | `app/interview-progress-actions.ts` (2) | getMyInterviewProgress, getMyRevisionTip | S6 |
-| `app/job-ready-actions.ts` (7) | getJobReadyState, dismissCvPrompt, restoreCvPrompt, deleteMyCv, restoreSkippedCvTopics, getReadinessSummary, setInterviewFeedbackAppend | S7 |
+| `app/job-ready-actions.ts` (8) | getJobReadyState, dismissCvPrompt, restoreCvPrompt, deleteMyCv, restoreSkippedCvTopics, getReadinessSummary, setInterviewFeedbackAppend, getCvCleanupCounts | S7 |
 | `app/rag-actions.ts` (5) | getRagAdminStats, adminIngestRagUrls, adminResetRagKnowledgeBase, getMyRagStats, syncMyNotesToRag | S9 |
 | `app/home-actions.ts` (1) | getHomeDashboard | S11 |
 
-Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 7 + 5 + 1 = 102.
+Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 8 + 5 + 1 = 103.
 
 ### 1.3 Route files (17)
 | Route | Methods | Slice |
@@ -170,7 +170,7 @@ Order rationale: pure data first (cheap, the pattern is proven), then admin/ops 
 - Stays in Next: `kokoroWorker.ts` and all client-side video/voice (browser only); setup prefill (`setupPrefill.ts`, UI state); `revalidatePath`.
 
 ### S7. Job-ready and CV
-- Actions: getJobReadyState, dismissCvPrompt, restoreCvPrompt, deleteMyCv, restoreSkippedCvTopics, getReadinessSummary, setInterviewFeedbackAppend (7 actions).
+- Actions: getJobReadyState, dismissCvPrompt, restoreCvPrompt, deleteMyCv, restoreSkippedCvTopics, getReadinessSummary, setInterviewFeedbackAppend, getCvCleanupCounts (8 actions).
 - Routes: `/api/job-ready/cv` (POST, 60 s, upload + parse + extract topics), `/api/job-ready/cv/generate` (POST, 60 s, LLM study-content generation).
 - Collections: `jobReadyState`, `topics`, `subjects` (CV topics, `source:"cv"`, `cvKey`), `userResumes`, `interviewSessions` (read), `analyticsEvents`, `ai_usage`, `ai_spend`.
 - External services: Gemini/Groq; resume parsing library.

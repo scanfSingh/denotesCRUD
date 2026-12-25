@@ -39,6 +39,7 @@ Dependents go first so a failed run can be repeated. The empty-subject check bec
 | app/__tests__/job-ready-actions.test.ts | modify | Cover `getCvCleanupCounts`; add it to the store mock |
 | app/profile/__tests__/CvSection.test.tsx | modify | Add `getCvCleanupCounts` to the action mock; test the copy |
 | MOCK_INTERVIEW_SETUP.md | modify | "Unedited topics" bullet |
+| specs/changes/java-common-flag/roadmap.md | modify | List `getCvCleanupCounts` (slice S7) and update the action counts |
 
 ## Data Model
 No schema change. Writes: `topics` (descendants and unedited CV docs deleted, `parentTopicId` unset on some kept CV topics, `linkedTopics` pulled), `notes` (set to `topicId: null` or deleted), `sharedTopics.topicIds` pulled, `subjects` possibly deleted.
