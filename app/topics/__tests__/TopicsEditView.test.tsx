@@ -223,10 +223,54 @@ describe("TopicsEditView", () => {
     openTopic("Root A");
     await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
     openInfo();
+    a.getTopic.mockResolvedValue(null); // the topic no longer exists
     fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
     await screen.findByText("Topic deleted successfully!");
-    expect(window.confirm).toHaveBeenCalledWith("Are you sure you want to delete this topic?");
+    expect(window.confirm).toHaveBeenCalledWith(
+      "Delete this topic and its 1 subtopic? Notes attached to them will also be deleted. This cannot be undone."
+    );
     expect(a.deleteTopic).toHaveBeenCalledWith("t1");
+    await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
+  });
+
+  it("counts subtopics at every depth in the delete confirmation", async () => {
+    a.getTopics.mockResolvedValue([...topics, { _id: "t4", title: "Grandchild D", linkedTopics: [], parentTopicId: "t2" }]);
+    (window.confirm as jest.Mock).mockReturnValue(false);
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    openInfo();
+    fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("its 2 subtopics?"));
+    expect(a.deleteTopic).not.toHaveBeenCalled();
+  });
+
+  it("does not mention subtopics when there are none", async () => {
+    (window.confirm as jest.Mock).mockReturnValue(false);
+    await renderLoaded();
+    openTopic("Loose C");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Loose C"));
+    openInfo();
+    fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
+    expect(window.confirm).toHaveBeenCalledWith(
+      "Delete this topic? Notes attached to it will also be deleted. This cannot be undone."
+    );
+  });
+
+  it("clears the editor when a subtopic of the deleted topic was opened while deleting", async () => {
+    let finish: (r: { success: boolean }) => void = () => {};
+    a.deleteTopic.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    openInfo();
+    fireEvent.click(screen.getByRole("button", { name: "Delete topic" }));
+    openTopic("Child B");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Child B"));
+    a.getTopic.mockResolvedValue(null); // the whole subtree no longer exists
+    finish({ success: true });
+    await screen.findByText("Topic deleted successfully!");
+    await waitFor(() => expect(screen.queryByLabelText("Title")).toBeNull());
   });
 
   it("does not delete when the confirmation is declined", async () => {
