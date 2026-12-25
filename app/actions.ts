@@ -12,6 +12,7 @@ import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
+import { collectSubtree, idForms } from "@/lib/topics/cascade";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
@@ -1168,6 +1169,18 @@ export async function updateTopic(topicId: string, formData: FormData) {
   }
 }
 
+/** Best effort: a failed tombstone write is logged and never fails the delete. */
+async function dismissCvKeys(userId: string, keys: unknown[]) {
+  const unique = new Set(keys.filter((k): k is string => typeof k === "string" && k !== ""));
+  for (const key of Array.from(unique)) {
+    try {
+      await addDismissedCvKey(userId, key);
+    } catch (tombstoneError) {
+      logError("action/deleteTopic", tombstoneError, { userId, step: "tombstone" });
+    }
+  }
+}
+
 // DELETE - Delete a topic
 export async function deleteTopic(topicId: string) {
   let logUserId: string | null = null;
@@ -1181,13 +1194,9 @@ export async function deleteTopic(topicId: string) {
     if (isJavaTopicsEnabled()) {
       try {
         const removed = await javaDeleteTopic(userId, topicId);
-        if (removed.source === "cv" && typeof removed.cvKey === "string" && removed.cvKey) {
-          try {
-            await addDismissedCvKey(userId, removed.cvKey);
-          } catch (tombstoneError) {
-            logError("action/deleteTopic", tombstoneError, { userId, step: "tombstone" });
-          }
-        }
+        // A Java build without the cascade sends only source/cvKey.
+        const cvKeys = removed.cvKeys ?? (removed.source === "cv" ? [removed.cvKey] : []);
+        await dismissCvKeys(userId, cvKeys);
         revalidatePath("/topics");
         scheduleUserContentReindex(userId);
         return { success: true };
@@ -1204,48 +1213,51 @@ export async function deleteTopic(topicId: string) {
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("topics");
+    const owner = new ObjectId(userId);
+    const rootId = new ObjectId(topicId);
 
-    // CV-generated topics leave a tombstone so re-uploading a CV does not
-    // bring them back. Read before deleting; never block the delete on it.
-    const existing = await collection.findOne(
-      { _id: new ObjectId(topicId), userId: new ObjectId(userId) },
+    // Nothing is written unless the topic exists and belongs to this user.
+    const root = await collection.findOne(
+      { _id: rootId, userId: owner },
       { projection: { source: 1, cvKey: 1 } }
     );
+    if (!root) {
+      return { success: false, error: "Topic not found" };
+    }
 
-    // Remove topic from linkedTopics arrays of other topics owned by the same user
+    const { ids, descendants } = await collectSubtree(
+      (parentIds) =>
+        collection
+          .find(
+            { userId: owner, parentTopicId: { $in: idForms(parentIds) } } as any,
+            { projection: { source: 1, cvKey: 1 } }
+          )
+          .toArray(),
+      rootId.toString()
+    );
+    const objectIds = ids.map((id) => new ObjectId(id));
+
+    // Dependents go first: a partial failure leaves the topic in place to be deleted again.
     await collection.updateMany(
-      {
-        userId: new ObjectId(userId),
-        linkedTopics: new ObjectId(topicId),
-      },
-      { $pull: { linkedTopics: new ObjectId(topicId) } } as any
+      { userId: owner, linkedTopics: { $in: objectIds } },
+      { $pull: { linkedTopics: { $in: objectIds } } } as any
+    );
+    await db.collection("notes").deleteMany({ userId: owner, topicId: { $in: idForms(ids) } } as any);
+    await db.collection("sharedTopics").updateMany(
+      { sharedBy: owner, topicIds: { $in: objectIds } },
+      { $pull: { topicIds: { $in: objectIds } } } as any
     );
 
-    // Remove parentTopicId references for topics owned by the same user
-    await collection.updateMany(
-      {
-        userId: new ObjectId(userId),
-        parentTopicId: new ObjectId(topicId),
-      },
-      { $unset: { parentTopicId: "" } }
-    );
-
-    const result = await collection.deleteOne({
-      _id: new ObjectId(topicId),
-      userId: new ObjectId(userId),
-    });
-
+    const result = await collection.deleteMany({ userId: owner, _id: { $in: objectIds } });
     if (result.deletedCount === 0) {
       return { success: false, error: "Topic not found" };
     }
 
-    if (existing?.source === "cv" && typeof existing.cvKey === "string" && existing.cvKey) {
-      try {
-        await addDismissedCvKey(userId, existing.cvKey);
-      } catch (tombstoneError) {
-        logError("action/deleteTopic", tombstoneError, { userId, step: "tombstone" });
-      }
-    }
+    // CV-generated topics leave a tombstone so re-uploading a CV does not bring them back.
+    await dismissCvKeys(
+      userId,
+      [root, ...descendants].map((t) => (t.source === "cv" ? t.cvKey : undefined))
+    );
 
     revalidatePath("/topics");
     scheduleUserContentReindex(userId);

@@ -8,8 +8,8 @@
 - [x] Java: rewrite `TopicService.delete` (existence check first, BFS with visited set and cap, cascade order, `cvKeys`)
 - [x] Java: confirm `TopicController` serialises `cvKeys`; adjust if it copies only `source`/`cvKey`
 - [x] Java: replace `cascadeFiltersPinned` and update `deleteCascadesInOrderAndReturnsCvInfo`; add new cascade tests in `MongoTopicRepositoryTest` / `TopicControllerTest`
-- [ ] Next: rewrite the Mongo path of `deleteTopic` in `app/actions.ts`; Java path tombstones from `cvKeys`
-- [ ] Update `app/__tests__/actions.deleteTopic-tombstone.test.ts` and `app/__tests__/topic-actions.java.test.ts`
+- [x] Next: rewrite the Mongo path of `deleteTopic` in `app/actions.ts`; Java path tombstones from `cvKeys`
+- [x] Update `app/__tests__/actions.deleteTopic-tombstone.test.ts` and `app/__tests__/topic-actions.java.test.ts`
 - [ ] UI: update `TopicsEditView.handleDelete` (confirm text with descendant count, clear selection for subtree) and its tests
 - [ ] Add `scripts/report-orphan-topics.js` (read-only, exported `findOrphans`) and `scripts/__tests__/report-orphan-topics.test.ts`; check `jest.config` picks up `scripts/__tests__` (adjust `testMatch`/roots only if needed)
 - [ ] Add `topics:orphans` npm script
