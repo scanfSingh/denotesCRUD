@@ -6,7 +6,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import { logError, logger } from "@/lib/logger";
 import { deleteUserResume } from "@/lib/interview/resumeStore";
 import { scrubSessionResumeCopies } from "@/lib/interview/store";
-import { deleteUneditedCvTopics, listCvTopics } from "@/lib/jobReady/cvTopicStore";
+import { countUneditedCvCleanup, deleteUneditedCvTopics, listCvTopics } from "@/lib/jobReady/cvTopicStore";
 import {
   clearDismissedCvKeys,
   clearGeneration,
@@ -67,6 +67,24 @@ export async function dismissCvPrompt() {
 
 export async function restoreCvPrompt() {
   return setPromptDismissed(false, "action/restoreCvPrompt");
+}
+
+/** What "Delete topics I haven't edited" would remove besides the CV topics. Numbers only. */
+export async function getCvCleanupCounts(): Promise<
+  { success: true; topics: number; subtopics: number; notes: number } | { success: false; error: string }
+> {
+  let logUserId: string | null = null;
+  try {
+    if (!featureFlags.jobReady.cvOnboarding) return { success: false, error: "Disabled" };
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return { success: false, error: "Unauthorized" };
+    const { topics, subtopics, notes } = await countUneditedCvCleanup(userId);
+    return { success: true, topics, subtopics, notes };
+  } catch (error) {
+    logError("action/getCvCleanupCounts", error, { userId: logUserId });
+    return { success: false, error: "Something went wrong. Please try again." };
+  }
 }
 
 export async function deleteMyCv(

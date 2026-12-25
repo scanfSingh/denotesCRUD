@@ -13,6 +13,7 @@ jest.mock("@/lib/featureFlags", () => ({
 jest.mock("@/lib/interview/resumeStore", () => ({ deleteUserResume: jest.fn() }));
 jest.mock("@/lib/interview/store", () => ({ scrubSessionResumeCopies: jest.fn() }));
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({
+  countUneditedCvCleanup: jest.fn(),
   deleteUneditedCvTopics: jest.fn(),
   listCvTopics: jest.fn(),
   listCvTopicsForMatching: jest.fn(),
@@ -39,6 +40,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import {
   deleteMyCv,
   dismissCvPrompt,
+  getCvCleanupCounts,
   getJobReadyState,
   restoreCvPrompt,
   restoreSkippedCvTopics,
@@ -153,6 +155,31 @@ describe("deleteMyCv", () => {
     const res = await deleteMyCv({ scrubPastInterviews: true });
     expect(res).toMatchObject({ success: false });
     expect(mockLogError).toHaveBeenCalledTimes(1);
+    expect(mockLogError.mock.calls[0][2]).toEqual({ userId: UID });
+  });
+});
+
+describe("getCvCleanupCounts", () => {
+  it("returns only the numbers for the session user and writes nothing", async () => {
+    topics.countUneditedCvCleanup.mockResolvedValue({ topics: 2, subtopics: 3, notes: 1 });
+    expect(await getCvCleanupCounts()).toEqual({ success: true, topics: 2, subtopics: 3, notes: 1 });
+    expect(topics.countUneditedCvCleanup).toHaveBeenCalledWith(UID);
+    expect(topics.deleteUneditedCvTopics).not.toHaveBeenCalled();
+    expect(resume.deleteUserResume).not.toHaveBeenCalled();
+    expect(state.clearDismissedCvKeys).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing without a session or with the flag off", async () => {
+    actions.getCurrentUserId.mockResolvedValue(null);
+    expect(await getCvCleanupCounts()).toEqual({ success: false, error: "Unauthorized" });
+    flags.jobReady.cvOnboarding = false;
+    expect(await getCvCleanupCounts()).toEqual({ success: false, error: "Disabled" });
+    expect(topics.countUneditedCvCleanup).not.toHaveBeenCalled();
+  });
+
+  it("logs a failure with the user id only", async () => {
+    topics.countUneditedCvCleanup.mockRejectedValue(new Error("mongo down"));
+    expect(await getCvCleanupCounts()).toMatchObject({ success: false });
     expect(mockLogError.mock.calls[0][2]).toEqual({ userId: UID });
   });
 });
