@@ -1,10 +1,10 @@
 # Tasks: unedited-cv-topic-cleanup
 
 ## Implementation Checklist
-- [ ] Add `planUneditedCvCleanup` using `collectSubtree`, excluding kept CV topics' subtrees
-- [ ] Rewrite the delete steps in `deleteUneditedCvTopics` from the plan (links, notes, shares, detach, delete)
-- [ ] Match both `subjectId` forms in the empty-subject count; update the doc comment
-- [ ] Add `countUneditedCvCleanup` (read-only)
+- [x] Add `planUneditedCvCleanup` using `collectSubtree`, excluding kept CV topics' subtrees
+- [x] Rewrite the delete steps in `deleteUneditedCvTopics` from the plan (links, notes, shares, detach, delete)
+- [x] Match both `subjectId` forms in the empty-subject count; update the doc comment
+- [x] Add `countUneditedCvCleanup` (read-only)
 - [ ] Add the `getCvCleanupCounts` server action
 - [ ] Show the warning and counts in `CvSection`
 - [ ] Update and extend the three test files per test.md

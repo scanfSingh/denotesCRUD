@@ -8,26 +8,24 @@ const store: Record<string, Record<string, jest.Mock>> = {
     deleteMany: jest.fn(),
     countDocuments: jest.fn(),
   },
+  notes: { updateMany: jest.fn(), deleteMany: jest.fn(), countDocuments: jest.fn() },
+  sharedTopics: { updateMany: jest.fn() },
+  jobReadyState: { updateOne: jest.fn() },
   subjects: { findOne: jest.fn(), insertOne: jest.fn(), updateOne: jest.fn(), deleteOne: jest.fn() },
 };
 const reindex = jest.fn();
+const addDismissedCvKey = jest.fn();
 
-jest.mock("mongodb", () => ({
-  ObjectId: class {
-    constructor(public id: string) {}
-    toString() {
-      return this.id;
-    }
-  },
-}));
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: { connect: async () => ({ db: () => ({ collection: (name: string) => store[name] }) }) },
 }));
+jest.mock("../stateStore", () => ({ addDismissedCvKey: (...a: unknown[]) => addDismissedCvKey(...a) }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: (...a: unknown[]) => reindex(...a) }));
 
+import { ObjectId } from "mongodb";
 import { sha256Hex } from "../cvPlanner";
-import { deleteUneditedCvTopics, ensureCvSubject, insertCvTopic, insertCvTopicsBatch } from "../cvTopicStore";
+import { countUneditedCvCleanup, deleteUneditedCvTopics, ensureCvSubject, insertCvTopic, insertCvTopicsBatch } from "../cvTopicStore";
 
 const UID = "507f1f77bcf86cd799439011";
 const SID = "507f1f77bcf86cd799439012";
@@ -123,65 +121,193 @@ describe("insertCvTopicsBatch", () => {
   });
 });
 
-describe("deleteUneditedCvTopics", () => {
-  const doc = (id: string, description: string, hash: string) => ({
-    _id: { toString: () => id },
-    title: id,
-    cvKey: id,
-    description,
-    cvDescriptionHash: hash,
-  });
+/** Readable 24-hex id, so `idForms` yields an ObjectId form too. */
+const hex = (n: number) => n.toString(16).padStart(24, "0");
+const oid = (n: number) => new ObjectId(hex(n));
+const strings = (values: unknown[]) => values.map(String);
 
+const ORIG = "<p>orig</p>";
+const cvDoc = (n: number, description = ORIG) => ({
+  _id: oid(n),
+  title: `t${n}`,
+  cvKey: `k${n}`,
+  description,
+  cvDescriptionHash: sha256Hex(ORIG),
+});
+
+/** `all` is the user's whole topic list as id / parentTopicId pairs. */
+function seed(cv: ReturnType<typeof cvDoc>[], all: { _id: ObjectId; parentTopicId?: unknown }[] = cv) {
+  store.topics.find.mockImplementation((filter: { source?: string }) => ({
+    toArray: async () => (filter.source === "cv" ? cv : all),
+  }));
+  store.subjects.findOne.mockResolvedValue({ _id: oid(900) });
+  store.topics.countDocuments.mockResolvedValue(0);
+}
+
+const deletedIds = () => strings(store.topics.deleteMany.mock.calls[0][0]._id.$in);
+const writes = () => [
+  store.topics.updateMany,
+  store.topics.deleteMany,
+  store.notes.updateMany,
+  store.notes.deleteMany,
+  store.sharedTopics.updateMany,
+];
+
+describe("deleteUneditedCvTopics", () => {
   it("removes only topics whose description still matches the hash, then the empty subject", async () => {
-    store.topics.find.mockReturnValue({
-      toArray: async () => [doc("t1", "<p>a</p>", sha256Hex("<p>a</p>")), doc("t2", "<p>edited</p>", sha256Hex("<p>orig</p>"))],
-    });
-    store.subjects.findOne.mockResolvedValue({ _id: "subj" });
-    store.topics.countDocuments.mockResolvedValue(0);
+    seed([cvDoc(1), cvDoc(2, "<p>edited</p>")]);
     const res = await deleteUneditedCvTopics(UID);
     expect(res).toEqual({ removed: 1, kept: 1, subjectRemoved: true });
-    const del = store.topics.deleteMany.mock.calls[0][0];
-    expect(del._id.$in.map((i: { id: string }) => i.id)).toEqual(["t1"]);
-    expect(del.userId.toString()).toBe(UID);
+    expect(deletedIds()).toEqual([hex(1)]);
+    expect(store.notes.deleteMany).not.toHaveBeenCalled();
     expect(store.subjects.deleteOne).toHaveBeenCalled();
+    expect(reindex).toHaveBeenCalledTimes(1);
+    expect(reindex).toHaveBeenCalledWith(UID);
+  });
+
+  it("writes no topic, note or share and does not re-index when nothing is unedited", async () => {
+    seed([cvDoc(2, "<p>edited</p>")]);
+    store.topics.countDocuments.mockResolvedValue(1);
+    expect(await deleteUneditedCvTopics(UID)).toEqual({ removed: 0, kept: 1, subjectRemoved: false });
+    for (const write of writes()) expect(write).not.toHaveBeenCalled();
+    expect(store.subjects.deleteOne).not.toHaveBeenCalled();
+    expect(reindex).not.toHaveBeenCalled();
+  });
+
+  it("deletes descendants at any depth, in both parent id forms, counting CV topics only", async () => {
+    const cv = [cvDoc(1)];
+    seed(cv, [
+      ...cv,
+      { _id: oid(10), parentTopicId: hex(1) },
+      { _id: oid(11), parentTopicId: oid(10) },
+      { _id: oid(12) },
+    ]);
+    const res = await deleteUneditedCvTopics(UID);
+    expect(res).toMatchObject({ removed: 1, kept: 0 });
+    expect(deletedIds()).toEqual([hex(1), hex(10), hex(11)]);
+    expect(store.topics.deleteMany.mock.calls[0][0]).not.toHaveProperty("source");
+
+    const noteIds = store.notes.deleteMany.mock.calls[0][0].topicId.$in;
+    expect(noteIds).toEqual([hex(10), hex(11), oid(10), oid(11)]);
     expect(reindex).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps the subject when topics remain", async () => {
-    store.topics.find.mockReturnValue({ toArray: async () => [doc("t2", "<p>edited</p>", sha256Hex("<p>orig</p>"))] });
-    store.subjects.findOne.mockResolvedValue({ _id: "subj" });
+  it("terminates on a parent cycle", async () => {
+    const cv = [cvDoc(1)];
+    seed(cv, [
+      { _id: oid(1), parentTopicId: hex(11) },
+      { _id: oid(10), parentTopicId: hex(1) },
+      { _id: oid(11), parentTopicId: hex(10) },
+    ]);
+    await deleteUneditedCvTopics(UID);
+    expect(deletedIds()).toEqual([hex(1), hex(10), hex(11)]);
+  });
+
+  it("preserves a kept CV topic and its subtree, detaching it only when its parent is deleted", async () => {
+    const cv = [cvDoc(1), cvDoc(2, "<p>mine</p>"), cvDoc(3, "<p>mine too</p>")];
+    seed(cv, [
+      { _id: oid(1) },
+      { _id: oid(10), parentTopicId: hex(1) },
+      { _id: oid(2), parentTopicId: hex(10) },
+      { _id: oid(20), parentTopicId: hex(2) },
+      { _id: oid(3) },
+      { _id: oid(30), parentTopicId: hex(3) },
+    ]);
+    const res = await deleteUneditedCvTopics(UID);
+    expect(res).toMatchObject({ removed: 1, kept: 2 });
+    expect(deletedIds()).toEqual([hex(1), hex(10)]);
+    expect(strings(store.notes.deleteMany.mock.calls[0][0].topicId.$in)).toEqual([hex(10), hex(10)]);
+    expect(strings(store.notes.updateMany.mock.calls[0][0].topicId.$in)).toEqual([hex(1), hex(1)]);
+
+    const unset = store.topics.updateMany.mock.calls.filter(([, update]) => update.$unset);
+    expect(unset).toHaveLength(1);
+    expect(strings(unset[0][0]._id.$in)).toEqual([hex(2)]);
+    expect(unset[0][1]).toEqual({ $unset: { parentTopicId: "" } });
+  });
+
+  it("unattaches notes on CV topics, including a nested one, instead of deleting them", async () => {
+    const cv = [cvDoc(1), cvDoc(2)];
+    seed(cv, [{ _id: oid(1) }, { _id: oid(2), parentTopicId: hex(1) }, { _id: oid(20), parentTopicId: hex(2) }]);
+    const res = await deleteUneditedCvTopics(UID);
+    expect(res).toMatchObject({ removed: 2, kept: 0 });
+
+    const [filter, update] = store.notes.updateMany.mock.calls[0];
+    expect(filter.topicId.$in).toEqual([hex(1), hex(2), oid(1), oid(2)]);
+    expect(update).toEqual({ $set: { topicId: null } });
+    expect(store.notes.deleteMany.mock.calls[0][0].topicId.$in).toEqual([hex(20), oid(20)]);
+  });
+
+  it("pulls every deleted id from links and shares, scoped to the user, with no tombstones", async () => {
+    const cv = [cvDoc(1), cvDoc(2, "<p>mine</p>")];
+    seed(cv, [{ _id: oid(1) }, { _id: oid(10), parentTopicId: hex(1) }, { _id: oid(2), parentTopicId: hex(1) }]);
+    await deleteUneditedCvTopics(UID);
+
+    const [linkFilter, linkUpdate] = store.topics.updateMany.mock.calls[0];
+    expect(strings(linkFilter.linkedTopics.$in)).toEqual([hex(1), hex(10)]);
+    expect(strings(linkUpdate.$pull.linkedTopics.$in)).toEqual([hex(1), hex(10)]);
+    const [shareFilter, shareUpdate] = store.sharedTopics.updateMany.mock.calls[0];
+    expect(strings(shareFilter.topicIds.$in)).toEqual([hex(1), hex(10)]);
+    expect(strings(shareUpdate.$pull.topicIds.$in)).toEqual([hex(1), hex(10)]);
+    expect(String(shareFilter.sharedBy)).toBe(UID);
+
+    const filters = [
+      ...store.topics.find.mock.calls,
+      ...store.topics.updateMany.mock.calls,
+      ...store.topics.deleteMany.mock.calls,
+      ...store.topics.countDocuments.mock.calls,
+      ...store.notes.updateMany.mock.calls,
+      ...store.notes.deleteMany.mock.calls,
+      ...store.subjects.findOne.mock.calls,
+      ...store.subjects.deleteOne.mock.calls,
+    ].map(([filter]) => filter);
+    for (const filter of filters) expect(String(filter.userId)).toBe(UID);
+
+    expect(addDismissedCvKey).not.toHaveBeenCalled();
+    expect(store.jobReadyState.updateOne).not.toHaveBeenCalled();
+  });
+
+  it("counts both subjectId forms and keeps the subject while any topic references it", async () => {
+    seed([cvDoc(1)]);
     store.topics.countDocuments.mockResolvedValue(1);
-    expect(await deleteUneditedCvTopics(UID)).toEqual({ removed: 0, kept: 1, subjectRemoved: false });
-    expect(store.topics.deleteMany).not.toHaveBeenCalled();
+    expect(await deleteUneditedCvTopics(UID)).toMatchObject({ subjectRemoved: false });
+    expect(store.topics.countDocuments.mock.calls[0][0].subjectId.$in).toEqual([hex(900), oid(900)]);
+    expect(store.subjects.deleteOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("countUneditedCvCleanup", () => {
+  it("writes nothing and counts the same ids the delete removes", async () => {
+    const cv = [cvDoc(1), cvDoc(2, "<p>mine</p>")];
+    seed(cv, [{ _id: oid(1) }, { _id: oid(10), parentTopicId: hex(1) }, { _id: oid(2), parentTopicId: hex(10) }]);
+    store.notes.countDocuments.mockResolvedValue(3);
+    expect(await countUneditedCvCleanup(UID)).toEqual({ topics: 1, subtopics: 1, notes: 3 });
+    for (const write of writes()) expect(write).not.toHaveBeenCalled();
+    expect(store.subjects.deleteOne).not.toHaveBeenCalled();
     expect(reindex).not.toHaveBeenCalled();
+
+    const [countFilter] = store.notes.countDocuments.mock.calls[0];
+    expect(String(countFilter.userId)).toBe(UID);
+    await deleteUneditedCvTopics(UID);
+    expect(store.notes.deleteMany.mock.calls[0][0]).toEqual(countFilter);
+    expect(deletedIds()).toEqual([hex(1), hex(10)]);
+  });
+
+  it("does not query notes when there are no descendants", async () => {
+    seed([cvDoc(1)]);
+    expect(await countUneditedCvCleanup(UID)).toEqual({ topics: 1, subtopics: 0, notes: 0 });
+    expect(store.notes.countDocuments).not.toHaveBeenCalled();
   });
 });
 
 describe("deleteUneditedCvTopics with interview feedback", () => {
-  const ORIG = "<p>orig</p>";
   const FEEDBACK = "<hr><h2>Interview feedback</h2><h3>Mock interview, 28 Nov 2026 (ref aaaaaaaaaaaa)</h3><p>Average score 4/10 across 1 answer.</p><ul><li><p>Feedback: x</p></li></ul>";
-  const doc = (id: string, description: string) => ({
-    _id: { toString: () => id },
-    title: id,
-    cvKey: id,
-    description,
-    cvDescriptionHash: sha256Hex(ORIG),
-  });
 
   it("deletes a topic whose only change is the appended feedback and keeps one whose own text was edited", async () => {
-    store.topics.find.mockReturnValue({
-      toArray: async () => [
-        doc("onlyFeedback", ORIG + FEEDBACK),
-        doc("editedWithFeedback", "<p>mine</p>" + FEEDBACK),
-        doc("edited", "<p>mine</p>"),
-      ],
-    });
-    store.subjects.findOne.mockResolvedValue({ _id: "subj" });
+    seed([cvDoc(1, ORIG + FEEDBACK), cvDoc(2, "<p>mine</p>" + FEEDBACK), cvDoc(3, "<p>mine</p>")]);
     store.topics.countDocuments.mockResolvedValue(2);
     const res = await deleteUneditedCvTopics(UID);
     expect(res).toMatchObject({ removed: 1, kept: 2 });
-    const del = store.topics.deleteMany.mock.calls[0][0];
-    expect(del._id.$in.map((i: { id: string }) => i.id)).toEqual(["onlyFeedback"]);
+    expect(deletedIds()).toEqual([hex(1)]);
   });
 });
 

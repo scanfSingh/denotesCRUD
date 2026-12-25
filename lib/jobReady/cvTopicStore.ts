@@ -8,6 +8,7 @@ import { ObjectId } from "mongodb";
 import client from "@/lib/mongodb";
 import { ensureAppIndexes } from "@/lib/db/indexes";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
+import { collectSubtree, idForms } from "@/lib/topics/cascade";
 import { CV_SUBJECT_TITLE } from "./config";
 import { sha256Hex } from "./cvPlanner";
 import { isCvTopicUnedited } from "./feedbackSection";
@@ -155,9 +156,59 @@ export async function insertCvTopicsBatch(
   return results;
 }
 
+interface UneditedCvCleanupPlan {
+  /** Unedited CV topics. */
+  cvIds: string[];
+  /** Everything under them that goes too; never a kept CV topic or its subtree. */
+  descendantIds: string[];
+  /** Kept CV topics whose direct parent is deleted. */
+  detachIds: string[];
+  keptCount: number;
+}
+
+/** Read-only. Shared by the delete and the dialog counts so they cannot disagree. */
+async function planUneditedCvCleanup(userId: string): Promise<UneditedCvCleanupPlan> {
+  const cvTopics = await listCvTopics(userId);
+  const cvIds: string[] = [];
+  const keptIds = new Set<string>();
+  for (const t of cvTopics) {
+    // An appended interview-feedback section does not count as a user edit.
+    if (isCvTopicUnedited(t.description, t.descriptionHash)) cvIds.push(t.id);
+    else keptIds.add(t.id);
+  }
+  if (cvIds.length === 0) return { cvIds, descendantIds: [], detachIds: [], keptCount: keptIds.size };
+
+  const db = await getDb();
+  const all = await db
+    .collection("topics")
+    .find({ userId: new ObjectId(userId) }, { projection: { parentTopicId: 1 } })
+    .toArray();
+  const findChildren = async (parentIds: string[]) => {
+    const parents = new Set(parentIds);
+    return all.filter((t) => parents.has(String(t.parentTopicId)) && !keptIds.has(String(t._id)));
+  };
+
+  const doomed = new Set<string>(cvIds);
+  for (const id of cvIds) {
+    for (const found of (await collectSubtree(findChildren, id)).ids) doomed.add(found);
+  }
+  const unedited = new Set(cvIds);
+  return {
+    cvIds,
+    descendantIds: Array.from(doomed).filter((id) => !unedited.has(id)),
+    detachIds: all
+      .filter((t) => keptIds.has(String(t._id)) && doomed.has(String(t.parentTopicId)))
+      .map((t) => String(t._id)),
+    keptCount: keptIds.size,
+  };
+}
+
 /**
- * Removes CV topics the user has not edited (description hash unchanged) and
- * the CV subject when it ends up empty. Adds no tombstones. Re-indexes once.
+ * Removes CV topics the user has not edited (description hash unchanged) with
+ * everything under them, and the CV subject when no topic references it.
+ * Edited CV topics and their subtrees are preserved. Notes on the removed CV
+ * topics are unattached; notes on their subtopics are deleted. Adds no
+ * tombstones. Re-indexes once. `removed` and `kept` count CV topics only.
  */
 export async function deleteUneditedCvTopics(
   userId: string
@@ -166,28 +217,59 @@ export async function deleteUneditedCvTopics(
   const uid = new ObjectId(userId);
   const topics = db.collection("topics");
 
-  const cvTopics = await listCvTopics(userId);
-  // An appended interview-feedback section does not count as a user edit.
-  const unedited = cvTopics.filter((t) => isCvTopicUnedited(t.description, t.descriptionHash));
-  const ids = unedited.map((t) => new ObjectId(t.id));
+  const { cvIds, descendantIds, detachIds, keptCount } = await planUneditedCvCleanup(userId);
 
-  if (ids.length > 0) {
-    await topics.updateMany({ userId: uid, linkedTopics: { $in: ids } }, { $pull: { linkedTopics: { $in: ids } } } as never);
-    await topics.updateMany({ userId: uid, parentTopicId: { $in: ids } }, { $unset: { parentTopicId: "" } });
-    await topics.deleteMany({ userId: uid, source: "cv", _id: { $in: ids } });
+  if (cvIds.length > 0) {
+    const objectIds = [...cvIds, ...descendantIds].map((id) => new ObjectId(id));
+    const notes = db.collection("notes");
+    // Dependents first, so a failed run can be repeated.
+    await topics.updateMany({ userId: uid, linkedTopics: { $in: objectIds } }, { $pull: { linkedTopics: { $in: objectIds } } } as never);
+    await notes.updateMany({ userId: uid, topicId: { $in: idForms(cvIds) } }, { $set: { topicId: null } });
+    if (descendantIds.length > 0) {
+      await notes.deleteMany({ userId: uid, topicId: { $in: idForms(descendantIds) } });
+    }
+    await db
+      .collection("sharedTopics")
+      .updateMany({ sharedBy: uid, topicIds: { $in: objectIds } }, { $pull: { topicIds: { $in: objectIds } } } as never);
+    if (detachIds.length > 0) {
+      await topics.updateMany(
+        { userId: uid, _id: { $in: detachIds.map((id) => new ObjectId(id)) } },
+        { $unset: { parentTopicId: "" } }
+      );
+    }
+    await topics.deleteMany({ userId: uid, _id: { $in: objectIds } });
   }
 
   let subjectRemoved = false;
   const subjects = db.collection("subjects");
   const subject = await subjects.findOne({ userId: uid, source: "cv" });
   if (subject) {
-    const remaining = await topics.countDocuments({ userId: uid, subjectId: subject._id });
+    // `subjectId` is stored as an ObjectId or a string depending on who wrote it.
+    const remaining = await topics.countDocuments({
+      userId: uid,
+      subjectId: { $in: idForms([subject._id.toString()]) },
+    } as never);
     if (remaining === 0) {
       await subjects.deleteOne({ _id: subject._id, userId: uid });
       subjectRemoved = true;
     }
   }
 
-  if (ids.length > 0) scheduleUserContentReindex(userId);
-  return { removed: ids.length, kept: cvTopics.length - ids.length, subjectRemoved };
+  if (cvIds.length > 0) scheduleUserContentReindex(userId);
+  return { removed: cvIds.length, kept: keptCount, subjectRemoved };
+}
+
+/** What `deleteUneditedCvTopics` would remove right now. Writes nothing. */
+export async function countUneditedCvCleanup(
+  userId: string
+): Promise<{ topics: number; subtopics: number; notes: number }> {
+  const { cvIds, descendantIds } = await planUneditedCvCleanup(userId);
+  let notes = 0;
+  if (descendantIds.length > 0) {
+    const db = await getDb();
+    notes = await db
+      .collection("notes")
+      .countDocuments({ userId: new ObjectId(userId), topicId: { $in: idForms(descendantIds) } } as never);
+  }
+  return { topics: cvIds.length, subtopics: descendantIds.length, notes };
 }
