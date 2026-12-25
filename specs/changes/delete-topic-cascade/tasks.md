@@ -11,9 +11,9 @@
 - [x] Next: rewrite the Mongo path of `deleteTopic` in `app/actions.ts`; Java path tombstones from `cvKeys`
 - [x] Update `app/__tests__/actions.deleteTopic-tombstone.test.ts` and `app/__tests__/topic-actions.java.test.ts`
 - [x] UI: update `TopicsEditView.handleDelete` (confirm text with descendant count, clear selection for subtree) and its tests
-- [ ] Add `scripts/report-orphan-topics.js` (read-only, exported `findOrphans`) and `scripts/__tests__/report-orphan-topics.test.ts`; check `jest.config` picks up `scripts/__tests__` (adjust `testMatch`/roots only if needed)
-- [ ] Add `topics:orphans` npm script
-- [ ] Docs: note the cascade and the report script in QUICK_START.md / FEATURE_FLAGS.md (no new vars); update `denotes-project` SKILL.md layout line if scripts are listed
+- [x] Add `scripts/report-orphan-topics.js` (read-only, exported `findOrphans`) and `scripts/__tests__/report-orphan-topics.test.ts`; check `jest.config` picks up `scripts/__tests__` (adjust `testMatch`/roots only if needed)
+- [x] Add `topics:orphans` npm script
+- [x] Docs: note the cascade and the report script in QUICK_START.md / FEATURE_FLAGS.md (no new vars); update `denotes-project` SKILL.md layout line if scripts are listed
 
 ## Notes
 - Order: TS helper -> client wrapper -> Java repo/service/tests -> Next action/tests -> UI -> script -> docs.
