@@ -1,8 +1,8 @@
 # Tasks: delete-topic-cascade
 
 ## Implementation Checklist
-- [ ] Add `lib/topics/cascade.ts` with `idForms`, `collectSubtree` (BFS, visited set, cap) and its unit tests `lib/topics/__tests__/cascade.test.ts`
-- [ ] Extend `javaDeleteTopic` return type with optional `cvKeys` in `lib/javaApi/topicsClient.ts` and update `topicsClient.test.ts`
+- [x] Add `lib/topics/cascade.ts` with `idForms`, `collectSubtree` (BFS, visited set, cap) and its unit tests `lib/topics/__tests__/cascade.test.ts`
+- [x] Extend `javaDeleteTopic` return type with optional `cvKeys` in `lib/javaApi/topicsClient.ts` and update `topicsClient.test.ts`
 - [ ] Java: update `TopicRepository` interface (findChildren, pullLinkedTopics, deleteNotes, pullSharedTopics, deleteMany; remove `unsetParentReferences`)
 - [ ] Java: implement the new methods in `MongoTopicRepository` (string + ObjectId matching, `userId` on every filter, remove the "quirk" comment)
 - [ ] Java: rewrite `TopicService.delete` (existence check first, BFS with visited set and cap, cascade order, `cvKeys`)
