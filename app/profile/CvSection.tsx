@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   deleteMyCv,
+  getCvCleanupCounts,
   getJobReadyState,
   restoreCvPrompt,
   restoreSkippedCvTopics,
@@ -23,6 +24,8 @@ const outlineBtn =
 const dangerBtn =
   "inline-flex items-center justify-center min-h-11 px-4 rounded-lg border-2 border-red-600 mono:border-black text-sm font-medium text-red-700 dark:text-red-300 mono:text-black hover:bg-red-50 dark:hover:bg-red-900/20 mono:hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500";
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
 export default function CvSection() {
   const flags = useFeatureFlags();
   const flagOn = Boolean(flags.jobReady?.cvOnboarding) && Boolean(flags.topics?.enabled);
@@ -40,6 +43,8 @@ export default function CvSection() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteTopics, setDeleteTopics] = useState(false);
   const [scrub, setScrub] = useState(false);
+  // null = loading or unavailable; the warning then shows without numbers.
+  const [cleanup, setCleanup] = useState<{ subtopics: number; notes: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -58,6 +63,21 @@ export default function CvSection() {
   useEffect(() => {
     if (flagOn) load();
   }, [flagOn, load]);
+
+  // Fetched each time the delete choice is shown; cleared so old numbers never reappear.
+  useEffect(() => {
+    if (!dialogOpen || !deleteTopics) return;
+    let current = true;
+    getCvCleanupCounts()
+      .then((r) => {
+        if (current && r.success) setCleanup({ subtopics: r.subtopics, notes: r.notes });
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+      setCleanup(null);
+    };
+  }, [dialogOpen, deleteTopics]);
 
   // Focus the safe default (Cancel) on open; return focus to the trigger on close.
   useEffect(() => {
@@ -283,6 +303,15 @@ export default function CvSection() {
                 <input type="radio" name="cv-topics" checked={deleteTopics} onChange={() => setDeleteTopics(true)} className="mt-1" />
                 Delete topics I haven&apos;t edited
               </label>
+              {deleteTopics && (
+                <p className="text-xs text-gray-700 dark:text-gray-300 mono:text-black">
+                  {cleanup
+                    ? `Also deletes ${plural(cleanup.subtopics, "subtopic")} under them and ${plural(cleanup.notes, "note")} on those subtopics.`
+                    : "Subtopics under them, and those subtopics' notes, are deleted too."}{" "}
+                  This cannot be undone. Topics you edited from your CV are kept, with everything under them. Notes
+                  directly on the removed topics are kept.
+                </p>
+              )}
               {feedbackOn && (
                 <p className="text-xs text-gray-700 dark:text-gray-300 mono:text-black">
                   Interview feedback added to those topics is removed with them.
