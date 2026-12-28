@@ -2384,6 +2384,11 @@ export async function acceptFriendRequest(requestId: string) {
       return { success: false, error: "Friend request not found or already processed" };
     }
 
+    // A stored self request must not become a self friendship; it can still be rejected.
+    if (String(request.from).toLowerCase() === String(request.to).toLowerCase()) {
+      return { success: false, error: "You cannot accept a friend request from yourself" };
+    }
+
     // Update request status to accepted
     await friendRequestsCollection.updateOne(
       { _id: new ObjectId(requestId) },

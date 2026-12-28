@@ -29,7 +29,7 @@ jest.mock("@/lib/mongodb", () => ({
 
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
-import { rejectFriendRequest, removeFriend, sendFriendRequest } from "../actions";
+import { acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest } from "../actions";
 
 // Fixed ids with letters, so uppercasing changes them.
 const ME = new ObjectId("aaaaaaaaaaaaaaaaaaaaaaa1");
@@ -90,6 +90,28 @@ describe("stored self rows can still be cleared", () => {
     fake.data.friendRequests = [{ _id, from: ME, to: ME, status: "pending" }];
     expect(await rejectFriendRequest(String(_id))).toEqual({ success: true });
     expect(fake.data.friendRequests[0].status).toBe("rejected");
+  });
+});
+
+describe("acceptFriendRequest", () => {
+  it("refuses a stored self request and leaves it pending", async () => {
+    const _id = new ObjectId();
+    fake.data.friendRequests = [{ _id, from: ME, to: ME, status: "pending" }];
+    expect(await acceptFriendRequest(String(_id))).toEqual({
+      success: false,
+      error: "You cannot accept a friend request from yourself",
+    });
+    expect(fake.data.friendRequests[0].status).toBe("pending");
+    expect(fake.ops.filter((op) => op.method === "updateOne")).toHaveLength(0);
+    expect(mockRevalidate).not.toHaveBeenCalled();
+  });
+
+  it("still accepts another user's request", async () => {
+    const _id = new ObjectId();
+    fake.data.friendRequests = [{ _id, from: OTHER, to: ME, status: "pending" }];
+    expect(await acceptFriendRequest(String(_id))).toEqual({ success: true });
+    expect(fake.data.friendRequests[0].status).toBe("accepted");
+    expect(mockRevalidate).toHaveBeenCalledWith("/friends");
   });
 });
 
