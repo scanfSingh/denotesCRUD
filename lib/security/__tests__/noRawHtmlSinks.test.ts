@@ -11,7 +11,7 @@ const SINK = /dangerouslySetInnerHTML|\.innerHTML\s*=|outerHTML|insertAdjacentHT
 /** Allowlist: file (repo-relative) -> predicate on the offending line. */
 const ALLOW: Record<string, (line: string) => boolean> = {
   "app/components/SafeHtml.tsx": (l) => l.includes("dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}"),
-  "app/layout.tsx": (l) => l.includes('dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\\\u003c") }}'),
+  "app/components/JsonLd.tsx": (l) => l.includes('dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\\\u003c") }}'),
 };
 
 export function findSinks(rel: string, source: string): string[] {
@@ -59,8 +59,8 @@ describe("no raw HTML sinks outside the allowlist", () => {
     // the SafeHtml allowance is for the exact sanitised line only
     expect(findSinks("app/components/SafeHtml.tsx", "<div dangerouslySetInnerHTML={{ __html: html }} />")).toHaveLength(1);
     expect(findSinks("app/components/SafeHtml.tsx", read("app/components/SafeHtml.tsx"))).toEqual([]);
-    // the layout allowance does not extend to other files
-    expect(findSinks("app/other.tsx", read("app/layout.tsx"))).toHaveLength(1);
+    // the JsonLd allowance does not extend to other files
+    expect(findSinks("app/other.tsx", read("app/components/JsonLd.tsx"))).toHaveLength(1);
   });
 
   it("SafeHtml imports and calls sanitizeHtml", () => {
@@ -85,25 +85,18 @@ describe("no raw HTML sinks outside the allowlist", () => {
   });
 });
 
-describe("JSON-LD exception in app/layout.tsx", () => {
-  const src = read("app/layout.tsx");
+describe("JSON-LD exception in app/components/JsonLd.tsx", () => {
+  const src = read("app/components/JsonLd.tsx");
 
   it('escapes "<" when serialising', () => {
-    expect(src).toContain('JSON.stringify(jsonLd).replace(/</g, "\\\\u003c")');
+    expect(src).toContain('JSON.stringify(data).replace(/</g, "\\\\u003c")');
   });
 
   it("is the only raw sink in the file", () => {
     expect(src.match(/dangerouslySetInnerHTML/g)).toHaveLength(1);
   });
 
-  it("jsonLd is a static module-level constant with no env, params or request data", () => {
-    const start = src.indexOf("const jsonLd");
-    expect(start).toBeGreaterThan(-1);
-    // module level: no indentation before the declaration
-    expect(src.slice(src.lastIndexOf("\n", start) + 1, start)).toBe("");
-    const end = src.indexOf("\n};", start);
-    expect(end).toBeGreaterThan(start);
-    const body = src.slice(start, end);
-    expect(body).not.toMatch(/process\.env|params|searchParams|headers\(|cookies\(|session|await /);
+  it("builders use static text and flags only: no env, params or request data", () => {
+    expect(read("lib/seo/jsonld.ts")).not.toMatch(/process\.env|params|searchParams|headers\(|cookies\(|session|await /);
   });
 });

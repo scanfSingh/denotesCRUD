@@ -2,7 +2,7 @@
 
 ## Policy
 - Topic descriptions are Tiptap HTML. They are sanitised with `sanitizeHtml` (`lib/security/sanitizeHtml.ts`, built on `sanitize-html`, allowlist based, idempotent, no DOM needed) at **render time** (always, covers existing stored data) and at **write time** in `createTopic` / `updateTopic`.
-- Rendering goes through `app/components/SafeHtml.tsx`. It and the static JSON-LD script in `app/layout.tsx` are the only raw-HTML sinks allowed.
+- Rendering goes through `app/components/SafeHtml.tsx`. It and `app/components/JsonLd.tsx` (JSON-LD built from static text and feature flags, `<` escaped) are the only raw-HTML sinks allowed.
 - Allowed: headings 1-3, paragraphs, lists, bold/italic/underline/strike, code and code blocks (`language-*` class), blockquote, hr, br, links, images, `text-align` styles. Link and image classes are limited to the editor's own Tailwind classes.
 - URL schemes: `http`, `https`, `mailto` and relative on links; `http`, `https` and relative on images, plus embedded base64 raster images (`data:image/png|jpeg|gif|webp;base64,...`) on `img src` only. `data:image/svg+xml` and every other `data:` URL are removed. Every link gets `rel="noopener noreferrer"`; `target` survives only as `_blank`.
 - `sanitizeUrl` (http/https/relative only) gates RAG chat source links.

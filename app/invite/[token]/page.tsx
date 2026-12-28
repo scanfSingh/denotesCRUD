@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Invitation - Denotes",
+    title: "Invitation",
     robots: { index: false, follow: false },
     other: { referrer: "no-referrer" },
   };
