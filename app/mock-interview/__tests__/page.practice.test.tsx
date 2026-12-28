@@ -27,7 +27,7 @@ const mockFlags = { interview: { enabled: true, roundsPractice: true } };
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => mockFlags }));
 
 import * as actions from "../../interview-actions";
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
 const fetchMock = jest.fn();

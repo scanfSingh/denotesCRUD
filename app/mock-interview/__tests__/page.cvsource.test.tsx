@@ -25,7 +25,7 @@ jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () 
 
 import * as actions from "../../interview-actions";
 import * as jobReady from "@/app/job-ready-actions";
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
 const jr = jobReady as unknown as Record<string, jest.Mock>;

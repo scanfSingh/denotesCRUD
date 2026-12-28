@@ -46,7 +46,7 @@ jest.mock("@/lib/interview/tts", () => ({
 
 import * as actions from "../../interview-actions";
 import * as tts from "@/lib/interview/tts";
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
 const t = tts as unknown as Record<string, jest.Mock>;
