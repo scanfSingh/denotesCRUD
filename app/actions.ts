@@ -2319,7 +2319,8 @@ export async function sendFriendRequest(toUserId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
-    if (userId === toUserId) {
+    toUserId = toUserId.toLowerCase();
+    if (userId.toLowerCase() === toUserId) {
       return { success: false, error: "You cannot send a friend request to yourself" };
     }
 
