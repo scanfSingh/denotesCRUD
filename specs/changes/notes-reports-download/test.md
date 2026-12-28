@@ -22,3 +22,19 @@
 ## Notes
 - The real print/PDF appearance (page breaks, no navigation, fonts) cannot be unit tested: check manually in Chrome and Safari.
 - Streaming past Vercel's response limit can only be confirmed on a preview deployment with a large account.
+
+## Amendment 2026-12-28: no feature flag
+Rows 1 and 15 above are replaced. All other rows stand, without their flag setup.
+
+| # | Acceptance criterion | Behaviour to assert | Test file | Mocks needed |
+| - | -------------------- | ------------------- | --------- | ------------ |
+| 1 | Always on for signed-in users | with no downloads flag in the flag data: routes serve a signed-in user, print pages render, buttons and the Profile card show | lib/export/__tests__/guard.test.ts, app/reports/__tests__/pages.test.tsx, component tests | auth, mongodb, featureFlagOverrides |
+| 15 | Docs and guards | flagMeta and roadmap guards pass | lib/admin/__tests__/flagMeta.test.ts, app/__tests__/java-roadmap.test.ts | none |
+
+Test changes:
+- Delete the flag-off and default-off cases in lib/export/__tests__/guard.test.ts, app/reports/__tests__/pages.test.tsx, app/components/__tests__/DownloadButton.test.tsx, app/profile/__tests__/DownloadDataSection.test.tsx and app/audio-notes/__tests__/page.download.test.tsx.
+- Remove `downloads` mocks there and in app/api/export/__tests__/routes.test.ts, app/mock-interview/__tests__/page.download.test.tsx, app/topics/components/__tests__/TopicReader.test.tsx and EditorPane.test.tsx.
+- Keep the assertions that hide buttons for reasons other than the flag (for example, no download while creating a topic), and the tests for interview, learning plan and report card gating.
+- The signed-out 401 and redirect tests must still pass unchanged in behaviour.
+
+Manual, owner, after merge: real print dialog including Safari; large-ZIP streaming on Vercel.

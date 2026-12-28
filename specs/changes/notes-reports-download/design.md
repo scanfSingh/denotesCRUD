@@ -112,3 +112,21 @@ No new server actions. Four new route files must be added to section 1.3 of the 
 
 ## Feature Flag / Env
 `downloads.enabled` = `process.env.NEXT_PUBLIC_FF_DOWNLOADS === "true"` (default off), also switchable in `/admin/flags`. No other env vars.
+
+## Amendment 2026-12-28: no feature flag
+The owner removed the flag. This replaces the "Feature Flag / Env" section, rule 1 of the route checks, and the flag statements under Impacted Files and UI.
+
+**Feature Flag / Env:** none. No new env vars.
+
+| File | Change |
+| ---- | ------ |
+| lib/featureFlags.ts | remove the `downloads` group |
+| lib/admin/flagMeta.ts | remove the "Downloads" group label and the `downloads.enabled` entry |
+| FEATURE_FLAGS.md | remove the "Downloads" section |
+| lib/export/enabled.ts | remove `isDownloadsEnabled`; keep `resolvedFlags`, which the print views still need for interview flags |
+| lib/export/guard.ts | drop the flag check; order is now session, cross-site, rate limit, then lookup |
+| app/reports/gate.ts | keep: it also checks the session and returns resolved flags. Drop only the downloads check |
+| app/components/DownloadButton.tsx, app/components/ReportLink.tsx | drop the flag read and the `return null` |
+| app/profile/DownloadDataSection.tsx | drop `enabled`; the card always renders, report links keep their existing conditions |
+
+A `downloads.enabled` value saved in the database by a preview or local run is ignored and needs no migration. A `NEXT_PUBLIC_FF_DOWNLOADS` variable, if set anywhere, has no effect.
