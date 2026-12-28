@@ -250,9 +250,13 @@ describe("EditorPane", () => {
 describe("EditorPane download", () => {
   it("is offered for a saved topic only", () => {
     const { unmount } = render(<Harness />);
-    expect(screen.getByRole("button", { name: "Download" })).toHaveAttribute("type", "button");
+    expect(screen.getByRole("button", { name: "Download .md" })).toHaveAttribute("type", "button");
+    const link = screen.getByRole("link", { name: "Download PDF" });
+    expect(link.getAttribute("href")).toMatch(/^\/reports\/topic\/.+/);
+    expect(link).toHaveAttribute("target", "_blank");
     unmount();
     render(<Harness mode="create" topic={null} />);
-    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download .md" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
   });
 });

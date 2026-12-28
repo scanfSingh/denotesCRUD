@@ -22,7 +22,7 @@ beforeEach(() => {
 
 it("offers downloads in the header, the row and the detail panel", async () => {
   render(<AudioNotesPage />);
-  const row = await screen.findByRole("button", { name: "Download" });
+  const row = await screen.findByRole("button", { name: "Download .md" });
   expect(screen.getByRole("button", { name: "Download all notes (.zip)" })).toBeInTheDocument();
 
   fireEvent.click(row);
@@ -31,5 +31,21 @@ it("offers downloads in the header, the row and the detail panel", async () => {
   expect(screen.queryByText("Note Details")).toBeNull();
 
   fireEvent.click(screen.getByText("Caching"));
-  expect(screen.getByRole("button", { name: "Download .md" })).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Download .md" })).toHaveLength(2);
+});
+
+it("links the PDF view in the row and detail panel without opening the note", async () => {
+  render(<AudioNotesPage />);
+  const link = await screen.findByRole("link", { name: "Download PDF" });
+  expect(link).toHaveAttribute("href", "/reports/note/n1");
+  expect(link).toHaveAttribute("target", "_blank");
+  fireEvent.click(link);
+  expect(screen.queryByText("Note Details")).toBeNull();
+
+  fireEvent.click(screen.getByText("Caching"));
+  const links = screen.getAllByRole("link", { name: "Download PDF" });
+  expect(links).toHaveLength(2);
+  links.forEach((a) => expect(a).toHaveAttribute("href", "/reports/note/n1"));
+  // No combined PDF of all notes: only the ZIP.
+  expect(screen.queryByRole("link", { name: /all notes/i })).toBeNull();
 });

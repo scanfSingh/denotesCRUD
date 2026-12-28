@@ -14,6 +14,7 @@ import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
 import AudioRecorder from "../components/AudioRecorder";
 import DownloadButton from "../components/DownloadButton";
+import ReportLink from "../components/ReportLink";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 
 export default function AudioNotesPage() {
@@ -484,7 +485,7 @@ export default function AudioNotesPage() {
                           </p>
                         </details>
                       )}
-                      <div className="flex gap-2 pt-4">
+                      <div className="flex flex-wrap gap-2 pt-4">
                         <button
                           onClick={() => handleEdit(selectedNote!)}
                           className="flex-1 px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-white font-medium rounded-lg transition-colors"
@@ -501,7 +502,9 @@ export default function AudioNotesPage() {
                           key={selectedNote!._id}
                           url={`/api/export/notes/${selectedNote!._id}`}
                           label="Download .md"
+                          shortLabel=".md"
                         />
+                        <ReportLink href={`/reports/note/${selectedNote!._id}`} shortLabel="PDF" />
                       </div>
                     </div>
                   )}
@@ -564,8 +567,9 @@ export default function AudioNotesPage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex items-start gap-2 ml-4">
-                            <DownloadButton url={`/api/export/notes/${note._id}`} />
+                          <div className="flex flex-wrap items-start justify-end gap-2 ml-4">
+                            <DownloadButton url={`/api/export/notes/${note._id}`} label="Download .md" shortLabel=".md" />
+                            <ReportLink href={`/reports/note/${note._id}`} shortLabel="PDF" />
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();

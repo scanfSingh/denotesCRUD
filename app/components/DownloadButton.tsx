@@ -13,6 +13,17 @@ export function DownloadIcon() {
   );
 }
 
+/** The short label replaces the full one below the `md` breakpoint. */
+export function ResponsiveLabel({ label, shortLabel }: { label: string; shortLabel?: string }) {
+  if (!shortLabel) return <>{label}</>;
+  return (
+    <>
+      <span className="md:hidden">{shortLabel}</span>
+      <span className="hidden md:inline">{label}</span>
+    </>
+  );
+}
+
 function fileName(res: Response): string {
   const header = res.headers.get("Content-Disposition") ?? "";
   const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
@@ -20,8 +31,16 @@ function fileName(res: Response): string {
   return /filename="([^"]*)"/i.exec(header)?.[1] || "download";
 }
 
-/** Fetches an export and saves it. */
-export default function DownloadButton({ url, label = "Download" }: { url: string; label?: string }) {
+/** Fetches an export and saves it. `shortLabel` is shown on phones; `label` stays the accessible name. */
+export default function DownloadButton({
+  url,
+  label = "Download",
+  shortLabel,
+}: {
+  url: string;
+  label?: string;
+  shortLabel?: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,9 +74,15 @@ export default function DownloadButton({ url, label = "Download" }: { url: strin
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
-      <button type="button" onClick={download} disabled={busy} className={STYLE}>
+      <button
+        type="button"
+        onClick={download}
+        disabled={busy}
+        aria-label={shortLabel && !busy ? label : undefined}
+        className={STYLE}
+      >
         <DownloadIcon />
-        {busy ? "Preparing..." : label}
+        {busy ? "Preparing..." : <ResponsiveLabel label={label} shortLabel={shortLabel} />}
       </button>
       {error && (
         <span role="alert" className="text-xs text-red-600 dark:text-red-400">

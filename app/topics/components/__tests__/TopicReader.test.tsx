@@ -222,9 +222,12 @@ describe("TopicReader description sanitising", () => {
 });
 
 describe("TopicReader download", () => {
-  it.each([true, false])("offers Download (desktop: %s)", (desktop) => {
+  it.each([true, false])("offers both formats (desktop: %s)", (desktop) => {
     mockMatchMedia(desktop);
     setup();
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Download .md" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Download PDF" });
+    expect(link).toHaveAttribute("href", "/reports/topic/b");
+    expect(link).toHaveAttribute("target", "_blank");
   });
 });

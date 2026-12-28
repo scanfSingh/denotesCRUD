@@ -330,3 +330,35 @@ body {
     color: #000 !important;
   }
 }
+
+/* Rich text in the /reports views: black on white, and nothing wider than the page. */
+.report-rich-text {
+  overflow-wrap: anywhere;
+}
+
+.report-rich-text,
+.report-rich-text :is(h1, h2, h3, p, li, strong, em, a, code, blockquote) {
+  color: #000;
+}
+
+.report-rich-text a {
+  text-decoration: underline;
+}
+
+.report-rich-text pre {
+  background: #fff;
+  color: #000;
+  border: 1px solid #d1d5db;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-rich-text pre code {
+  color: #000;
+}
+
+.report-rich-text img {
+  max-width: 100%;
+  height: auto;
+  break-inside: avoid;
+}
