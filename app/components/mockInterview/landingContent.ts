@@ -81,7 +81,7 @@ export function getLandingContent(flags: FeatureFlags): LandingContent {
   }
   faq.push({
     question: "How long does it take?",
-    answer: "Choose 30, 60 or 90 minutes. You can end early and still get feedback.",
+    answer: "Choose 30, 60 or 90 minutes. Once you have answered a question, you can end early and still get feedback.",
   });
 
   return {
