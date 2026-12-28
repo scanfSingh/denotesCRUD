@@ -7,6 +7,7 @@ import Navigation from "../components/Navigation";
 import { getUserProfile, updateUserProfile, UserProfile } from "../actions";
 import CvSection from "./CvSection";
 import PracticeReminderToggle from "./PracticeReminderToggle";
+import DownloadDataSection from "./DownloadDataSection";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -428,6 +429,8 @@ export default function ProfilePage() {
           </div>
 
           <CvSection />
+
+          <DownloadDataSection />
 
           <PracticeReminderToggle />
 

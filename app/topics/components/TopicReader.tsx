@@ -5,6 +5,7 @@ import type { Topic, Subject } from "@/app/actions";
 import { formatTopicDate } from "@/lib/topics/text";
 import { getBreadcrumb } from "@/lib/topics/tree";
 import SafeHtml from "@/app/components/SafeHtml";
+import DownloadButton from "@/app/components/DownloadButton";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import useIsDesktop from "./useIsDesktop";
 import { BTN_ICON, BTN_PRIMARY, FOCUS_RING, SECTION_LABEL } from "./styles";
@@ -139,6 +140,7 @@ function DesktopReader(props: TopicReaderProps) {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <PrevNext prevId={prevId} nextId={nextId} onPrev={onPrev} onNext={onNext} />
+          <DownloadButton key={topic._id} url={`/api/export/topics/${topic._id}`} />
           <button type="button" onClick={() => onRequestEdit(topic._id!)} className={BTN_PRIMARY}>
             Edit
           </button>
@@ -243,6 +245,7 @@ function DialogReader(props: TopicReaderProps) {
         <div className="min-w-0 flex-1 truncate">
           <Breadcrumb topic={topic} topics={topics} subject={subject} onSelectTopic={onSelectTopic} onSelectSubject={onSelectSubject} />
         </div>
+        <DownloadButton key={topic._id} url={`/api/export/topics/${topic._id}`} />
         <button type="button" onClick={() => onRequestEdit(topic._id!)} className={BTN_PRIMARY}>
           Edit
         </button>

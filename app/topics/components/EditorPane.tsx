@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type FormEvent } from "react";
 import type { Topic, Subject } from "@/app/actions";
 import RichTextEditor from "../../components/RichTextEditor";
+import DownloadButton from "../../components/DownloadButton";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { getBreadcrumb, getTopicSubject } from "@/lib/topics/tree";
 import { formatTopicDate } from "@/lib/topics/text";
@@ -138,6 +139,8 @@ export default function EditorPane({
               Info
             </button>
           )}
+          {/* Exports the saved version, not unsaved edits. */}
+          {!isCreate && topic && <DownloadButton key={topic._id} url={`/api/export/topics/${topic._id}`} />}
           {onToggleNavHidden && isDesktop && (
             <button
               type="button"

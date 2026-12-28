@@ -1,34 +1,34 @@
 # Tasks: notes-reports-download
 
 ## Implementation Checklist
-- [ ] Add `downloads.enabled` to lib/featureFlags.ts; label it in lib/admin/flagMeta.ts
-- [ ] Add lib/export/enabled.ts
-- [ ] Add `jszip` to package.json dependencies
-- [ ] Add lib/export/markdown.ts (escaping, front matter, plain-text note renderer)
-- [ ] Add HTML-to-Markdown topic renderer to lib/export/markdown.ts
-- [ ] Add interview, learning plan and report card Markdown renderers
-- [ ] Add lib/export/paths.ts (safe names, dedupe, tree)
-- [ ] Add lib/export/data.ts (user-scoped reads)
-- [ ] Add lib/export/zip.ts (streaming)
-- [ ] Add lib/export/guard.ts (flag, auth, cross-site, rate limit, headers)
-- [ ] Add route app/api/export/notes/[id]
-- [ ] Add route app/api/export/topics/[id]
-- [ ] Add route app/api/export/notes
-- [ ] Add route app/api/export/all
-- [ ] Update specs/changes/java-common-flag/roadmap.md (same commit as the routes)
-- [ ] Add DownloadButton component
-- [ ] Add PrintButton component
-- [ ] Add app/reports/layout.tsx and print CSS; hide chat widget in print
-- [ ] Add interview print page
-- [ ] Add learning plan print page
-- [ ] Add report card print page
-- [ ] Audio Notes buttons
-- [ ] Topic reader button
-- [ ] Topic editor button
-- [ ] Mock interview feedback/detail buttons
-- [ ] Learning Plan tab link
-- [ ] Profile "Your data" card
-- [ ] Update FEATURE_FLAGS.md
+- [x] Add `downloads.enabled` to lib/featureFlags.ts; label it in lib/admin/flagMeta.ts
+- [x] Add lib/export/enabled.ts
+- [x] Add `jszip` to package.json dependencies
+- [x] Add lib/export/markdown.ts (escaping, front matter, plain-text note renderer)
+- [x] Add HTML-to-Markdown topic renderer to lib/export/markdown.ts
+- [x] Add interview, learning plan and report card Markdown renderers
+- [x] Add lib/export/paths.ts (safe names, dedupe, tree)
+- [x] Add lib/export/data.ts (user-scoped reads)
+- [x] Add lib/export/zip.ts (streaming)
+- [x] Add lib/export/guard.ts (flag, auth, cross-site, rate limit, headers)
+- [x] Add route app/api/export/notes/[id]
+- [x] Add route app/api/export/topics/[id]
+- [x] Add route app/api/export/notes
+- [x] Add route app/api/export/all
+- [x] Update specs/changes/java-common-flag/roadmap.md (same commit as the routes)
+- [x] Add DownloadButton component
+- [x] Add PrintButton component
+- [x] Add app/reports/layout.tsx and print CSS; hide chat widget in print
+- [x] Add interview print page
+- [x] Add learning plan print page
+- [x] Add report card print page
+- [x] Audio Notes buttons
+- [x] Topic reader button
+- [x] Topic editor button
+- [x] Mock interview feedback/detail buttons
+- [x] Learning Plan tab link
+- [x] Profile "Your data" card
+- [x] Update FEATURE_FLAGS.md
 - [ ] `npx tsc --noEmit`, `npm test`, `npm run build`; manual print check in Chrome and Safari
 
 ## Notes
