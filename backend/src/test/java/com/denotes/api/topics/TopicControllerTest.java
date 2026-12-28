@@ -1,6 +1,8 @@
 package com.denotes.api.topics;
 
 import static com.denotes.api.TestTokens.USER_ID;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -100,14 +102,123 @@ class TopicControllerTest extends ApiTestBase {
         org.junit.jupiter.api.Assertions.assertEquals("", set.get("description"));
     }
 
-    @Test @SuppressWarnings("unchecked") void updateAbsentAndSelfParentLeftUntouched() throws Exception {
+    @Test void updateAbsentAndBlankParentLeftUntouched() throws Exception {
         when(repo.update(any(), any(), any())).thenReturn(true);
-        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"t\",\"parentTopicId\":\"" + TID + "\"}"))
+        assertParentNotWritten(put("/api/v1/topics/" + TID), "{\"title\":\"t\"}");
+        clearInvocations(repo);
+        assertParentNotWritten(put("/api/v1/topics/" + TID), "{\"title\":\"t\",\"parentTopicId\":\" \\u00a0 \"}");
+        verify(repo, never()).findById(any(), any());
+    }
+
+    @SuppressWarnings("unchecked")
+    private void assertParentNotWritten(MockHttpServletRequestBuilder request, String body) throws Exception {
+        mvc.perform(auth(request).content(body)).andExpect(status().isNoContent());
+        ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
+        verify(repo).update(eq(U), eq(A), cap.capture());
+        assertEquals("t", cap.getValue().get("title"));
+        assertFalse(cap.getValue().containsKey("parentTopicId"));
+        assertFalse(cap.getValue().containsKey("subjectId"));
+    }
+
+    private static String parentBody(String parent) {
+        return "{\"title\":\"t\",\"parentTopicId\":\"" + parent + "\"}";
+    }
+
+    /** A -> B -> C, with A currently at the top level. */
+    private void stubChain() {
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A)));
+        when(repo.findChildren(U, List.of(A))).thenReturn(List.of(child(B)));
+        when(repo.findChildren(U, List.of(B))).thenReturn(List.of(child(C)));
+        when(repo.findChildren(U, List.of(C))).thenReturn(List.of());
+        when(repo.update(any(), any(), any())).thenReturn(true);
+    }
+
+    private void assertRejected(String parent, String message) throws Exception {
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(parent)))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().json("{\"error\":\"" + message + "\"}", true));
+        verify(repo, never()).update(any(), any(), any());
+    }
+
+    @Test void updateRejectsSelfParent() throws Exception {
+        stubChain();
+        String message = "A topic cannot be its own parent";
+        assertRejected(TID, message);
+        assertRejected(TID.toUpperCase(), message);
+        assertRejected("  " + TID.toUpperCase() + "\\u00a0", message);
+        verify(repo, atLeastOnce()).findById(U, A);
+    }
+
+    @Test void updateRejectsDescendantParent() throws Exception {
+        stubChain();
+        String message = "A topic cannot be moved under one of its subtopics";
+        assertRejected(B.toHexString(), message);
+        assertRejected(C.toHexString(), message);
+        assertRejected(C.toHexString().toUpperCase(), message);
+        verify(repo, atLeastOnce()).findById(U, A);
+        verify(repo, atLeastOnce()).findChildren(U, List.of(A));
+        verify(repo, atLeastOnce()).findChildren(U, List.of(B));
+    }
+
+    @Test @SuppressWarnings("unchecked") void updateAllowsOutsideParentStoredLowercase() throws Exception {
+        stubChain();
+        ObjectId out = new ObjectId("507f1f77bcf86cd7994390d4");
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(" " + out.toHexString().toUpperCase() + " ")))
                 .andExpect(status().isNoContent());
         ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
-        verify(repo).update(any(), any(), cap.capture());
-        org.junit.jupiter.api.Assertions.assertFalse(cap.getValue().containsKey("parentTopicId"));
-        org.junit.jupiter.api.Assertions.assertFalse(cap.getValue().containsKey("subjectId"));
+        verify(repo).update(eq(U), eq(A), cap.capture());
+        assertEquals(out.toHexString(), cap.getValue().get("parentTopicId"));
+    }
+
+    @Test void updateUnchangedParentOnLoopedTopicSkipsChecks() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        List<Object[]> cases = List.of(
+                new Object[] {B.toHexString(), B.toHexString()},
+                new Object[] {TID, TID},
+                new Object[] {B.toHexString().toUpperCase(), B.toHexString()},
+                new Object[] {B.toHexString(), B.toHexString().toUpperCase()},
+                new Object[] {B.toHexString(), B});
+        for (Object[] c : cases) {
+            clearInvocations(repo);
+            when(repo.findById(U, A)).thenReturn(Optional.of(child(A).append("parentTopicId", c[1])));
+            assertParentNotWritten(put("/api/v1/topics/" + TID), parentBody((String) c[0]));
+            verify(repo, never()).findChildren(any(), any());
+        }
+    }
+
+    @Test void updateRepairsLoopedTopic() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A).append("parentTopicId", B.toHexString())));
+        when(repo.findChildren(U, List.of(A))).thenReturn(List.of(child(B)));
+        when(repo.findChildren(U, List.of(B))).thenReturn(List.of(child(A)));
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(""))).andExpect(status().isNoContent());
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(C.toHexString())))
+                .andExpect(status().isNoContent());
+        verify(repo, times(2)).update(any(), any(), any());
+    }
+
+    @Test void updateParentOfMissingTopicIs404() throws Exception {
+        when(repo.findById(U, A)).thenReturn(Optional.empty());
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(B.toHexString())))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Topic not found"));
+        verify(repo, never()).update(any(), any(), any());
+    }
+
+    @Test void updateOversizedSubtreeFailsWithoutWriting() throws Exception {
+        List<Document> many = java.util.stream.Stream.generate(() -> child(new ObjectId()))
+                .limit(TopicService.MAX_SUBTREE).toList();
+        when(repo.findById(U, A)).thenReturn(Optional.of(child(A)));
+        when(repo.findChildren(U, List.of(A))).thenReturn(many);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(parentBody(B.toHexString())))
+                .andExpect(status().isInternalServerError());
+        verify(repo, never()).update(any(), any(), any());
+    }
+
+    @Test void createStoresParentTrimmedAndLowercased() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(A);
+        mvc.perform(auth(post("/api/v1/topics")).content(parentBody(" " + B.toHexString().toUpperCase() + " ")))
+                .andExpect(status().isCreated());
+        verify(repo).insert(U, "t", "", B.toHexString(), null);
     }
 
     @Test void updateMissingIs404AndBlankTitle400() throws Exception {

@@ -13,6 +13,14 @@ import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, s
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { collectSubtree, idForms } from "@/lib/topics/cascade";
+import {
+  SELF_PARENT_ERROR,
+  SUBTREE_PARENT_ERROR,
+  isInSubtree,
+  isSameParent,
+  isSelfParent,
+  normalizeParentId,
+} from "@/lib/topics/parent";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
@@ -899,7 +907,7 @@ export async function toggleTask(taskId: string, completed: boolean) {
 }
 
 // FormData.get() null -> omitted field; "" -> "" (clear). Mirrors the Mongo path's update semantics.
-function topicFormInput(formData: FormData, selfId?: string): TopicInput {
+function topicFormInput(formData: FormData): TopicInput {
   const str = (k: string) => {
     const v = formData.get(k);
     return v === null ? undefined : (v as string);
@@ -909,8 +917,8 @@ function topicFormInput(formData: FormData, selfId?: string): TopicInput {
     description: sanitizeHtml(((formData.get("description") as string) || "").trim()),
   };
   const parent = str("parentTopicId");
-  if (!(selfId !== undefined && parent !== undefined && parent.trim() !== "" && parent === selfId)) {
-    if (parent !== undefined) input.parentTopicId = parent;
+  if (parent !== undefined) {
+    input.parentTopicId = parent.trim() !== "" ? normalizeParentId(parent) : parent;
   }
   const subject = str("subjectId");
   if (subject !== undefined) input.subjectId = subject;
@@ -973,7 +981,7 @@ export async function createTopic(formData: FormData) {
     };
 
     if (parentTopicId && parentTopicId.trim() !== "") {
-      newTopic.parentTopicId = parentTopicId.trim();
+      newTopic.parentTopicId = normalizeParentId(parentTopicId);
     }
 
     if (subjectId && subjectId.trim() !== "") {
@@ -1103,7 +1111,7 @@ export async function updateTopic(topicId: string, formData: FormData) {
         return { success: false, error: "Title is required" };
       }
       try {
-        await javaUpdateTopic(userId, topicId, topicFormInput(formData, topicId));
+        await javaUpdateTopic(userId, topicId, topicFormInput(formData));
         revalidatePath("/topics");
         scheduleUserContentReindex(userId);
         return { success: true };
@@ -1113,6 +1121,9 @@ export async function updateTopic(topicId: string, formData: FormData) {
             if (e.status === 404) return { success: false, error: "Topic not found" };
             if (e.status === 400 && e.message === "Title is required") {
               return { success: false, error: "Title is required" };
+            }
+            if (e.status === 400 && (e.message === SELF_PARENT_ERROR || e.message === SUBTREE_PARENT_ERROR)) {
+              return { success: false, error: e.message };
             }
           }
           throw e;
@@ -1139,8 +1150,40 @@ export async function updateTopic(topicId: string, formData: FormData) {
       updatedAt: new Date(),
     };
 
-    if (parentTopicId && parentTopicId.trim() !== "" && parentTopicId !== topicId) {
-      updateData.parentTopicId = parentTopicId.trim();
+    if (parentTopicId && parentTopicId.trim() !== "") {
+      const owner = new ObjectId(userId);
+      const current = await collection.findOne(
+        { _id: new ObjectId(topicId), userId: owner },
+        { projection: { parentTopicId: 1 } }
+      );
+      if (!current) {
+        return { success: false, error: "Topic not found" };
+      }
+      // Checked only on a move, so a topic already stuck in a loop can still be edited.
+      if (!isSameParent(parentTopicId, current.parentTopicId)) {
+        if (isSelfParent(topicId, parentTopicId)) {
+          return { success: false, error: SELF_PARENT_ERROR };
+        }
+        const parent = normalizeParentId(parentTopicId);
+        // Only a 24-hex value can name a topic, so anything else needs no walk.
+        if (
+          /^[0-9a-f]{24}$/.test(parent) &&
+          (await isInSubtree(
+            (parentIds) =>
+              collection
+                .find(
+                  { userId: owner, parentTopicId: { $in: idForms(parentIds) } } as any,
+                  { projection: { _id: 1 } }
+                )
+                .toArray(),
+            topicId,
+            parent
+          ))
+        ) {
+          return { success: false, error: SUBTREE_PARENT_ERROR };
+        }
+        updateData.parentTopicId = parent;
+      }
     } else if (parentTopicId === "") {
       updateData.parentTopicId = null;
     }
