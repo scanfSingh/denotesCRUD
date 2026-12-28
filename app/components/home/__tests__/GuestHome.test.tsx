@@ -258,6 +258,7 @@ describe("GuestHome CTA, footer, a11y", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "From sign-up to job ready in 5 steps",
+      "AI mock interview practice",
       "What you'll see",
       "Also in denotes",
       "Questions",

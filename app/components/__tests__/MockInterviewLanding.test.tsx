@@ -1,0 +1,79 @@
+import { render, screen } from "@testing-library/react";
+import { featureFlags, mergeWithDefaults, type FeatureFlags } from "@/lib/featureFlags";
+import { faqPage } from "@/lib/seo/jsonld";
+import MockInterviewLanding from "../mockInterview/MockInterviewLanding";
+import { getLandingContent } from "../mockInterview/landingContent";
+
+const ON = {
+  enabled: true,
+  roundsPractice: true,
+  video: true,
+  progressTracking: true,
+  learningPlan: true,
+  jobReadyVerdict: true,
+};
+
+const flags = (off: string[] = []): FeatureFlags => {
+  const value = (k: string, v: boolean) => (off.includes(k) ? false : v);
+  return mergeWithDefaults({
+    interview: { ...featureFlags.interview, ...Object.fromEntries(Object.entries(ON).map(([k, v]) => [k, value(k, v)])) },
+    jobReady: { ...featureFlags.jobReady, reportCard: value("reportCard", true) },
+  });
+};
+
+const GATED: Record<string, RegExp> = {
+  rounds: /Interview rounds you can practise|Practice mode|System design|can adapt/,
+  video: /webcam|read aloud/i,
+  scores: /Score every answer/,
+  plan: /Learning plan/,
+  verdict: /job.ready/i,
+  report: /report card/i,
+};
+
+const CASES: [string[], (keyof typeof GATED)[]][] = [
+  [["roundsPractice"], ["rounds"]],
+  [["video"], ["video"]],
+  [["progressTracking"], ["scores", "verdict", "report"]],
+  [["learningPlan"], ["plan"]],
+  [["jobReadyVerdict"], ["verdict", "report"]],
+  [["reportCard"], ["report"]],
+  [["roundsPractice", "video", "progressTracking", "learningPlan"], ["rounds", "video", "scores", "plan", "verdict", "report"]],
+];
+
+describe("MockInterviewLanding", () => {
+  it("shows every section with all flags on", () => {
+    const { container } = render(<MockInterviewLanding flags={flags()} />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    for (const re of Object.values(GATED)) expect(container.textContent).toMatch(re);
+  });
+
+  it.each(CASES)("with %j off, hides only what depends on it", (off, hidden) => {
+    const { container } = render(<MockInterviewLanding flags={flags(off)} />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    for (const [name, re] of Object.entries(GATED)) {
+      if (hidden.includes(name)) expect(container.textContent).not.toMatch(re);
+      else expect(container.textContent).toMatch(re);
+    }
+    // setup choices stay explained either way
+    expect(container.textContent).toContain("Easy, medium or hard. 30, 60 or 90 minutes.");
+  });
+
+  it.each([[[] as string[]], ...CASES.map(([off]) => [off])])("FAQ JSON-LD equals the visible FAQ with %j off", (off) => {
+    const { container } = render(<MockInterviewLanding flags={flags(off)} />);
+    const visible = Array.from(container.querySelectorAll("details")).map((d) => [
+      d.querySelector("summary")!.textContent,
+      d.querySelector("p")!.textContent,
+    ]);
+    const marked = faqPage(getLandingContent(flags(off)).faq).mainEntity.map((q) => [q.name, q.acceptedAnswer.text]);
+    expect(marked).toEqual(visible);
+  });
+
+  it("sends every call to action to /login and links home", () => {
+    render(<MockInterviewLanding flags={flags()} />);
+    const ctas = screen.getAllByRole("link", { name: /start|sign in/i });
+    expect(ctas.length).toBeGreaterThanOrEqual(4);
+    ctas.forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+    screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
+  });
+});

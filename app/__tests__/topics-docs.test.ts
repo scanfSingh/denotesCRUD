@@ -2,6 +2,8 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import sitemap from "@/app/sitemap";
 
+jest.mock("@/app/feature-flags-actions", () => ({ getAllFeatureFlags: jest.fn(async () => ({ interview: { enabled: true } })) }));
+
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 describe("merged topics page: sitemap and docs", () => {

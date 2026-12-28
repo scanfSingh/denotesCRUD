@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { auth } from "@/lib/auth";
 import { siteGraph } from "@/lib/seo/jsonld";
 import { publicPageMetadata } from "@/lib/seo/metadata";
+import { isSignedIn } from "@/lib/seo/session";
 import { getAllFeatureFlags } from "./feature-flags-actions";
 import HomeClient from "./components/home/HomeClient";
 import JsonLd from "./components/JsonLd";
@@ -23,15 +23,6 @@ export async function generateMetadata(): Promise<Metadata> {
     path: "/",
     image: "/opengraph-image",
   });
-}
-
-/** An error reading the session counts as signed out. */
-async function isSignedIn(): Promise<boolean> {
-  try {
-    return Boolean((await auth())?.user);
-  } catch {
-    return false;
-  }
 }
 
 export default async function Home() {

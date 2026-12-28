@@ -37,3 +37,16 @@ export function siteGraph(flags: FeatureFlags) {
     ],
   };
 }
+
+/** FAQPage from the questions and answers that are visible on the page. */
+export function faqPage(items: ReadonlyArray<{ question: string; answer: string }>) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: items.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  };
+}

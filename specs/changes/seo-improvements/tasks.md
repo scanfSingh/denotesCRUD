@@ -19,20 +19,20 @@
 - [x] A-14 Tests for Part A
 
 ### Part B (only after the owner approves `mockup.html`)
-- [ ] B-1 `landingContent.ts` (flag-gated copy and FAQ)
-- [ ] B-2 `MockInterviewLanding.tsx`
-- [ ] B-3 `faqPage(items)` in `lib/seo/jsonld.ts`
-- [ ] B-4 `app/mock-interview/layout.tsx` with metadata
-- [ ] B-5 `app/mock-interview/opengraph-image.tsx`
-- [ ] B-6 Home header, section and footer links in `GuestHome.tsx`
-- [ ] B-7 Add `/mock-interview` to the sitemap
-- [ ] B-8 Tests for Part B
-- [ ] B-9 Note the public page in MOCK_INTERVIEW_SETUP.md
+- [x] B-1 `landingContent.ts` (flag-gated copy and FAQ)
+- [x] B-2 `MockInterviewLanding.tsx`
+- [x] B-3 `faqPage(items)` in `lib/seo/jsonld.ts`
+- [x] B-4 `app/mock-interview/layout.tsx` with metadata
+- [x] B-5 `app/mock-interview/opengraph-image.tsx`
+- [x] B-6 Home header, section and footer links in `GuestHome.tsx`
+- [x] B-7 Add `/mock-interview` to the sitemap
+- [x] B-8 Tests for Part B
+- [x] B-9 Note the public page in MOCK_INTERVIEW_SETUP.md
 
 ## Notes
 - Do not start Part B without mockup approval.
 - After Part A alone, `/mock-interview` is noindex (root default). Part B turns it on.
 - `generateMetadata` and layouts must use `getAllFeatureFlags()` (database values), not the static `featureFlags`.
 - GuestHome tests require every link to keep the `min-h-11` class and CTAs named "Get started"/"Sign in" to point to `/login`; the new links must not use those names.
-- Check on the running app that a logged-out `/mock-interview` does not download the interview app's chunk. If it does, load the page body with `next/dynamic`.
+- Check on the running app that a logged-out `/mock-interview` does not download the interview app's chunk. If it does, load the page body with `next/dynamic`. (Checked: it did, so the app moved to `app/mock-interview/MockInterviewApp.tsx` and `page.tsx` loads it with `next/dynamic`; page tests import the new file.)
 - Copy must not promise jobs, rankings or unlimited use.

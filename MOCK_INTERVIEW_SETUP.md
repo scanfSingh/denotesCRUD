@@ -8,6 +8,16 @@ end.
 It reuses the same Gemini-primary/Groq-fallback setup as the AI chat
 assistant (see `RAG_CHAT_SETUP.md`) - no separate LLM keys needed.
 
+## Public landing page
+
+With `interview.enabled` on, a signed-out visit to `/mock-interview` returns a
+public, indexable landing page instead of redirecting to `/login`
+(`app/mock-interview/layout.tsx`); signed-in users get the interview app as
+before. Its copy and FAQ live in
+`app/components/mockInterview/landingContent.ts`, and each claim follows the
+flag of the feature it describes, so update it when a feature changes. With the
+flag off the page is noindex and left out of `/sitemap.xml`.
+
 ## How it works
 
 ```
@@ -94,7 +104,7 @@ buried in one session's notes.
   for it.
 - `getLearningInsights()` (a server action) reads the cached plan;
   `generateMyLearningInsights()` recomputes it from the latest feedback and
-  saves it. Both are called from `app/mock-interview/page.tsx`, with a
+  saves it. Both are called from `app/mock-interview/MockInterviewApp.tsx`, with a
   "Generate"/"Refresh" control under Past Interviews, and an "Update my
   learning plan" shortcut right after a fresh interview's own feedback.
 - Needs at least one completed interview - `generateMyLearningInsights()`
