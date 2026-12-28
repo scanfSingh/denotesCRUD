@@ -2895,6 +2895,7 @@ export async function setUserAdmin(
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
 
+    targetUserId = targetUserId.toLowerCase();
     const targetId = new ObjectId(targetUserId);
     const targetUser = await usersCollection.findOne({ _id: targetId });
     if (!targetUser) {
@@ -2910,7 +2911,7 @@ export async function setUserAdmin(
       }
 
       const callerId = await getCurrentUserId();
-      if (callerId && callerId === targetUserId) {
+      if (callerId && callerId.toLowerCase() === targetUserId) {
         return {
           success: false,
           error: "You can't remove your own admin access. Ask another admin.",
