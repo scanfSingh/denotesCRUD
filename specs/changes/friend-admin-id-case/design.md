@@ -6,6 +6,7 @@ Lowercase the ids before comparing or using them, the same way `linkTopics` does
 - `createPendingFriendRequest`: lowercase `fromId` and `toId` first, then run the existing self check. The rest of the function, including `findRelation`'s direction comparison against `existing.from.toString()`, then receives canonical ids.
 - `sendFriendRequest`: after the session check, inside the existing `try`, `toUserId = toUserId.toLowerCase()`, then the existing self check (kept, so a self request still opens no connection). A non-string argument now throws and returns "Failed to send friend request".
 - `setUserAdmin`: after the `ObjectId.isValid` check, lowercase `targetUserId` once and use it for `new ObjectId(...)`; compare against `callerId.toLowerCase()`. Order of the env-admin, self and last-admin refusals is unchanged.
+- `acceptFriendRequest`: after the existing not-found check and before `updateOne`, if `String(request.from).toLowerCase() === String(request.to).toLowerCase()`, return `{ success: false, error: "You cannot accept a friend request from yourself" }`. `rejectFriendRequest` and `removeFriend` are not changed.
 
 The report is a sibling script, so existing report output and tests stay as they are.
 
@@ -13,9 +14,9 @@ The report is a sibling script, so existing report output and tests stay as they
 | File | Change | Notes |
 | ---- | ------ | ----- |
 | `lib/friends/requests.ts` | modify | `createPendingFriendRequest` only |
-| `app/actions.ts` | modify | `sendFriendRequest`, `setUserAdmin` only |
+| `app/actions.ts` | modify | `sendFriendRequest`, `acceptFriendRequest`, `setUserAdmin` only |
 | `lib/friends/__tests__/requests.test.ts` | modify | Case-variant cases |
-| `app/__tests__/actions.sendFriendRequest.test.ts` | modify | Case-variant and cleanup cases |
+| `app/__tests__/actions.sendFriendRequest.test.ts` | modify | Case-variant, accept-refusal and cleanup cases |
 | `app/__tests__/actions.admin.test.ts` | modify | Case cases; the `ObjectId.isValid` mock must accept uppercase hex, as the driver does |
 | `scripts/report-self-friendships.js` | add | Read-only report |
 | `scripts/__tests__/report-self-friendships.test.ts` | add | |
@@ -30,6 +31,7 @@ No change. `friendRequests` stays `{ from: ObjectId, to: ObjectId, status: "pend
 | Name or route | Auth required | Input | Output |
 | ------------- | ------------- | ----- | ------ |
 | `sendFriendRequest` | yes (`getCurrentUserId`) | user id, any case | unchanged shape; self message for any case variant |
+| `acceptFriendRequest` | yes (`getCurrentUserId`) | request id | unchanged shape; new error for a self request |
 | `setUserAdmin` | yes (`isCurrentUserAdmin`) | user id any case, boolean | unchanged shape; self-removal message for any case variant |
 
 ## Report script
@@ -41,7 +43,7 @@ No change. `friendRequests` stays `{ from: ObjectId, to: ObjectId, status: "pend
 - Same `--user` validation and error exit as the existing report.
 
 ## UI
-None.
+No component change. `app/friends/page.tsx` already calls `acceptFriendRequest` and receives its result.
 
 ## Feature Flag / Env
 None. `MONGODB_URI` already exists. The fix applies regardless of the friends flags.

@@ -14,6 +14,7 @@ Use fixed lowercase hex ids that contain letters, so uppercasing changes them. `
 | 7 | AC7 report | Finds self rows stored as `ObjectId`, string and uppercase string, grouped by user and status; ignores normal rows and rows missing `from`/`to`; no names in output; empty message; source has no write calls (same regexes as `scripts/__tests__/report-topic-self-links.test.ts`) | `scripts/__tests__/report-self-friendships.test.ts` | none (pure functions) |
 | 8 | AC8 no quirk tests | Search of `main` found no test pinning either quirk; rows 1 and 4 assert the fix | n/a | n/a |
 | 9 | AC9 no new env var or flag | Reviewer checks the diff | n/a | n/a |
+| 10 | AC10 accept refused | Seed a self pending row: `acceptFriendRequest(rowId)` returns the self message, no `updateOne`, row stays `pending`, no revalidate. A pending row from another user is still accepted | FT | mongodb, auth, next/cache |
 
 ## Existing tests to keep passing
 - All of RT, FT, AT, `lib/invites/__tests__/redeem.test.ts`, `app/__tests__/invite-actions.test.ts`.
