@@ -21,6 +21,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run dev` / `build` / `start`
 - `npm run rag:ingest` (ingest public content into the vector index)
 - `npm run topics:orphans` (read-only report of data orphaned by earlier topic deletes)
+- `npm run topics:self-links` (read-only report of topics linked to themselves)
 
 ## Layout
 - `app/<route>/page.tsx` + `layout.tsx`: pages (topics (edit + read-only modes; /topics-view redirects), friends, crud (tasks), audio-notes, mock-interview, profile, admin, login, forgot/reset-password). Topics also hosts the read-only "Shared with me" source (`?shared=1`); `/shared-topics` only redirects there

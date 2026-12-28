@@ -107,6 +107,17 @@ npm run topics:orphans -- --user <userId>   # one user
 
 Removing anything it lists is not automated and needs the owner's approval.
 
+## Topics linked to themselves
+
+Linking a topic to itself is rejected, but earlier versions allowed it when the id was given in a different letter case. To list any such topics (read-only, ids only; uses `MONGODB_URI` from `.env.local`):
+
+```bash
+npm run topics:self-links                      # all users
+npm run topics:self-links -- --user <userId>   # one user
+```
+
+The script changes nothing. To remove a self-link, open the topic and use Unlink on the chip with its own title.
+
 ## AI usage limits
 
 Paid-AI features are limited per user per UTC day. Defaults can be overridden with server-side env vars (optional):

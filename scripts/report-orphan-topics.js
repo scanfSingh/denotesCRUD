@@ -115,7 +115,7 @@ function loadDotEnvLocal() {
   }
 }
 
-module.exports = { findOrphans, formatReport };
+module.exports = { findOrphans, formatReport, loadDotEnvLocal };
 
 if (require.main === module) {
   main().catch((err) => {

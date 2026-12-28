@@ -79,7 +79,7 @@ All routes except health require the token; every query is scoped by `userId = s
 | `PUT /api/v1/tasks/{id}` | `{title, description, completed, assignedTo?, deadlineMs?}` (absent assignee or deadline clears it) | 200 `{notify?}`; 400; 404; 409 permission denied; 422 |
 | `PUT /api/v1/tasks/{id}/completed` | `{completed}` (target value) | 204; 404; 409 |
 | `DELETE /api/v1/tasks/{id}` | | 204; 404; 409 (only `userId`/`createdBy` may delete) |
-| `POST /api/v1/topic-links` | `{topicId, linkedTopicId}` | 204; 400 `Invalid id`; 404 `Topic not found` |
+| `POST /api/v1/topic-links` | `{topicId, linkedTopicId}` | 204; 400 `Invalid id`; 400 `A topic cannot be linked to itself`; 404 `Topic not found` |
 | `DELETE /api/v1/topic-links/{topicId}/{linkedTopicId}` | | 204; 400 `Invalid id` |
 
 Errors are `{"error": "..."}`. Descriptions are stored as sent (max 1 MiB): Next.js sanitizes HTML before calling. Do not expose this service to other clients until a Java sanitizer exists.
