@@ -23,6 +23,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run topics:orphans` (read-only report of data orphaned by earlier topic deletes)
 - `npm run topics:self-links` (read-only report of topics linked to themselves)
 - `npm run topics:parent-cycles` (read-only report of self-parented topics and parent loops)
+- `npm run topics:duplicate-shares` (read-only report of topic ids stored more than once in a share)
 - `npm run friends:self` (read-only report of self friend requests and self friendships)
 
 ## Layout

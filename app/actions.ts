@@ -21,6 +21,7 @@ import {
   isSelfParent,
   normalizeParentId,
 } from "@/lib/topics/parent";
+import { normalizeShareIds } from "@/lib/topics/shareIds";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
@@ -1735,8 +1736,18 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
       return { success: false, error: "Please select at least one user to share with" };
     }
 
+    // Canonical unique ids; only these are used from here on
+    const uniqueTopicIds = normalizeShareIds(topicIds);
+    if (!uniqueTopicIds) {
+      return { success: false, error: "Some topics not found or you don't have permission" };
+    }
+    const recipientIds = normalizeShareIds(sharedWithUserIds);
+    if (!recipientIds) {
+      return { success: false, error: "Some users not found" };
+    }
+
     // Prevent sharing with yourself
-    if (sharedWithUserIds.includes(userId)) {
+    if (recipientIds.includes(userId.toLowerCase())) {
       return { success: false, error: "You cannot share topics with yourself" };
     }
 
@@ -1751,8 +1762,8 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
     const friendships = await friendRequestsCollection
       .find({
         $or: [
-          { from: new ObjectId(userId), to: { $in: sharedWithUserIds.map((id) => new ObjectId(id)) }, status: "accepted" },
-          { to: new ObjectId(userId), from: { $in: sharedWithUserIds.map((id) => new ObjectId(id)) }, status: "accepted" },
+          { from: new ObjectId(userId), to: { $in: recipientIds.map((id) => new ObjectId(id)) }, status: "accepted" },
+          { to: new ObjectId(userId), from: { $in: recipientIds.map((id) => new ObjectId(id)) }, status: "accepted" },
         ],
       })
       .toArray();
@@ -1763,7 +1774,7 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
       )
     );
 
-    const nonFriendIds = sharedWithUserIds.filter((id) => !friendIds.has(id));
+    const nonFriendIds = recipientIds.filter((id) => !friendIds.has(id));
     if (nonFriendIds.length > 0) {
       return { success: false, error: "You can only share topics with your friends" };
     }
@@ -1771,23 +1782,23 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
     // Verify all topics belong to the current user
     const topics = await topicsCollection
       .find({
-        _id: { $in: topicIds.map((id) => new ObjectId(id)) },
+        _id: { $in: uniqueTopicIds.map((id) => new ObjectId(id)) },
         userId: new ObjectId(userId),
       })
       .toArray();
 
-    if (topics.length !== topicIds.length) {
+    if (topics.length !== uniqueTopicIds.length) {
       return { success: false, error: "Some topics not found or you don't have permission" };
     }
 
     // Verify all users exist
     const sharedWithUsers = await usersCollection
       .find({
-        _id: { $in: sharedWithUserIds.map((id) => new ObjectId(id)) },
+        _id: { $in: recipientIds.map((id) => new ObjectId(id)) },
       })
       .toArray();
 
-    if (sharedWithUsers.length !== sharedWithUserIds.length) {
+    if (sharedWithUsers.length !== recipientIds.length) {
       return { success: false, error: "Some users not found" };
     }
 
@@ -1802,7 +1813,7 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
     });
 
     // Create or update shared topic record for each recipient
-    const sharePromises = sharedWithUserIds.map(async (recipientId) => {
+    const sharePromises = recipientIds.map(async (recipientId) => {
       // Check if there's an existing share from this user to this recipient
       const existingShare = await sharedTopicsCollection.findOne({
         sharedBy: new ObjectId(userId),
@@ -1811,8 +1822,8 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
 
       if (existingShare) {
         // Update existing share - add new topic IDs if not already present
-        const existingTopicIds = (existingShare.topicIds || []).map((id: ObjectId) => id.toString());
-        const newTopicIds = Array.from(new Set([...existingTopicIds, ...topicIds]));
+        const existingTopicIds = (existingShare.topicIds || []).map((id: ObjectId) => id.toString().toLowerCase());
+        const newTopicIds = Array.from(new Set([...existingTopicIds, ...uniqueTopicIds]));
         
         await sharedTopicsCollection.updateOne(
           { _id: existingShare._id },
@@ -1829,7 +1840,7 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
           sharedBy: new ObjectId(userId),
           sharedByName,
           sharedWith: new ObjectId(recipientId),
-          topicIds: topicIds.map((id) => new ObjectId(id)),
+          topicIds: uniqueTopicIds.map((id) => new ObjectId(id)),
           createdAt: new Date(),
           updatedAt: new Date(),
         });
