@@ -1,46 +1,60 @@
 # Signoff: notes-reports-download
 
-Generated: 2026-12-28T10:34:26Z
-Branch: feature/notes-reports-download at d8b2ec0 (base origin/main a88bfe0; local only, not pushed)
+Generated: 2026-12-28T17:54:00Z
+Branch: feature/notes-reports-download at e2859ec (base origin/main a88bfe0; pushed, PR #60)
 
-Covers the amended spec (no downloads feature flag). Replaces the signoff for the flagged version.
+Covers the whole feature: the original spec, the no-flag amendment and the PDF amendment (AC16 to AC23). Replaces the earlier signoff.
 
 ## Gates
 | Gate | Result | Notes |
 | ---- | ------ | ----- |
-| 1 Tasks complete | ⚠ verification-only lines unticked | All implementation tasks are ticked. Three lines in `tasks.md` stay unticked: the two `tsc` / test / build lines (run in this review, all pass) and "Reviewer re-run" (this file). The manual print check in the original line is an owner follow-up under the amendment. |
-| 2 Spec conformance | ✅ | No `downloads` flag read, `FF_DOWNLOADS` or `isDownloadsEnabled` remains outside `specs/`. |
-| 3 Acceptance criteria | ✅ | Removed tests are only the flag-off and default-off cases listed in `test.md`. |
-| 4 Safety and hygiene | ✅ | Session checked in every export route and print page. No new env vars. |
-| 5 Jest | ✅ | 334 suites, 3867 tests. |
+| 1 Tasks complete | ⚠ verification-only lines unticked | All implementation tasks are ticked. Unticked in `tasks.md`: the three `tsc` / test / build lines (run in this review, all pass) and the two "Reviewer re-run" lines (this file). The manual print check in the first of them is an owner follow-up. |
+| 2 Spec conformance | ✅ | Changes match the amendment's Impacted Files. No new dependency, action or route handler. |
+| 3 Acceptance criteria | ✅ | Existing tests changed only for the "Download .md" label and the second button. |
+| 4 Safety and hygiene | ✅ | Both new pages check the session and filter by `{_id, userId}`. No new env vars or raw HTML sinks. |
+| 5 Jest | ✅ | 336 suites, 3932 tests, including `noRawHtmlSinks.test.ts` (unchanged). |
 | 6 tsc and build | ✅ | Both exit 0. |
 
 ## Acceptance Criteria
-- [x] AC1 (revised) always on for signed-in users — `app/components/DownloadButton.tsx`, `lib/export/guard.ts:53-65`, `app/reports/gate.ts:7-12`; tests `lib/export/__tests__/guard.test.ts`, `app/reports/__tests__/pages.test.tsx:90`, component tests with no downloads flag
-- [x] AC2 signed out 401 / redirect — `lib/export/guard.ts:56`, `app/reports/gate.ts:11`; tests `guard.test.ts`, `pages.test.tsx:85`
-- [x] AC3 note download — `app/audio-notes/page.tsx:500,568`; tests `app/audio-notes/__tests__/page.download.test.tsx`, `app/api/export/__tests__/routes.test.ts:70`
-- [x] AC4 topic download — `app/topics/components/TopicReader.tsx:143,248`, `EditorPane.tsx:143`; tests `lib/export/__tests__/markdown.test.ts`, `TopicReader.test.tsx`, `EditorPane.test.tsx`, `routes.test.ts:82`
-- [x] AC5 notes ZIP — `lib/export/paths.ts`, `app/api/export/notes/route.ts`; tests `paths.test.ts`, `routes.test.ts:100`
-- [x] AC6 all-data ZIP — `lib/export/allData.ts`, `lib/export/data.ts`; test `routes.test.ts:112`
-- [x] AC7 interview PDF — `app/mock-interview/MockInterviewApp.tsx:1264,1319`, `app/reports/interview/[id]/page.tsx`; tests `pages.test.tsx`, `app/mock-interview/__tests__/page.download.test.tsx`
-- [x] AC8 learning plan — `app/reports/learning-plan/page.tsx`, `LearningPlanPanel.tsx:163`, `DownloadDataSection.tsx:46`; tests `pages.test.tsx:115`, `DownloadDataSection.test.tsx`
-- [x] AC9 report card — `app/reports/report-card/page.tsx`, `DownloadDataSection.tsx:47`; tests `pages.test.tsx:123,130`, `DownloadDataSection.test.tsx`
-- [x] AC10 print views — `app/reports/layout.tsx`, `styles/globals.css` (`@media print`), `RagChatGate.tsx`, `PrintButton.tsx`; test `PrintButton.test.tsx` (real print output not checked)
-- [x] AC11 own data only — `lib/export/data.ts:107-135`; tests `data.test.ts`, `routes.test.ts:88`, `pages.test.tsx:111`
-- [x] AC12 rate limits — `lib/export/guard.ts:58-64`; tests `guard.test.ts`, `DownloadButton.test.tsx`
-- [x] AC13 inert files — `lib/export/markdown.ts`, `lib/export/paths.ts`; tests `safety.test.ts`, `paths.test.ts`
-- [x] AC14 no silent partial export — `lib/export/guard.ts:66-72`; test `routes.test.ts:141,150`
-- [x] AC15 (revised) docs and guards — no downloads entry in `FEATURE_FLAGS.md` or `lib/admin/flagMeta.ts`; `specs/changes/java-common-flag/roadmap.md:100-103`; guard tests pass
+- [x] AC1 (revised) always on for signed-in users: `lib/export/guard.ts`, `app/reports/gate.ts:7-12`; tests `guard.test.ts`, `pages.test.tsx`
+- [x] AC2 signed out 401 / redirect: `lib/export/guard.ts`, `app/reports/gate.ts:11`; tests `guard.test.ts`, `pages.test.tsx`
+- [x] AC3 note download: `app/audio-notes/page.tsx:501-507,571-572`; tests `page.download.test.tsx`, `routes.test.ts`
+- [x] AC4 topic download: `TopicReader.tsx:144,250`, `EditorPane.tsx:146`; tests `markdown.test.ts`, `TopicReader.test.tsx`, `EditorPane.test.tsx`
+- [x] AC5 notes ZIP: `lib/export/paths.ts`, `app/api/export/notes/route.ts`; tests `paths.test.ts`, `routes.test.ts`
+- [x] AC6 all-data ZIP: `lib/export/allData.ts`, `lib/export/data.ts`; test `routes.test.ts`
+- [x] AC7 interview PDF: `app/reports/interview/[id]/page.tsx`; tests `pages.test.tsx`, `app/mock-interview/__tests__/page.download.test.tsx`
+- [x] AC8 learning plan: `app/reports/learning-plan/page.tsx`; tests `pages.test.tsx`, `DownloadDataSection.test.tsx`
+- [x] AC9 report card: `app/reports/report-card/page.tsx`; tests `pages.test.tsx`, `DownloadDataSection.test.tsx`
+- [x] AC10 print views: `app/reports/layout.tsx`, `styles/globals.css`, `RagChatGate.tsx`, `PrintButton.tsx`; test `PrintButton.test.tsx`
+- [x] AC11 own data only: `lib/export/data.ts:107-135`; tests `data.test.ts`, `routes.test.ts`, `noteTopic.test.tsx`
+- [x] AC12 rate limits: `lib/export/guard.ts`; tests `guard.test.ts`, `DownloadButton.test.tsx`
+- [x] AC13 inert files: `lib/export/markdown.ts`, `lib/export/paths.ts`; tests `safety.test.ts`, `paths.test.ts`
+- [x] AC14 no silent partial export: `lib/export/guard.ts`; test `routes.test.ts`
+- [x] AC15 (revised) docs and guards: no downloads flag entry; roadmap and flag guard tests pass
+- [x] AC16 PDF link beside each download: `audio-notes/page.tsx:507,572`, `TopicReader.tsx:145,251`, `EditorPane.tsx:147`, `ReportLink.tsx:21`; tests `page.download.test.tsx`, `TopicReader.test.tsx`, `EditorPane.test.tsx`, `ReportLink.test.tsx`
+- [x] AC17 "Download .md" and short phone labels: `DownloadButton.tsx:17-25,77-85`, `ReportLink.tsx:20,27`; same tests
+- [x] AC18 note view: `app/reports/note/[id]/page.tsx:25-48`; test `noteTopic.test.tsx` "note print view"
+- [x] AC19 topic view: `app/reports/topic/[id]/page.tsx:25-40`, `SafeHtml.tsx`; test `noteTopic.test.tsx` "topic print view" (with the XSS corpus)
+- [x] AC20 redirect and 404: `gate.ts:11`, `note/[id]/page.tsx:13`, `topic/[id]/page.tsx:15`, `data.ts:116-135`; test `noteTopic.test.tsx` "view access"
+- [x] AC21 print behaviour: `ReportShell.tsx`, `globals.css` `.report-rich-text`, `generateMetadata` in both pages; test `noteTopic.test.tsx`; also checked in headless Chromium (below)
+- [x] AC22 no combined PDF: none added; tests `page.download.test.tsx`, `DownloadDataSection.test.tsx`
+- [x] AC23 read failure: no catch in either page; test `noteTopic.test.tsx` "throws rather than rendering"
+
+## Manual check: production build, headless Chromium, minted session, stand-in Mongo
+- Signed out: 307 to `/login`. Another user's id, missing, malformed and operator-style ids: 404 with no foreign content. Failed read: 500.
+- Light, dark and mono themes: white background and dark text on screen and in print; the `.report-rich-text` rules apply on screen.
+- Long code lines, a long link, a long word and a 2400 px image stay within the page. No buttons or chat widget under print media. The Print button calls `window.print`.
 
 ## Other checks
-- Interview, learning plan and report card pages are still gated by their own flags. No committed test turns those flags off; checked with a temporary probe test (passed, then removed).
-- `DownloadButton` `min-h-11 md:min-h-0`: acceptable. It is the touch-target pattern already used in `app/topics/components/`, and applies below `md` only.
+- The cheerio mapping to the slim CJS build is confined to `noteTopic.test.tsx`. Production uses cheerio only in `lib/export/markdown.ts` and `lib/rag/loader.ts`, which keep their own tests on the normal build. Acceptable.
 
 ## Known issues
 Non-blocking:
-- No committed test covers the flag-off case for `interview.enabled`, `interview.learningPlan` or `isReportCardEnabled()` on the print pages.
-- `ReportLink` has no `min-h-11`, so it is shorter than `DownloadButton` on phones.
+- Phone widths, Audio Notes list: the row's buttons now stack in a column, so rows are taller. At 320 px they overhang the card edge by about 28 px but stay on screen.
+- Audio Notes list: a title or body with a very long unbroken word widens the row and pushes the buttons off screen. The text column has no `min-w-0` (the row layout predates this change).
+- No committed test covers the flag-off case for the interview, learning plan and report card print pages.
+- The Vercel `denotes-crud` status on e2859ec was still pending at review time (`denotesdev` passed).
 
-Owner follow-ups (the feature is live on merge, with no switch to turn it off):
-- Check the three print views through a real print dialog, including Safari.
-- On Vercel, download a ZIP over 4.5 MB and confirm it streams completely (a preview deployment can do this before merging).
+Owner follow-ups (live on merge, no switch to turn it off):
+- Check the print views through a real print dialog, including Safari.
+- On Vercel, download a ZIP over 4.5 MB and confirm it streams completely.
