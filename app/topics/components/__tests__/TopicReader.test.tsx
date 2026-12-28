@@ -220,3 +220,14 @@ describe("TopicReader description sanitising", () => {
     expect(screen.getByText("No description")).toBeInTheDocument();
   });
 });
+
+describe("TopicReader download", () => {
+  it.each([true, false])("offers both formats (desktop: %s)", (desktop) => {
+    mockMatchMedia(desktop);
+    setup();
+    expect(screen.getByRole("button", { name: "Download .md" })).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Download PDF" });
+    expect(link).toHaveAttribute("href", "/reports/topic/b");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+});

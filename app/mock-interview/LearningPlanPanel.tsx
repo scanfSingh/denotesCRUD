@@ -9,6 +9,7 @@ import {
   type MyLearningPlan,
 } from "../interview-learning-plan-actions";
 import { buildTopicsHref } from "@/lib/topics/mode";
+import ReportLink from "../components/ReportLink";
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 } as const;
 
@@ -155,9 +156,12 @@ export default function LearningPlanPanel({ active = true }: { active?: boolean 
             </button>
           )}
         </div>
-        <p className="mb-4 text-xs text-slate-400">
-          {doneCount} of {items.length} done
-        </p>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-slate-400">
+            {doneCount} of {items.length} done
+          </p>
+          <ReportLink href="/reports/learning-plan" />
+        </div>
 
         <ul className="space-y-2.5">
           {items.map((t) => (

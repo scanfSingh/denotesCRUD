@@ -102,6 +102,7 @@ export const FLAG_META: Record<string, FlagMeta> = {
   },
   "analytics.enabled": { label: "Growth analytics" },
 
+
   "ui.darkMode": { label: "Dark mode toggle" },
   "ui.apiStatusIndicator": { label: "API status indicator" },
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import ProtectedRoute from "../components/ProtectedRoute";
 import Navigation from "../components/Navigation";
 import AudioRecorder from "../components/AudioRecorder";
+import ReportLink from "../components/ReportLink";
 import Tabs from "../components/Tabs";
 import ProgressPanel from "./ProgressPanel";
 import LearningPlanPanel from "./LearningPlanPanel";
@@ -1258,6 +1259,12 @@ export default function MockInterviewApp() {
               </div>
               <FeedbackBody feedback={feedback} />
 
+              {sessionId && (
+                <div className="mb-3">
+                  <ReportLink href={`/reports/interview/${sessionId}`} />
+                </div>
+              )}
+
               {showLearningPlan ? (
                 <button
                   onClick={() => setActiveTab("learningPlan")}
@@ -1307,6 +1314,10 @@ export default function MockInterviewApp() {
                 <span className="text-2xl font-bold text-purple-300 tabular-nums">{detail.feedback.score}/10</span>
               </div>
               <FeedbackBody feedback={detail.feedback} />
+
+              <div className="mb-4">
+                <ReportLink href={`/reports/interview/${detail.id}`} />
+              </div>
 
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Transcript</p>
               <div className="space-y-4">

@@ -11,5 +11,9 @@ export default function RagChatGate() {
   const { status } = useSession();
   const { ragChat } = useFeatureFlags();
   if (status !== "authenticated" || !ragChat.enabled) return null;
-  return <RagChatWidget />;
+  return (
+    <div className="print:hidden">
+      <RagChatWidget />
+    </div>
+  );
 }

@@ -1,0 +1,133 @@
+import { render, screen } from "@testing-library/react";
+import { fakeMongo, hex, oid, OTHER, OWNER } from "@/lib/export/__testutils__/fakeDb";
+
+const mockDb = fakeMongo();
+const mockAuth = jest.fn();
+const mockFlags = jest.fn();
+const mockCard = jest.fn();
+const mockCardEnabled = jest.fn();
+
+// jsdom resolves bson's browser ESM build, which Jest can't load; the CJS build needs TextEncoder.
+jest.mock("bson", () => {
+  const { TextEncoder, TextDecoder } = jest.requireActual("util");
+  Object.assign(global, { TextEncoder, TextDecoder });
+  return jest.requireActual("../../../node_modules/bson/lib/bson.cjs");
+});
+jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => mockDb.client.connect() } }));
+jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
+jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
+jest.mock("@/lib/reportCard/store", () => ({ getMyReportCard: (...a: unknown[]) => mockCard(...a) }));
+jest.mock("@/lib/reportCard/enabled", () => ({ isReportCardEnabled: () => mockCardEnabled() }));
+jest.mock("next/navigation", () => ({
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  redirect: (to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  },
+}));
+
+import ReportsLayout from "../layout";
+import InterviewPage, { generateMetadata } from "../interview/[id]/page";
+import PlanPage from "../learning-plan/page";
+import CardPage from "../report-card/page";
+
+const SESSION = hex(1);
+const interview = (id = SESSION) => InterviewPage({ params: Promise.resolve({ id }) });
+const pages: [string, () => Promise<unknown>][] = [
+  ["layout", () => ReportsLayout({ children: null })],
+  ["interview", () => interview()],
+  ["learning plan", () => PlanPage()],
+  ["report card", () => CardPage()],
+];
+const flags = (over: Record<string, unknown> = {}) => ({
+  interview: { enabled: true, learningPlan: true },
+  ...over,
+});
+
+beforeEach(() => {
+  mockDb.reset();
+  mockAuth.mockResolvedValue({ user: { id: OWNER } });
+  mockFlags.mockResolvedValue(flags());
+  mockCardEnabled.mockReturnValue(true);
+  mockCard.mockResolvedValue({
+    active: true,
+    displayName: "Sam",
+    role: "Engineer",
+    difficulty: "medium",
+    displayAverage: "8.4",
+    verifiedAt: new Date("2026-05-01"),
+    interviewsCount: 5,
+    questionsCount: 20,
+    openToWork: false,
+    skills: [{ topic: "SQL", level: "Strong", score: 8 }],
+    scores: [{ score: 9, completedAt: "2026-04-01T00:00:00Z" }],
+  });
+  mockDb.data.interviewSessions = [
+    {
+      _id: oid(SESSION),
+      userId: oid(OWNER),
+      role: "Engineer",
+      difficulty: "medium",
+      durationMinutes: 30,
+      status: "completed",
+      createdAt: new Date("2026-12-21"),
+      feedback: { summary: "Solid <script>", strengths: ["Structured"], improvements: ["Trade-offs"], score: 7 },
+      turns: [{ question: "How to invalidate?", answer: "With a TTL" }],
+    },
+    { _id: oid(hex(2)), userId: oid(OTHER), feedback: { score: 1 }, turns: [] },
+  ];
+  mockDb.data.interviewInsights = [
+    { _id: oid(OWNER), overallSummary: "Focus on caching", topics: [{ topic: "Caching", reason: "weak", priority: "high", steps: ["Read"] }] },
+  ];
+});
+
+it.each(pages)("%s: redirects to /login signed out", async (_name, page) => {
+  mockAuth.mockResolvedValue(null);
+  await expect(page()).rejects.toThrow("REDIRECT /login");
+});
+
+it.each(pages)("%s: renders for a signed-in user", async (_name, page) => {
+  await expect(page()).resolves.toBeDefined();
+});
+
+it("shows every part of the interview report", async () => {
+  const { container } = render(await interview());
+  for (const part of [
+    "Interview report: Engineer",
+    "21 Dec 2026 · medium · 30 min · score 7/10",
+    "Solid <script>",
+    "Structured",
+    "Trade-offs",
+    "Q: How to invalidate?",
+    "A: With a TTL",
+  ]) {
+    expect(screen.getByText(part)).toBeInTheDocument();
+  }
+  expect(container.querySelector("script")).toBeNull();
+  expect((await generateMetadata({ params: Promise.resolve({ id: SESSION }) })).title).toContain("Engineer");
+});
+
+it.each([hex(2), hex(9), "bad"])("treats interview %s as not found", async (id) => {
+  await expect(interview(id)).rejects.toThrow("NOT_FOUND");
+});
+
+it("shows the learning plan, or not found without one", async () => {
+  render(await PlanPage());
+  expect(screen.getByText("Focus on caching")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Caching" })).toBeInTheDocument();
+  mockDb.data.interviewInsights = [];
+  await expect(PlanPage()).rejects.toThrow("NOT_FOUND");
+});
+
+it("shows the user's own active report card", async () => {
+  render(await CardPage());
+  expect(screen.getByRole("heading", { name: "Report card: Sam" })).toBeInTheDocument();
+  expect(screen.getByText("SQL: Strong")).toBeInTheDocument();
+  expect(mockCard).toHaveBeenCalledWith(OWNER);
+});
+
+it.each([null, { active: false }])("has no report card page for %p", async (card) => {
+  mockCard.mockResolvedValue(card);
+  await expect(CardPage()).rejects.toThrow("NOT_FOUND");
+});
