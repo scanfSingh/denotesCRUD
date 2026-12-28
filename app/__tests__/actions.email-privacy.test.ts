@@ -5,6 +5,7 @@ const U1 = "000000000000000000000002"; // friend, name == sentinel email
 const U2 = "000000000000000000000003"; // pending, name == sentinel email
 const U3 = "000000000000000000000004"; // plain-named, no friendship
 const ADMIN = "000000000000000000000005";
+const TOPIC = "0000000000000000000000a1";
 
 const mockLogError = jest.fn();
 jest.mock("@/lib/logger", () => ({
@@ -129,10 +130,10 @@ function seed() {
       { _id: oid("t1"), title: "T", userId: oid(U1), createdBy: oid(U1), createdByName: SENT, assignedTo: oid(ME), assignedToName: SENT, createdAt: t },
       { _id: oid("t2"), title: "T2", userId: oid(ME), createdBy: oid(ME), assignedTo: oid(U1), createdAt: t },
     ],
-    topics: [{ _id: oid("top1"), title: "Topic", userId: oid(ME) }],
+    topics: [{ _id: oid(TOPIC), title: "Topic", userId: oid(ME) }],
     sharedTopics: [
-      { _id: oid("s1"), sharedBy: oid(U1), sharedByName: SENT, sharedWith: oid(ME), topicIds: [oid("top1")], createdAt: t },
-      { _id: oid("s2"), sharedBy: oid(ME), sharedByName: "Me", sharedWith: oid(U1), topicIds: [oid("top1")], createdAt: t },
+      { _id: oid("s1"), sharedBy: oid(U1), sharedByName: SENT, sharedWith: oid(ME), topicIds: [oid(TOPIC)], createdAt: t },
+      { _id: oid("s2"), sharedBy: oid(ME), sharedByName: "Me", sharedWith: oid(U1), topicIds: [oid(TOPIC)], createdAt: t },
     ],
   };
 }
@@ -319,7 +320,7 @@ describe("persisted names are never raw emails", () => {
 
   it("shareTopics persists masked sharer name and emails the real address", async () => {
     db.sharedTopics = [];
-    const res = await actions.shareTopics(["top1"], [U1]);
+    const res = await actions.shareTopics([TOPIC], [U1]);
     expect(res.success).toBe(true);
     const w = writes.find((x) => x.collection === "sharedTopics")!;
     expect(w.doc.sharedByName).toBe("m***@m***.com");

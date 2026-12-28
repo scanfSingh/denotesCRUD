@@ -10,6 +10,7 @@
     "topics:orphans": "node scripts/report-orphan-topics.js",
     "topics:self-links": "node scripts/report-topic-self-links.js",
     "topics:parent-cycles": "node scripts/report-topic-parent-cycles.js",
+    "topics:duplicate-shares": "node scripts/report-duplicate-shares.js",
     "friends:self": "node scripts/report-self-friendships.js",
     "generate:brand": "node scripts/generate-brand-assets.js",
     "test": "jest",
