@@ -12,7 +12,7 @@
 - [x] 9. `package.json`: add `friends:self`.
 - [x] 10. `app/actions.ts`: in `acceptFriendRequest`, refuse a request whose `from` and `to` are the same user, before any write.
 - [x] 11. `app/__tests__/actions.sendFriendRequest.test.ts`: test that accepting a stored self request is refused and the row stays `pending`, and that accepting another user's request still succeeds.
-- [ ] 12. Docs: `QUICK_START.md` (next to "Topics linked to themselves"), `.claude/skills/denotes-project/SKILL.md`.
+- [x] 12. Docs: `QUICK_START.md` (next to "Topics linked to themselves"), `.claude/skills/denotes-project/SKILL.md`.
 
 ## Notes
 - Run `npm test`, `npx tsc --noEmit` and `npm run build`. No Java files change.
