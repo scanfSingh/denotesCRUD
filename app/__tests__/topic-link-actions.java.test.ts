@@ -51,6 +51,20 @@ import { linkTopics, unlinkTopics } from "../actions";
 const UID = "507f1f77bcf86cd799439011";
 const A = "507f1f77bcf86cd7994390aa";
 const B = "507f1f77bcf86cd7994390bb";
+const SELF_LINK = { success: false, error: "A topic cannot be linked to itself" };
+const MIXED = "507F1f77BCF86cd7994390Aa";
+const SELF_PAIRS = [
+  [A, A],
+  [A, A.toUpperCase()],
+  [A.toUpperCase(), A],
+  [MIXED, A],
+];
+// The mocked ObjectId keeps the raw string, so filters and updates show the ids actually used.
+const written = () =>
+  coll.updateOne.mock.calls.map(([filter, update]) => {
+    const [op, change] = Object.entries(update as Record<string, { linkedTopics: unknown }>)[0];
+    return [String(filter._id), op, String(change.linkedTopics)];
+  });
 const SECRET = "dummy-secret-dummy-secret-dummy-secret-0000";
 const fetchMock = jest.fn();
 const resp = (status: number, body?: unknown) => ({
@@ -94,6 +108,43 @@ describe("topic links area off", () => {
   });
 });
 
+describe("topic links on the Mongo path", () => {
+  it.each(SELF_PAIRS)("rejects a self-link in any hex case and writes nothing (%s, %s)", async (x, y) => {
+    expect(await linkTopics(x, y)).toEqual(SELF_LINK);
+    expect(coll.updateOne).not.toHaveBeenCalled();
+    expect(mockRevalidate).not.toHaveBeenCalled();
+  });
+
+  it("uses lowercase ids for uppercase input", async () => {
+    expect(await linkTopics(A.toUpperCase(), B.toUpperCase())).toEqual({ success: true });
+    expect(coll.findOne.mock.calls.map(([f]) => String(f._id))).toEqual([A, B]);
+    expect(await unlinkTopics(A.toUpperCase(), B.toUpperCase())).toEqual({ success: true });
+    expect(written()).toEqual([
+      [A, "$addToSet", B],
+      [B, "$addToSet", A],
+      [A, "$pull", B],
+      [B, "$pull", A],
+    ]);
+  });
+
+  it("relinking a pair in a different case repeats the same $addToSet writes", async () => {
+    expect(await linkTopics(A, B)).toEqual({ success: true });
+    expect(await linkTopics(A, B.toUpperCase())).toEqual({ success: true });
+    const writes = written();
+    expect(writes).toHaveLength(4);
+    expect(writes.slice(2)).toEqual(writes.slice(0, 2));
+    expect(writes.every(([, op]) => op === "$addToSet")).toBe(true);
+  });
+
+  it("unlinks a stored self-link", async () => {
+    expect(await unlinkTopics(A, A.toUpperCase())).toEqual({ success: true });
+    expect(written()).toEqual([
+      [A, "$pull", A],
+      [A, "$pull", A],
+    ]);
+  });
+});
+
 describe("topic links area on", () => {
   beforeEach(on);
 
@@ -112,15 +163,25 @@ describe("topic links area on", () => {
     expect(coll.updateOne).not.toHaveBeenCalled();
   });
 
-  it("equal raw ids short-circuit with no fetch", async () => {
-    expect(await linkTopics(A, A)).toEqual({ success: false, error: "A topic cannot be linked to itself" });
+  it.each(SELF_PAIRS)("rejects a self-link in any hex case with no fetch (%s, %s)", async (x, y) => {
+    expect(await linkTopics(x, y)).toEqual(SELF_LINK);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockRevalidate).not.toHaveBeenCalled();
   });
 
-  it("quirk 16: same id in a different hex case passes the guard and is sent to Java", async () => {
+  it("lowercases uppercase ids in the POST body and the DELETE path", async () => {
     fetchMock.mockResolvedValue(resp(204));
-    expect(await linkTopics(A, A.toUpperCase())).toEqual({ success: true });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ topicId: A, linkedTopicId: A.toUpperCase() });
+    expect(await linkTopics(A.toUpperCase(), B.toUpperCase())).toEqual({ success: true });
+    expect(await unlinkTopics(A.toUpperCase(), B.toUpperCase())).toEqual({ success: true });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ topicId: A, linkedTopicId: B });
+    expect(fetchMock.mock.calls[1][0]).toBe(`https://x.example/api/v1/topic-links/${A}/${B}`);
+  });
+
+  it("sends the DELETE for a self pair so a stored self-link can be removed", async () => {
+    fetchMock.mockResolvedValue(resp(204));
+    expect(await unlinkTopics(A, A.toUpperCase())).toEqual({ success: true });
+    expect(fetchMock.mock.calls[0][0]).toBe(`https://x.example/api/v1/topic-links/${A}/${A}`);
+    expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
   });
 
   it("maps 404 to Topic not found and 400 to the generic failure", async () => {

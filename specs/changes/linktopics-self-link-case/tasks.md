@@ -1,9 +1,9 @@
 # Tasks: linktopics-self-link-case
 
 ## Implementation Checklist
-- [ ] 1. `app/actions.ts`: lowercase both ids in `linkTopics`; one self check above the Java/Mongo split; remove the two old checks.
-- [ ] 2. `app/actions.ts`: lowercase both ids in `unlinkTopics` (no self check).
-- [ ] 3. `app/__tests__/topic-link-actions.java.test.ts`: replace the "quirk 16" test and add the TypeScript cases in `test.md`.
+- [x] 1. `app/actions.ts`: lowercase both ids in `linkTopics`; one self check above the Java/Mongo split; remove the two old checks.
+- [x] 2. `app/actions.ts`: lowercase both ids in `unlinkTopics` (no self check).
+- [x] 3. `app/__tests__/topic-link-actions.java.test.ts`: replace the "quirk 16" test and add the TypeScript cases in `test.md`.
 - [ ] 4. `TopicLinkService.link`: reject equal `ObjectId`s with 400 before the ownership lookups.
 - [ ] 5. `TopicLinkRequest.java`: correct the Javadoc.
 - [ ] 6. `TopicLinkControllerTest.java`: replace `uppercaseHexSelfLinkIsNotFixedInJava` and add the Java cases in `test.md`.

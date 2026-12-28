@@ -1278,11 +1278,14 @@ export async function linkTopics(topicId: string, linkedTopicId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
+    // Hex ids are case-insensitive, so normalise before comparing or using them.
+    topicId = topicId.toLowerCase();
+    linkedTopicId = linkedTopicId.toLowerCase();
+    if (topicId === linkedTopicId) {
+      return { success: false, error: "A topic cannot be linked to itself" };
+    }
+
     if (isJavaTopicLinksEnabled()) {
-      // Raw string compare, before any id validation or request, exactly as the Mongo path.
-      if (topicId === linkedTopicId) {
-        return { success: false, error: "A topic cannot be linked to itself" };
-      }
       try {
         await javaLinkTopics(userId, topicId, linkedTopicId);
         revalidatePath("/topics");
@@ -1298,10 +1301,6 @@ export async function linkTopics(topicId: string, linkedTopicId: string) {
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const collection = db.collection("topics");
-
-    if (topicId === linkedTopicId) {
-      return { success: false, error: "A topic cannot be linked to itself" };
-    }
 
     // Verify both topics belong to the user
     const topic = await collection.findOne({
@@ -1345,6 +1344,9 @@ export async function unlinkTopics(topicId: string, linkedTopicId: string) {
     if (!userId) {
       return { success: false, error: "Unauthorized" };
     }
+
+    topicId = topicId.toLowerCase();
+    linkedTopicId = linkedTopicId.toLowerCase();
 
     if (isJavaTopicLinksEnabled()) {
       try {
