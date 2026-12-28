@@ -39,15 +39,15 @@
 - Export routes must not be imported by client code.
 
 ## Amendment 2026-12-28: remove the feature flag
-- [ ] Remove the `downloads` group from lib/featureFlags.ts
-- [ ] Remove the Downloads group label and flag entry from lib/admin/flagMeta.ts
-- [ ] Remove `isDownloadsEnabled` from lib/export/enabled.ts (keep `resolvedFlags`) and its call in lib/export/guard.ts; fix the order comment
-- [ ] Remove the downloads check from app/reports/gate.ts (keep the session check and resolved flags)
-- [ ] Remove the flag gating from DownloadButton and ReportLink and update their comments
-- [ ] Remove the flag gating from app/profile/DownloadDataSection.tsx
-- [ ] Remove the Downloads section from FEATURE_FLAGS.md
-- [ ] Update tests as listed in test.md
-- [ ] Search app/ and lib/ for `downloads` flag reads and `FF_DOWNLOADS`; none may remain
+- [x] Remove the `downloads` group from lib/featureFlags.ts
+- [x] Remove the Downloads group label and flag entry from lib/admin/flagMeta.ts
+- [x] Remove `isDownloadsEnabled` from lib/export/enabled.ts (keep `resolvedFlags`) and its call in lib/export/guard.ts; fix the order comment
+- [x] Remove the downloads check from app/reports/gate.ts (keep the session check and resolved flags)
+- [x] Remove the flag gating from DownloadButton and ReportLink and update their comments
+- [x] Remove the flag gating from app/profile/DownloadDataSection.tsx
+- [x] Remove the Downloads section from FEATURE_FLAGS.md
+- [x] Update tests as listed in test.md
+- [x] Search app/ and lib/ for `downloads` flag reads and `FF_DOWNLOADS`; none may remain
 - [ ] `npx tsc --noEmit`, `npm test`, `npm run build`
 - [ ] Reviewer re-run: signoff.md covers the flagged version only
 

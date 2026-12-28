@@ -1,12 +1,9 @@
 "use client";
 
-import { useFeatureFlags } from "./FeatureFlagsProvider";
 import { DownloadIcon } from "./DownloadButton";
 
-/** Opens a print view in a new tab. Renders nothing while downloads are off. */
+/** Opens a print view in a new tab. */
 export default function ReportLink({ href, label = "Download PDF" }: { href: string; label?: string }) {
-  const { downloads } = useFeatureFlags();
-  if (!downloads?.enabled) return null;
   return (
     <a
       href={href}

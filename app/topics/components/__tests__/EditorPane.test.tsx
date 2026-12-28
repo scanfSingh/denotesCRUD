@@ -22,11 +22,6 @@ jest.mock("@/app/components/RichTextEditor", () => ({
   ),
 }));
 
-let mockDownloads = false;
-jest.mock("@/app/components/FeatureFlagsProvider", () => ({
-  useFeatureFlags: () => ({ downloads: { enabled: mockDownloads } }),
-}));
-
 const t = (id: string, title: string, extra = {}) => ({ _id: id, title, description: "", linkedTopics: [] as string[], ...extra });
 const topics = [
   t("a", "Root A", { subjectId: "s1", description: "<p>x</p>", updatedAt: new Date("2024-02-03T10:00:00Z") }),
@@ -253,10 +248,7 @@ describe("EditorPane", () => {
 });
 
 describe("EditorPane download", () => {
-  afterEach(() => (mockDownloads = false));
-
   it("is offered for a saved topic only", () => {
-    mockDownloads = true;
     const { unmount } = render(<Harness />);
     expect(screen.getByRole("button", { name: "Download" })).toHaveAttribute("type", "button");
     unmount();

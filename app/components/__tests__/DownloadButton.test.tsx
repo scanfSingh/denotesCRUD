@@ -1,10 +1,5 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
-let mockDownloads = true;
-jest.mock("@/app/components/FeatureFlagsProvider", () => ({
-  useFeatureFlags: () => ({ downloads: { enabled: mockDownloads } }),
-}));
-
 import DownloadButton from "@/app/components/DownloadButton";
 import ReportLink from "@/app/components/ReportLink";
 
@@ -12,7 +7,6 @@ const fetchMock = jest.fn();
 let saved: string[] = [];
 
 beforeEach(() => {
-  mockDownloads = true;
   saved = [];
   fetchMock.mockReset();
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -64,13 +58,7 @@ it.each([
   expect(saved).toEqual([]);
 });
 
-it("renders no button or report link while the flag is off", () => {
-  mockDownloads = false;
-  const { container } = render(
-    <>
-      <DownloadButton url="/u" />
-      <ReportLink href="/reports/learning-plan" />
-    </>
-  );
-  expect(container).toBeEmptyDOMElement();
+it("renders the report link with no flag set up", () => {
+  render(<ReportLink href="/reports/learning-plan" />);
+  expect(screen.getByRole("link", { name: "Download PDF" })).toHaveAttribute("href", "/reports/learning-plan");
 });

@@ -3,7 +3,6 @@ import { auth } from "@/lib/auth";
 import { logError } from "@/lib/logger";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
 import { ExportTooLargeError, isValidId } from "./data";
-import { isDownloadsEnabled } from "./enabled";
 import { stripLoneSurrogates } from "./paths";
 
 export type ExportKind = "one" | "bulk";
@@ -42,7 +41,7 @@ export function zipResponse(filename: string, body: ReadableStream<Uint8Array>):
 }
 
 /**
- * Checks, in order: flag, session, cross-site, rate limit. Then runs `build`
+ * Checks, in order: session, cross-site, rate limit. Then runs `build`
  * with the session user id (the only source of identity).
  */
 export async function handleExport(
@@ -52,7 +51,6 @@ export async function handleExport(
 ): Promise<Response> {
   let userId: string | undefined;
   try {
-    if (!(await isDownloadsEnabled())) return notFoundResponse();
     const session = await auth();
     userId = session?.user?.id as string | undefined;
     if (!isValidId(userId)) return exportError(401, "Please sign in to download.");

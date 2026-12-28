@@ -15,7 +15,7 @@ jest.mock("../../components/ProtectedRoute", () => ({ __esModule: true, default:
 jest.mock("../../components/Navigation", () => ({ __esModule: true, default: () => null }));
 jest.mock("../../components/AudioRecorder", () => ({ __esModule: true, default: () => null }));
 jest.mock("../../components/FeatureFlagsProvider", () => ({
-  useFeatureFlags: () => ({ interview: { enabled: true }, downloads: { enabled: true } }),
+  useFeatureFlags: () => ({ interview: { enabled: true } }),
 }));
 
 import * as actions from "../../interview-actions";

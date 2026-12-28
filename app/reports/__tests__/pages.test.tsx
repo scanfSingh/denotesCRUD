@@ -41,7 +41,6 @@ const pages: [string, () => Promise<unknown>][] = [
   ["report card", () => CardPage()],
 ];
 const flags = (over: Record<string, unknown> = {}) => ({
-  downloads: { enabled: true },
   interview: { enabled: true, learningPlan: true },
   ...over,
 });
@@ -83,14 +82,13 @@ beforeEach(() => {
   ];
 });
 
-it.each(pages)("%s: not found while the flag is off", async (_name, page) => {
-  mockFlags.mockResolvedValue(flags({ downloads: { enabled: false } }));
-  await expect(page()).rejects.toThrow("NOT_FOUND");
-});
-
 it.each(pages)("%s: redirects to /login signed out", async (_name, page) => {
   mockAuth.mockResolvedValue(null);
   await expect(page()).rejects.toThrow("REDIRECT /login");
+});
+
+it.each(pages)("%s: renders for a signed-in user", async (_name, page) => {
+  await expect(page()).resolves.toBeDefined();
 });
 
 it("shows every part of the interview report", async () => {

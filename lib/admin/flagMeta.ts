@@ -20,7 +20,6 @@ export const FLAG_GROUP_LABELS: Record<string, string> = {
   jobMatch: "Job match",
   announcements: "Announcements",
   analytics: "Analytics",
-  downloads: "Downloads",
   ui: "Interface",
   navigation: "Navigation",
 };
@@ -103,7 +102,6 @@ export const FLAG_META: Record<string, FlagMeta> = {
   },
   "analytics.enabled": { label: "Growth analytics" },
 
-  "downloads.enabled": { label: "Downloads" },
 
   "ui.darkMode": { label: "Dark mode toggle" },
   "ui.apiStatusIndicator": { label: "API status indicator" },

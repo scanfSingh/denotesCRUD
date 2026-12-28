@@ -9,8 +9,3 @@ export async function resolvedFlags(): Promise<FeatureFlags> {
     return featureFlags;
   }
 }
-
-/** downloads.enabled, default OFF, so a DB hiccup can't enable the feature. */
-export async function isDownloadsEnabled(): Promise<boolean> {
-  return (await resolvedFlags()).downloads?.enabled === true;
-}

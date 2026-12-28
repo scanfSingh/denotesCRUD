@@ -9,13 +9,11 @@ import { getMyReportCardState } from "../report-card-actions";
 
 export default function DownloadDataSection() {
   const flags = useFeatureFlags();
-  const enabled = Boolean(flags.downloads?.enabled);
   const planOn = Boolean(flags.interview?.learningPlan);
   const [hasPlan, setHasPlan] = useState(false);
   const [hasCard, setHasCard] = useState(false);
 
   useEffect(() => {
-    if (!enabled) return;
     if (planOn) {
       getMyLearningPlan()
         .then((v) => setHasPlan(Boolean(v.plan)))
@@ -24,9 +22,7 @@ export default function DownloadDataSection() {
     getMyReportCardState()
       .then((v) => setHasCard(v.shared))
       .catch(() => {});
-  }, [enabled, planOn]);
-
-  if (!enabled) return null;
+  }, [planOn]);
 
   return (
     <section

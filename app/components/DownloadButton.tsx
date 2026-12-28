@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { useFeatureFlags } from "./FeatureFlagsProvider";
 
 const STYLE =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-indigo-500 bg-indigo-50 dark:bg-indigo-950 mono:bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-200 mono:text-black hover:bg-indigo-100 dark:hover:bg-indigo-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500";
+  "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-indigo-500 bg-indigo-50 dark:bg-indigo-950 mono:bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 dark:text-indigo-200 mono:text-black hover:bg-indigo-100 dark:hover:bg-indigo-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:min-h-0";
 
 export function DownloadIcon() {
   return (
@@ -21,12 +20,10 @@ function fileName(res: Response): string {
   return /filename="([^"]*)"/i.exec(header)?.[1] || "download";
 }
 
-/** Fetches an export and saves it. Renders nothing while downloads are off. */
+/** Fetches an export and saves it. */
 export default function DownloadButton({ url, label = "Download" }: { url: string; label?: string }) {
-  const { downloads } = useFeatureFlags();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!downloads?.enabled) return null;
 
   const download = async (e: MouseEvent) => {
     // Some buttons sit inside clickable rows.

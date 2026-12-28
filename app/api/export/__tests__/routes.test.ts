@@ -6,7 +6,6 @@ const mockDb = fakeMongo();
 const mockAuth = jest.fn();
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => mockDb.client.connect() } }));
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
-jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: async () => ({ downloads: { enabled: true } }) }));
 jest.mock("@/lib/security/authRateLimit", () => ({
   hashKey: (v: string) => v,
   consumeAuthLimit: async () => ({ allowed: true, count: 1 }),

@@ -123,9 +123,6 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 
 - `NEXT_PUBLIC_FF_ANALYTICS` (`analytics.enabled`, default **on**; set to `"false"` to turn off): server-side first-time events `signup`, `cv_uploaded`, `report_card_shared` and `daily_practice_answered` in `analyticsEvents` (only `userId`, `name`, `createdAt`; no email, name, IP or free text), plus the admin overview "Growth funnel" (7 and 30 days). First interview started and completed are derived from `interviewSessions` at read time. With the flag off nothing is written and the section shows "Analytics is off".
 
-### Downloads
-- `NEXT_PUBLIC_FF_DOWNLOADS` (`downloads.enabled`, default **off**; set to exactly `"true"` to default it on): lets signed-in users download their own content. Audio Notes and topic pages get "Download" (Markdown) and "Download all notes" (ZIP); mock interview reports, the learning plan and the report card get a print view for "Save as PDF"; Profile gets a "Your data" card with "Download all my data". With it off, no control appears, `/api/export/*` returns 404 and `/reports/*` is not found. Limits per user: 5 ZIP downloads per hour and 60 single files per 10 minutes. The owner turns it on or off at /admin/flags; a value persisted in the database overrides this env default, and if the database is unreachable the server uses the last value it read, else the env default (off). No new env vars besides the flag.
-
 ### Navigation Features
 
 | Flag | Default | Description |

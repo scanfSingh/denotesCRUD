@@ -1,11 +1,6 @@
 import { render, screen, fireEvent, within } from "@testing-library/react";
 import TopicReader from "@/app/topics/components/TopicReader";
 
-let mockDownloads = false;
-jest.mock("@/app/components/FeatureFlagsProvider", () => ({
-  useFeatureFlags: () => ({ downloads: { enabled: mockDownloads } }),
-}));
-
 const t = (id: string, title: string, extra = {}) => ({ _id: id, title, description: "", linkedTopics: [] as string[], ...extra });
 const topics = [
   t("a", "Root A"),
@@ -44,7 +39,6 @@ function setup(topic: (typeof topics)[number] | null = topics[1], extra: Partial
 afterEach(() => {
   // @ts-expect-error restore the jsdom default (no matchMedia)
   delete window.matchMedia;
-  mockDownloads = false;
   document.body.style.overflow = "";
 });
 
@@ -228,15 +222,9 @@ describe("TopicReader description sanitising", () => {
 });
 
 describe("TopicReader download", () => {
-  it.each([true, false])("offers Download when the flag is on (desktop: %s)", (desktop) => {
+  it.each([true, false])("offers Download (desktop: %s)", (desktop) => {
     mockMatchMedia(desktop);
-    mockDownloads = true;
     setup();
     expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
-  });
-
-  it("offers nothing while the flag is off", () => {
-    setup();
-    expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
   });
 });
