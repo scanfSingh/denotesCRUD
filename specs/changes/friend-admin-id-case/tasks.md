@@ -7,9 +7,9 @@
 - [x] 4. `lib/friends/__tests__/requests.test.ts`: add the helper cases in `test.md`.
 - [x] 5. `app/__tests__/actions.sendFriendRequest.test.ts`: add the action and cleanup cases.
 - [x] 6. `app/__tests__/actions.admin.test.ts`: fix the `isValid` mock and add the admin cases.
-- [ ] 7. `scripts/report-self-friendships.js`: add the read-only report.
-- [ ] 8. `scripts/__tests__/report-self-friendships.test.ts`: add tests.
-- [ ] 9. `package.json`: add `friends:self`.
+- [x] 7. `scripts/report-self-friendships.js`: add the read-only report.
+- [x] 8. `scripts/__tests__/report-self-friendships.test.ts`: add tests.
+- [x] 9. `package.json`: add `friends:self`.
 - [x] 10. `app/actions.ts`: in `acceptFriendRequest`, refuse a request whose `from` and `to` are the same user, before any write.
 - [x] 11. `app/__tests__/actions.sendFriendRequest.test.ts`: test that accepting a stored self request is refused and the row stays `pending`, and that accepting another user's request still succeeds.
 - [ ] 12. Docs: `QUICK_START.md` (next to "Topics linked to themselves"), `.claude/skills/denotes-project/SKILL.md`.
