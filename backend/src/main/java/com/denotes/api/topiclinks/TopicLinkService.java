@@ -20,6 +20,8 @@ public class TopicLinkService {
         ObjectId caller = oid(userId);
         ObjectId a = oid(req == null ? null : req.topicId());
         ObjectId b = oid(req.linkedTopicId());
+        // Compared as ObjectIds, so hex case does not matter.
+        if (a.equals(b)) throw new ApiException(400, "A topic cannot be linked to itself");
         boolean ownsA = repo.owns(caller, a);
         boolean ownsB = repo.owns(caller, b);
         if (!ownsA || !ownsB) throw new ApiException(404, "Topic not found");

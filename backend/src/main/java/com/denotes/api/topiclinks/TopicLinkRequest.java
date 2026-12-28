@@ -1,4 +1,4 @@
 package com.denotes.api.topiclinks;
 
-/** Raw ids as sent by Next. Java never compares them to each other (the self-link guard stays in Next). */
+/** Raw ids as sent by Next. {@link TopicLinkService#link} rejects a self-link after parsing them. */
 public record TopicLinkRequest(String topicId, String linkedTopicId) {}

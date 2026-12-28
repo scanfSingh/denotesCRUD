@@ -49,10 +49,30 @@ class TopicLinkControllerTest extends ApiTestBase {
         verify(repo, times(4)).addLink(any(), any(), any());
     }
 
-    @Test void uppercaseHexSelfLinkIsNotFixedInJava() throws Exception {
+    @Test void selfLinkInAnyHexCaseIs400WithNoLookupOrWrite() throws Exception {
         when(repo.owns(any(), any())).thenReturn(true);
-        mvc.perform(auth(post("/api/v1/topic-links")).content(body(A, A.toUpperCase()))).andExpect(status().isNoContent());
-        verify(repo, times(2)).addLink(user, a, a);
+        String upper = A.toUpperCase();
+        for (String[] pair : new String[][] {{A, A}, {A, upper}, {upper, A}}) {
+            mvc.perform(auth(post("/api/v1/topic-links")).content(body(pair[0], pair[1])))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("A topic cannot be linked to itself"));
+        }
+        verify(repo, never()).owns(any(), any());
+        verify(repo, never()).addLink(any(), any(), any());
+    }
+
+    @Test void uppercaseDistinctIdsLinkTheSameObjectIds() throws Exception {
+        when(repo.owns(any(), any())).thenReturn(true);
+        mvc.perform(auth(post("/api/v1/topic-links")).content(body(A, B))).andExpect(status().isNoContent());
+        mvc.perform(auth(post("/api/v1/topic-links")).content(body(A.toUpperCase(), B.toUpperCase())))
+                .andExpect(status().isNoContent());
+        verify(repo, times(2)).addLink(user, a, b);
+        verify(repo, times(2)).addLink(user, b, a);
+    }
+
+    @Test void unlinkAcceptsASelfPairSoItCanBeRemoved() throws Exception {
+        mvc.perform(auth(delete("/api/v1/topic-links/" + A + "/" + A))).andExpect(status().isNoContent());
+        verify(repo, times(2)).removeLink(user, a, a);
     }
 
     @Test void foreignOrMissingTopicIs404WithNoWrite() throws Exception {
