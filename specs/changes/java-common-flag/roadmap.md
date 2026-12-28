@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 58 in the 14 `app/*-actions.ts` files) and 17 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 79 actions and 16 route files that are candidates, plus the Auth.js route that stays.
+Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 58 in the 14 `app/*-actions.ts` files) and 21 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 79 actions and 20 route files that are candidates, plus the Auth.js route that stays.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -77,7 +77,7 @@ Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 5
 
 Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 8 + 5 + 1 = 103.
 
-### 1.3 Route files (17)
+### 1.3 Route files (21)
 | Route | Methods | Slice |
 | --- | --- | --- |
 | `app/api/auth/[...nextauth]/route.ts` | GET, POST | stays (Auth.js) |
@@ -97,6 +97,12 @@ Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 8 + 5 + 1 = 103.
 | `app/api/rag/chat/reset/route.ts` | POST | S9 |
 | `app/api/rag/health/route.ts` | GET | S9 |
 | `app/api/rag/ingest/route.ts` | POST | S9 |
+| `app/api/export/notes/[id]/route.ts` | GET | S11 |
+| `app/api/export/topics/[id]/route.ts` | GET | S11 |
+| `app/api/export/notes/route.ts` | GET | S11 |
+| `app/api/export/all/route.ts` | GET | S11 |
+
+Direct Mongo reads: `lib/export/data.ts` (used by the export routes) and the `app/reports/*` print views query Mongo directly, with no server action. They must move to Java endpoints before Mongo access is retired. The guard test cannot catch page reads.
 
 ## 2. Rules that apply to every slice
 
@@ -207,6 +213,7 @@ Order rationale: pure data first (cheap, the pattern is proven), then admin/ops 
 
 ### S11. Home aggregate, cleanup and retirement
 - Actions: getHomeDashboard (1); retire testDatabaseConnection.
+- Routes: `/api/export/notes/[id]`, `/api/export/topics/[id]`, `/api/export/notes`, `/api/export/all` (all GET); also move the `lib/export/data.ts` reads used by `app/reports/*`.
 - Collections: reads from daily practice, interviews, job-ready, topics, announcements (an aggregator over data owned by earlier slices).
 - Parity risks: this action composes several already-migrated areas and has a latency budget (`specs/changes/perf-home-load`); one Java aggregate endpoint should replace N calls, not add N more.
 - Stays in Next: the server component page, `FeatureFlagsProvider`, and the flag-resolved request fields passed to Java.
