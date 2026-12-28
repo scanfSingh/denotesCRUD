@@ -541,8 +541,8 @@ export default function AudioNotesPage() {
                             : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
                         }`}
                       >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
                             <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">
                               {note.title}
                             </h3>
@@ -567,7 +567,7 @@ export default function AudioNotesPage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex flex-wrap items-start justify-end gap-2 ml-4">
+                          <div className="flex flex-wrap items-start gap-2 sm:ml-3 sm:shrink-0 sm:justify-end">
                             <DownloadButton url={`/api/export/notes/${note._id}`} label="Download .md" shortLabel=".md" />
                             <ReportLink href={`/reports/note/${note._id}`} shortLabel="PDF" />
                             <button
