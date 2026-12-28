@@ -9,6 +9,7 @@
     "rag:ingest": "node scripts/ingest-rag-content.js",
     "topics:orphans": "node scripts/report-orphan-topics.js",
     "topics:self-links": "node scripts/report-topic-self-links.js",
+    "topics:parent-cycles": "node scripts/report-topic-parent-cycles.js",
     "friends:self": "node scripts/report-self-friendships.js",
     "generate:brand": "node scripts/generate-brand-assets.js",
     "test": "jest",

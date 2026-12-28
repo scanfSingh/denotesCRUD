@@ -148,7 +148,7 @@ describe("switch on", () => {
     expect(coll.findOne).not.toHaveBeenCalled();
   });
 
-  it("update: omitted vs cleared fields and self-parent", async () => {
+  it("update: omitted vs cleared fields; the own id is sent for Java to judge", async () => {
     fetchMock.mockResolvedValue(resp(204));
     expect(await updateTopic(TID, form({ title: "t", subjectId: "" }))).toEqual({ success: true });
     const b = sentBody();
@@ -156,7 +156,7 @@ describe("switch on", () => {
     expect("parentTopicId" in b).toBe(false);
     fetchMock.mockClear();
     await updateTopic(TID, form({ title: "t", parentTopicId: TID }));
-    expect("parentTopicId" in sentBody()).toBe(false);
+    expect(sentBody().parentTopicId).toBe(TID);
     expect(mockReindex).toHaveBeenCalledWith(UID);
   });
 

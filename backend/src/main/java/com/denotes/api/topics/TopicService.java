@@ -2,6 +2,7 @@ package com.denotes.api.topics;
 
 import static com.denotes.api.common.Ids.oid;
 
+import com.denotes.api.common.JsWhitespace;
 import com.denotes.api.error.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -18,6 +19,9 @@ public class TopicService {
 
     static final int MAX_DESCRIPTION_BYTES = 1024 * 1024;
     static final int MAX_SUBTREE = 10_000;
+    // Same text as lib/topics/parent.ts, which Next matches on.
+    static final String SELF_PARENT_ERROR = "A topic cannot be its own parent";
+    static final String SUBTREE_PARENT_ERROR = "A topic cannot be moved under one of its subtopics";
     private final TopicRepository repo;
 
     public TopicService(TopicRepository repo) {
@@ -27,7 +31,7 @@ public class TopicService {
     public String create(String userId, TopicRequest req) {
         String title = requireTitle(req);
         String description = description(req);
-        return repo.insert(oid(userId), title, description, nonBlank(req.parentTopicId()), nonBlank(req.subjectId()))
+        return repo.insert(oid(userId), title, description, parentId(req.parentTopicId()), nonBlank(req.subjectId()))
                 .toHexString();
     }
 
@@ -46,11 +50,20 @@ public class TopicService {
         set.put("description", description(req));
         set.put("updatedAt", new java.util.Date());
 
-        // Same semantics as the Next.js action: non-blank (and not self) sets, "" clears, absent leaves alone.
-        String parent = req.parentTopicId();
-        if (parent != null && !parent.isBlank() && !parent.equals(id)) {
-            set.put("parentTopicId", parent.trim());
-        } else if ("".equals(parent)) {
+        ObjectId uid = oid(userId);
+        ObjectId tid = oid(id);
+        // Same semantics as the Next.js action: non-blank sets (checked only on a move), "" clears,
+        // absent or blank leaves alone.
+        String parent = parentId(req.parentTopicId());
+        if (parent != null) {
+            Document current = repo.findById(uid, tid).orElseThrow(TopicService::notFound);
+            Object stored = current.get("parentTopicId");
+            String storedParent = stored == null ? null : parentId(String.valueOf(stored));
+            if (!parent.equals(storedParent)) {
+                checkMove(uid, tid, id, parent);
+                set.put("parentTopicId", parent);
+            }
+        } else if ("".equals(req.parentTopicId())) {
             set.put("parentTopicId", null);
         }
         String subject = req.subjectId();
@@ -60,8 +73,20 @@ public class TopicService {
             set.put("subjectId", null);
         }
 
-        if (!repo.update(oid(userId), oid(id), set)) {
+        if (!repo.update(uid, tid, set)) {
             throw notFound();
+        }
+    }
+
+    /** Rejects a parent that is the topic itself or one of its descendants. */
+    private void checkMove(ObjectId userId, ObjectId topicId, String id, String parent) {
+        if (parent.equalsIgnoreCase(id)) {
+            throw new ApiException(400, SELF_PARENT_ERROR);
+        }
+        // Only a 24-hex value can name a topic. The root document is only needed by delete.
+        if (ObjectId.isValid(parent)
+                && subtree(userId, topicId, new Document()).containsKey(new ObjectId(parent))) {
+            throw new ApiException(400, SUBTREE_PARENT_ERROR);
         }
     }
 
@@ -135,6 +160,14 @@ public class TopicService {
             throw new ApiException(400, "Description is too large");
         }
         return d;
+    }
+
+    /** Trimmed as JavaScript does, lowercased when it is an ObjectId; null when absent or blank. */
+    private static String parentId(String raw) {
+        if (raw == null) return null;
+        String p = JsWhitespace.trim(raw);
+        if (p.isEmpty()) return null;
+        return ObjectId.isValid(p) ? new ObjectId(p).toHexString() : p;
     }
 
     private static String nonBlank(String s) {

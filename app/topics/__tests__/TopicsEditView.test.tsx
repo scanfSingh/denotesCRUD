@@ -164,6 +164,16 @@ describe("TopicsEditView", () => {
     expect(field(a.updateTopic.mock.calls[0][1], "title")).toBe("Root A2");
   });
 
+  it("shows why the server rejected a save", async () => {
+    a.updateTopic.mockResolvedValue({ success: false, error: "A topic cannot be moved under one of its subtopics" });
+    await renderLoaded();
+    openTopic("Root A");
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Root A"));
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Root A2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("A topic cannot be moved under one of its subtopics")).toBeInTheDocument();
+  });
+
   it("tracks unsaved changes, Discard restores the saved values", async () => {
     await renderLoaded();
     openTopic("Root A");
