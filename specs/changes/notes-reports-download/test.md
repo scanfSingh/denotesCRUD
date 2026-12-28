@@ -38,3 +38,19 @@ Test changes:
 - The signed-out 401 and redirect tests must still pass unchanged in behaviour.
 
 Manual, owner, after merge: real print dialog including Safari; large-ZIP streaming on Vercel.
+
+## Amendment 2026-12-28: PDF for notes and topic pages
+| # | Acceptance criterion | Behaviour to assert | Test file | Mocks needed |
+| - | -------------------- | ------------------- | --------- | ------------ |
+| 16 | PDF link beside each single download | link "Download PDF" with the right `href` and `target="_blank"` in note row, detail panel, both reader toolbars and editor; row click not triggered; absent for shared topic and while creating | app/audio-notes/__tests__/page.download.test.tsx, TopicReader.test.tsx, EditorPane.test.tsx, app/components/__tests__/ReportLink.test.tsx | fetch, actions |
+| 17 | Format labels | button accessible name "Download .md" at each single-item place | same component tests | fetch |
+| 18 | Note view | all fields and meta shown; empty sections absent; `<script>`, `<img onerror>` and Markdown appear as literal text with no such element | app/reports/__tests__/noteTopic.test.tsx | mongodb, auth, next/navigation |
+| 19 | Topic view | formatting elements present; lib/security/__tests__/xssCorpus.ts leaves no script, handler or unsafe URL; empty description message | app/reports/__tests__/noteTopic.test.tsx | mongodb, auth |
+| 20 | Own data only | signed out redirects; foreign, missing, bad and shared-with-me ids give notFound, also from `generateMetadata` | app/reports/__tests__/noteTopic.test.tsx | mongodb, auth, next/navigation |
+| 21 | Print behaviour | Print button present; `generateMetadata` title contains the item title | app/reports/__tests__/noteTopic.test.tsx | mongodb, auth |
+| 22 | No combined PDF | notes header and Profile card have the ZIP button and no all-notes PDF link | page.download.test.tsx, app/profile/__tests__/DownloadDataSection.test.tsx | fetch |
+| 23 | Read failure | a rejected query makes the page throw, not render | app/reports/__tests__/noteTopic.test.tsx | mongodb |
+
+`lib/security/__tests__/noRawHtmlSinks.test.ts` must pass unchanged. Existing queries for a button named "Download" must be updated to "Download .md".
+
+Not unit-testable, check manually: light appearance in every theme, hidden chrome on paper, wrapping and image sizing within the page (AC21), and the real 404 status in a running build.

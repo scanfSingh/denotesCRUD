@@ -130,3 +130,47 @@ The owner removed the flag. This replaces the "Feature Flag / Env" section, rule
 | app/profile/DownloadDataSection.tsx | drop `enabled`; the card always renders, report links keep their existing conditions |
 
 A `downloads.enabled` value saved in the database by a preview or local run is ignored and needs no migration. A `NEXT_PUBLIC_FF_DOWNLOADS` variable, if set anywhere, has no effect.
+
+## Amendment 2026-12-28: PDF for notes and topic pages
+
+### Approach
+Two Server Component pages under `app/reports/`, built like the existing report views: `requireReportUser()` from `app/reports/gate.ts`, a user-scoped read, `notFound()`, `ReportShell` with its `PrintButton`. The existing `loadNote` and `loadTopic` in `lib/export/data.ts` already filter by `{_id, userId}`, validate the id and return subjects and topics, so no data layer change is needed. Subject and topic path come from `topicIndex` in `lib/export/paths.ts`, as in the export routes. No new dependency, server action or route handler.
+
+### Impacted Files
+| File | Change | Notes |
+| ---- | ------ | ----- |
+| app/reports/note/[id]/page.tsx | new | note print view |
+| app/reports/topic/[id]/page.tsx | new | topic print view |
+| app/components/ReportLink.tsx | modify | stop click propagation (note rows are clickable); 44px touch target like `DownloadButton`; optional short phone label with the full accessible name |
+| app/components/DownloadButton.tsx | modify | only if needed for the short phone label; `.zip` buttons unchanged |
+| app/audio-notes/page.tsx | modify | "Download PDF" in row and detail panel; relabel to "Download .md"; let the button groups wrap |
+| app/topics/components/TopicReader.tsx | modify | both toolbars (desktop and phone dialog) |
+| app/topics/components/EditorPane.tsx | modify | next to the existing button when `!isCreate`; shows the saved version |
+| styles/globals.css | modify | print rules for rich text: wrap `pre`, images `max-width: 100%` and no break inside, links legible |
+
+`app/reports/layout.tsx` (session gate, noindex, light page), `ReportShell.tsx`, `PrintButton.tsx` and `RagChatGate.tsx` (hidden in print) are reused unchanged.
+
+### Page rules
+- `ReportShell` title is the item's title, or "Untitled". `meta` joins, when present: subject, topic path (`a / b / c`), "created <date>", "updated <date>", using `formatReportDate`.
+- `generateMetadata` returns the item title, which the browser suggests as the PDF file name. It must go through the same gate and lookup as the page.
+- Note: sections "Summary", "Content", "Transcription", each only when non-empty, rendered as React text children with `whitespace-pre-wrap`. The fields match the Markdown export. Summary is shown even if audio summaries are switched off, as the export does. No feature flag check.
+- Topic: render `topic.description` with `app/components/SafeHtml.tsx` (which calls `sanitizeHtml`), classes `prose max-w-none` without `dark:prose-invert`. No other raw-HTML sink, and no change to the allowlist in `lib/security/__tests__/noRawHtmlSinks.test.ts`. An empty description (`""` or `<p></p>`) shows "No description", as in the reader.
+- Remote images in a topic load in the print view exactly as they do in the topic reader. The "no remote resource" rule in AC13 is about downloaded files.
+- Do not catch read errors: they reach the Next.js error page (AC23).
+
+### Server Actions / API
+| Page | Auth required | Input | Output |
+| ---- | ------------- | ----- | ------ |
+| /reports/note/[id] | yes (redirect to /login) | note id, session user | print view or 404 |
+| /reports/topic/[id] | yes (redirect to /login) | topic id, session user | print view or 404 |
+
+The user id comes only from `auth()`. There is no `loading.tsx` under `app/reports/`; keep it that way so `notFound()` can still set the 404 status.
+
+### Decision: no combined PDF of all notes
+"Download all notes" remains the Markdown ZIP. A single print view of every note and topic has no size bound, would have to be built as one page in the browser (topic HTML can embed base64 images), and could fail on phones. Per-item PDF covers the request.
+
+### Java roadmap
+The guard test `app/__tests__/java-roadmap.test.ts` checks only server actions and `app/api` route handlers, so these pages need no roadmap row, the same as the existing report views. The roadmap already states that `lib/export/data.ts` and `app/reports/*` read Mongo directly and must move before Mongo access is retired; that covers the new pages. No roadmap edit.
+
+### Feature Flag / Env
+None.

@@ -52,3 +52,20 @@
 - [ ] Reviewer re-run: signoff.md covers the flagged version only
 
 The manual print check and the Vercel large-ZIP check are owner follow-ups after merge (see proposal.md), not implementation tasks. This also covers the unticked print check in the last task of the original list.
+
+## Amendment 2026-12-28: PDF for notes and topic pages
+- [ ] Add app/reports/note/[id]/page.tsx (gate, `loadNote`, `ReportShell`, metadata title)
+- [ ] Add app/reports/__tests__/noteTopic.test.tsx: note cases (content, text-only rendering, 404s, redirect, read error)
+- [ ] Add app/reports/topic/[id]/page.tsx (gate, `loadTopic`, `SafeHtml`, metadata title)
+- [ ] Extend app/reports/__tests__/noteTopic.test.tsx: topic cases (formatting, XSS corpus, shared and foreign ids)
+- [ ] Add print rules for rich text to styles/globals.css
+- [ ] ReportLink: stop propagation, touch target, short phone label; test in app/components/__tests__/ReportLink.test.tsx
+- [ ] Audio Notes: "Download PDF" in row and detail panel, relabel "Download .md"; update app/audio-notes/__tests__/page.download.test.tsx
+- [ ] Topic reader: add link to desktop and phone toolbars, relabel; update TopicReader.test.tsx
+- [ ] Topic editor: add link, relabel; update EditorPane.test.tsx
+- [ ] `npx tsc --noEmit`, `npm test`, `npm run build`
+- [ ] Reviewer re-run: signoff.md does not cover this amendment
+
+### Notes
+- Pages before buttons, so no link points at a missing route.
+- Owner follow-up: check both new views in a real print dialog, including Safari, with a long topic holding a code block and a large image.

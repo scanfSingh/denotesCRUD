@@ -65,3 +65,32 @@ The owner decided to "keep it feature flag free". This replaces the flag require
 These were open in the reviewer's signoff and were to be done before turning the flag on. They now happen on the live site.
 - Check the three print views through a real print dialog, including Safari: page breaks, fonts, and no navigation, chat widget or buttons on paper.
 - On Vercel, download a large account's ZIP (over 4.5 MB) and confirm it streams completely. A preview deployment of the branch can be used for this before merging.
+
+## Amendment 2026-12-28: PDF for notes and topic pages
+The owner reported "I don't see a download button to convert and download notes as PDF" and approved a "Download PDF" option for notes and topic pages, next to the Markdown download. It uses the same approach as the report print views: a clean print view where the user chooses "Print / Save as PDF".
+
+### Goals
+- Save any of the user's own notes or topic pages as a PDF.
+- Make the PDF option visible wherever the Markdown download already is.
+
+### Non-Goals
+- A server-generated PDF, any PDF library, or a one-click file download without the browser print dialog.
+- A combined PDF of all notes. "Download all notes" stays a ZIP of Markdown files: one print view of a whole account could be hundreds of pages, slow or unable to render in the browser (topic pages can embed large images), and hard to use.
+- A topic PDF that includes its sub-topics, linked topics or attached notes. One print view is one note or one topic page.
+- PDF for topics shared with the user by friends.
+- A feature flag (see the previous amendment).
+
+### Acceptance criteria
+- [ ] AC16. Every "Download" button for a single note (each row in the Audio Notes list and the note detail panel) and for the user's own saved topic (reader on desktop and phone, and topic editor) has a "Download PDF" link next to it that opens the print view in a new tab. Activating it in a note row does not also open or select the note. It is not offered for shared topics or while creating a topic.
+- [ ] AC17. The single-item Markdown buttons read "Download .md", so the two formats can be told apart. On phone widths the two controls may show "PDF" and ".md", with the full names as accessible names.
+- [ ] AC18. `/reports/note/<id>` shows the note's title, subject, topic path, created and updated dates, summary, content and transcription. Empty parts are left out. Content, summary and transcription are shown as text with line breaks kept: HTML or Markdown typed into a note is visible as typed and never interpreted.
+- [ ] AC19. `/reports/topic/<id>` shows the topic's title, subject, topic path, created and updated dates and its description with the formatting of the topic reader (headings, lists, emphasis, code, quotes, links, images, alignment). The description is sanitised as in the reader: no script, event handler or unsafe link survives.
+- [ ] AC20. Signed out, both views redirect to `/login`. Another user's id, a missing id and a malformed id all give the same "not found" (404) result, including for a topic that was shared with the user.
+- [ ] AC21. Both views are black on white in every app theme, show no navigation, chat widget or buttons on paper, have a "Print / Save as PDF" button that opens the browser print dialog, and suggest a file name containing the note or topic title. Long code lines, long links and large images stay within the page width.
+- [ ] AC22. "Download all notes" still saves only the ZIP of Markdown. No "all notes PDF" control exists.
+- [ ] AC23. If the data cannot be read, the user sees an error page, never a blank or partial note that looks complete.
+
+### Changes to earlier criteria
+- AC3 and AC4: the button label "Download" becomes "Download .md". Behaviour is unchanged.
+- AC10 and AC11 also apply to the two new views.
+- AC12 rate limits cover the `/api/export/*` routes only. Print views are ordinary page views, like the existing report views, and are not counted.
