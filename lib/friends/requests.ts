@@ -41,6 +41,9 @@ export async function createPendingFriendRequest(
   fromId: string,
   toId: string
 ): Promise<CreateRequestResult> {
+  // ObjectId parsing ignores hex case, so compare and use canonical lowercase ids.
+  fromId = fromId.toLowerCase();
+  toId = toId.toLowerCase();
   if (fromId === toId) return { code: "self" };
 
   const usersCollection = db.collection("users");

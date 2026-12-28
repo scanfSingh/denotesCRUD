@@ -22,7 +22,7 @@ jest.mock("@/lib/auth", () => ({
 jest.mock("mongodb", () => ({
   ObjectId: class {
     static isValid(v: string) {
-      return /^[0-9a-f]{24}$/.test(String(v));
+      return /^[0-9a-f]{24}$/i.test(String(v));
     }
     constructor(public id: string) {}
     toString() {
@@ -191,6 +191,27 @@ describe("setUserAdmin", () => {
     const res = await actions.setUserAdmin(ME, false);
     expect(res).toEqual({ success: false, error: "You can't remove your own admin access. Ask another admin." });
     expect(updates).toHaveLength(0);
+  });
+
+  it.each([
+    ["uppercase", ME.toUpperCase()],
+    ["mixed case", "0000000000000000000000A1"],
+  ])("blocks removing your own admin role with an %s id, even as the only admin", async (_, id) => {
+    for (const onlyAdmin of [false, true]) {
+      if (onlyAdmin) countOverride = 0;
+      const res = await actions.setUserAdmin(id, false);
+      expect(res).toEqual({ success: false, error: "You can't remove your own admin access. Ask another admin." });
+    }
+    expect(updates).toHaveLength(0);
+  });
+
+  it("demotes another admin and promotes a user given uppercase ids, writing the lowercase _id", async () => {
+    expect(await actions.setUserAdmin(OTHER.toUpperCase(), false)).toEqual({ success: true });
+    expect(await actions.setUserAdmin(PLAIN.toUpperCase(), true)).toEqual({ success: true });
+    expect(updates.map((u) => [str(u.filter._id), u.update.$set.isAdmin])).toEqual([
+      [OTHER, false],
+      [PLAIN, true],
+    ]);
   });
 
   it("blocks removing an env (ADMIN_EMAIL) admin", async () => {

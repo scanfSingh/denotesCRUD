@@ -4,8 +4,10 @@ import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
 import { createPendingFriendRequest, findRelation } from "../requests";
 
-const A = new ObjectId();
-const B = new ObjectId();
+// Fixed ids with letters, so uppercasing changes them.
+const A = new ObjectId("aaaaaaaaaaaaaaaaaaaaaaa1");
+const B = new ObjectId("bbbbbbbbbbbbbbbbbbbbbbb2");
+const upper = (id: ObjectId) => String(id).toUpperCase();
 
 const users = () => [
   { _id: A, name: "Alice", email: "alice@example.com" },
@@ -16,6 +18,32 @@ it("self returns self without touching the db", async () => {
   const { db, ops } = createFakeDb();
   expect(await createPendingFriendRequest(db, String(A), String(A))).toEqual({ code: "self" });
   expect(ops).toHaveLength(0);
+});
+
+it.each([
+  ["second", String(A), upper(A)],
+  ["first", upper(A), String(A)],
+])("case-variant self id as %s argument returns self without touching the db", async (_, from, to) => {
+  const { db, ops } = createFakeDb({ users: users() });
+  expect(await createPendingFriendRequest(db, from, to)).toEqual({ code: "self" });
+  expect(ops).toHaveLength(0);
+});
+
+it("an uppercase recipient creates one request between the two users", async () => {
+  const { db, data } = createFakeDb({ users: users() });
+  expect((await createPendingFriendRequest(db, String(A), upper(B))).code).toBe("created");
+  expect(data.friendRequests).toHaveLength(1);
+  expect(String(data.friendRequests[0].from)).toBe(String(A));
+  expect(String(data.friendRequests[0].to)).toBe(String(B));
+});
+
+it("an uppercase sender still sees their own request as pending_sent", async () => {
+  const { db, data } = createFakeDb({
+    users: users(),
+    friendRequests: [{ _id: new ObjectId(), from: A, to: B, status: "pending" }],
+  });
+  expect((await createPendingFriendRequest(db, upper(A), String(B))).code).toBe("pending_sent");
+  expect(data.friendRequests).toHaveLength(1);
 });
 
 it("unknown user returns user_not_found", async () => {

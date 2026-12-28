@@ -29,10 +29,11 @@ jest.mock("@/lib/mongodb", () => ({
 
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
-import { sendFriendRequest } from "../actions";
+import { acceptFriendRequest, rejectFriendRequest, removeFriend, sendFriendRequest } from "../actions";
 
-const ME = new ObjectId();
-const OTHER = new ObjectId();
+// Fixed ids with letters, so uppercasing changes them.
+const ME = new ObjectId("aaaaaaaaaaaaaaaaaaaaaaa1");
+const OTHER = new ObjectId("bbbbbbbbbbbbbbbbbbbbbbb2");
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -54,6 +55,63 @@ it("self", async () => {
   expect(await sendFriendRequest(String(ME))).toEqual({
     success: false,
     error: "You cannot send a friend request to yourself",
+  });
+});
+
+it.each([
+  ["uppercase", String(ME).toUpperCase()],
+  ["mixed case", "aAaAaAaAaAaAaAaAaAaAaAa1"],
+])("self in %s is refused with no row, email or revalidate", async (_, id) => {
+  expect(await sendFriendRequest(id)).toEqual({
+    success: false,
+    error: "You cannot send a friend request to yourself",
+  });
+  expect(fake.data.friendRequests ?? []).toHaveLength(0);
+  expect(mockSendFriendEmail).not.toHaveBeenCalled();
+  expect(mockRevalidate).not.toHaveBeenCalled();
+});
+
+it("an uppercase recipient creates one row from the caller to them", async () => {
+  expect(await sendFriendRequest(String(OTHER).toUpperCase())).toEqual({ success: true });
+  expect(fake.data.friendRequests).toHaveLength(1);
+  expect(String(fake.data.friendRequests[0].from)).toBe(String(ME));
+  expect(String(fake.data.friendRequests[0].to)).toBe(String(OTHER));
+});
+
+describe("stored self rows can still be cleared", () => {
+  it("removeFriend deletes a self friendship", async () => {
+    fake.data.friendRequests = [{ _id: new ObjectId(), from: ME, to: ME, status: "accepted" }];
+    expect(await removeFriend(String(ME).toUpperCase())).toEqual({ success: true });
+    expect(fake.data.friendRequests).toHaveLength(0);
+  });
+
+  it("rejectFriendRequest rejects a pending self request", async () => {
+    const _id = new ObjectId();
+    fake.data.friendRequests = [{ _id, from: ME, to: ME, status: "pending" }];
+    expect(await rejectFriendRequest(String(_id))).toEqual({ success: true });
+    expect(fake.data.friendRequests[0].status).toBe("rejected");
+  });
+});
+
+describe("acceptFriendRequest", () => {
+  it("refuses a stored self request and leaves it pending", async () => {
+    const _id = new ObjectId();
+    fake.data.friendRequests = [{ _id, from: ME, to: ME, status: "pending" }];
+    expect(await acceptFriendRequest(String(_id))).toEqual({
+      success: false,
+      error: "You cannot accept a friend request from yourself",
+    });
+    expect(fake.data.friendRequests[0].status).toBe("pending");
+    expect(fake.ops.filter((op) => op.method === "updateOne")).toHaveLength(0);
+    expect(mockRevalidate).not.toHaveBeenCalled();
+  });
+
+  it("still accepts another user's request", async () => {
+    const _id = new ObjectId();
+    fake.data.friendRequests = [{ _id, from: OTHER, to: ME, status: "pending" }];
+    expect(await acceptFriendRequest(String(_id))).toEqual({ success: true });
+    expect(fake.data.friendRequests[0].status).toBe("accepted");
+    expect(mockRevalidate).toHaveBeenCalledWith("/friends");
   });
 });
 

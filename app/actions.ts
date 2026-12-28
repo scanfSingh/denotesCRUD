@@ -2319,7 +2319,8 @@ export async function sendFriendRequest(toUserId: string) {
       return { success: false, error: "Unauthorized" };
     }
 
-    if (userId === toUserId) {
+    toUserId = toUserId.toLowerCase();
+    if (userId.toLowerCase() === toUserId) {
       return { success: false, error: "You cannot send a friend request to yourself" };
     }
 
@@ -2381,6 +2382,11 @@ export async function acceptFriendRequest(requestId: string) {
 
     if (!request) {
       return { success: false, error: "Friend request not found or already processed" };
+    }
+
+    // A stored self request must not become a self friendship; it can still be rejected.
+    if (String(request.from).toLowerCase() === String(request.to).toLowerCase()) {
+      return { success: false, error: "You cannot accept a friend request from yourself" };
     }
 
     // Update request status to accepted
@@ -2894,6 +2900,7 @@ export async function setUserAdmin(
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
 
+    targetUserId = targetUserId.toLowerCase();
     const targetId = new ObjectId(targetUserId);
     const targetUser = await usersCollection.findOne({ _id: targetId });
     if (!targetUser) {
@@ -2909,7 +2916,7 @@ export async function setUserAdmin(
       }
 
       const callerId = await getCurrentUserId();
-      if (callerId && callerId === targetUserId) {
+      if (callerId && callerId.toLowerCase() === targetUserId) {
         return {
           success: false,
           error: "You can't remove your own admin access. Ask another admin.",

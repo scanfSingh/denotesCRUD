@@ -118,6 +118,17 @@ npm run topics:self-links -- --user <userId>   # one user
 
 The script changes nothing. To remove a self-link, open the topic and use Unlink on the chip with its own title.
 
+## Friend requests to yourself
+
+Sending a friend request to yourself is rejected, but earlier versions allowed it when the id was given in a different letter case. To list any stored self requests and self friendships (read-only, ids only; uses `MONGODB_URI` from `.env.local`):
+
+```bash
+npm run friends:self                      # all users
+npm run friends:self -- --user <userId>   # one user
+```
+
+The script changes nothing. `accepted` rows are self friendships (use Remove in the friends list), `pending` rows are open self requests (use Reject under received requests; they can't be accepted) and `rejected` rows have no effect.
+
 ## AI usage limits
 
 Paid-AI features are limited per user per UTC day. Defaults can be overridden with server-side env vars (optional):
