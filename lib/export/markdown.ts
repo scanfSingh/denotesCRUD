@@ -29,8 +29,8 @@ export function escapeMarkdown(value: unknown): string {
     .replace(/\r\n?|[\u2028\u2029]/g, "\n")
     .replace(CONTROLS, "")
     .split("\n")
-    // Four or more leading spaces would start a code block.
-    .map((l) => escapeLine(l).replace(/^[ \t]{4,}/, (ws) => "&nbsp;".repeat(ws.length)));
+    // Four columns of leading whitespace (spaces or a tab) would start a code block.
+    .map((l) => escapeLine(l).replace(/^(?= {4}| {0,3}\t)[ \t]+/, (ws) => "&nbsp;".repeat(ws.length)));
   return lines.map((l, i) => (l.trim() && lines[i + 1]?.trim() ? `${l}\\` : l)).join("\n");
 }
 
@@ -45,13 +45,16 @@ export function isoDate(value: unknown): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
-/** JSON string literals are valid YAML; `<` and the YAML line separators are escaped too. */
+/**
+ * JSON string literals are valid YAML. Viewers without front matter support parse the block as
+ * Markdown, so `<`, `!`, `[` and `]` are escaped too, as are the YAML line separators.
+ */
 export function frontMatter(fields: Record<string, string | undefined>): string {
   const lines = Object.entries(fields)
     .filter((e): e is [string, string] => typeof e[1] === "string" && e[1] !== "")
     .map(
       ([k, v]) =>
-        `${k}: ${JSON.stringify(v).replace(/[<\u007F-\u009F\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}`
+        `${k}: ${JSON.stringify(v).replace(/[<!\[\]\u007F-\u009F\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`)}`
     );
   return `---\n${lines.join("\n")}\n---`;
 }

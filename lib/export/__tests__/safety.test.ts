@@ -92,4 +92,27 @@ describe("exports are inert", () => {
     expect(fm).not.toContain("<");
     expect(fm).not.toContain("\u2028");
   });
+
+  it("keeps images and links in front matter values inert", () => {
+    const title = "![x](https://evil.example/t.png)";
+    const subject = "[s](javascript:alert(1))";
+    const topic = "![y][ref]";
+    const meta = { subject, topicPath: [topic, title] };
+    for (const md of [renderNote({ id: "n", title }, meta), renderTopic({ id: "t", title }, meta)]) {
+      const fm = /^---\n[\s\S]*?\n---/.exec(md)![0];
+      expect(fm).not.toMatch(/!\[|\]\(|\]\[/);
+      const value = (key: string) => JSON.parse(new RegExp(`^${key}: (.*)$`, "m").exec(fm)![1]);
+      expect(value("title")).toBe(title);
+      expect(value("subject")).toBe(subject);
+      expect(value("topic")).toBe(`${topic} / ${title}`);
+    }
+  });
+
+  it("does not let tab-indented lines become code blocks", () => {
+    for (const indent of ["\t", " \t", "   \t", "    "]) {
+      const md = renderNote({ id: "n", title: "t", content: `a\n\n${indent}<b>` });
+      expect(md).toContain("&nbsp;&lt;b\\>");
+      expect(md).not.toMatch(/^(?: {4}| {0,3}\t)/m);
+    }
+  });
 });
