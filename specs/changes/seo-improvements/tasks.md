@@ -1,0 +1,38 @@
+# Tasks: seo-improvements
+
+## Implementation Checklist
+
+### Part A (no visible design change; can ship alone)
+- [ ] A-1 `lib/seo/site.ts` and `lib/seo/metadata.ts`
+- [ ] A-2 `lib/seo/jsonld.ts` with `siteGraph(flags)`
+- [ ] A-3 `app/components/JsonLd.tsx`; move the sink allowlist test and SECURITY_NOTES.md
+- [ ] A-4 Root layout: noindex default, remove canonical, keywords, Twitter handle, image path, JSON-LD
+- [ ] A-5 Move home body to `app/components/home/HomeClient.tsx` with `guestOnServer`
+- [ ] A-6 `app/page.tsx`: server component, `generateMetadata`, JSON-LD
+- [ ] A-7 `app/sitemap.ts`
+- [ ] A-8 `app/robots.ts`
+- [ ] A-9 Remove `screenshots` from `public/manifest.json`
+- [ ] A-10 Fix `/u/[slug]` and `/invite/[token]` titles
+- [ ] A-11 Remove partial `openGraph` blocks from the five layouts
+- [ ] A-12 `h2` to `h1` on login, forgot password, reset password
+- [ ] A-13 Lazy, gated chat widget; record `npm run build` First Load JS for `/` before and after
+- [ ] A-14 Tests for Part A
+
+### Part B (only after the owner approves `mockup.html`)
+- [ ] B-1 `landingContent.ts` (flag-gated copy and FAQ)
+- [ ] B-2 `MockInterviewLanding.tsx`
+- [ ] B-3 `faqPage(items)` in `lib/seo/jsonld.ts`
+- [ ] B-4 `app/mock-interview/layout.tsx` with metadata
+- [ ] B-5 `app/mock-interview/opengraph-image.tsx`
+- [ ] B-6 Home header, section and footer links in `GuestHome.tsx`
+- [ ] B-7 Add `/mock-interview` to the sitemap
+- [ ] B-8 Tests for Part B
+- [ ] B-9 Note the public page in MOCK_INTERVIEW_SETUP.md
+
+## Notes
+- Do not start Part B without mockup approval.
+- After Part A alone, `/mock-interview` is noindex (root default). Part B turns it on.
+- `generateMetadata` and layouts must use `getAllFeatureFlags()` (database values), not the static `featureFlags`.
+- GuestHome tests require every link to keep the `min-h-11` class and CTAs named "Get started"/"Sign in" to point to `/login`; the new links must not use those names.
+- Check on the running app that a logged-out `/mock-interview` does not download the interview app's chunk. If it does, load the page body with `next/dynamic`.
+- Copy must not promise jobs, rankings or unlimited use.
