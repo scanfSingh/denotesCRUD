@@ -90,3 +90,11 @@ describe("generateMetadata", () => {
     expect((await generateMetadata({ params })).robots).toMatchObject({ index: false });
   });
 });
+
+describe("public page title", () => {
+  it("is absolute, so the site name is not repeated by the root template", async () => {
+    expect((await generateMetadata({ params })).title).toEqual({ absolute: "Ada L. is job ready | denotes" });
+    mockGet.mockResolvedValue(null);
+    expect((await generateMetadata({ params })).title).toEqual({ absolute: "Report card | denotes" });
+  });
+});

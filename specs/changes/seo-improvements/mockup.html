@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mockup: mock interview landing page and home links</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#020617;color:#f8fafc;font:16px/1.55 "Instrument Sans",system-ui,sans-serif}
+.note{background:#fef3c7;color:#451a03;padding:10px 16px;font-size:14px}
+.note a{color:#451a03}
+.bar{display:flex;align-items:center;gap:8px;min-height:64px;padding:0 24px;border-bottom:1px solid #1e293b;flex-wrap:wrap}
+.logo{font-weight:700;font-size:20px;display:flex;align-items:center;gap:10px;margin-right:12px}
+.logo i{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:block}
+a.l{color:#cbd5e1;text-decoration:none;padding:10px 12px;font-size:14px}
+.sp{margin-left:auto}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+section{padding:36px 0}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.07;margin:14px 0;font-weight:900;letter-spacing:-.02em}
+h2{font-size:30px;margin:0 0 18px;font-weight:800}
+h3{margin:0 0 6px;font-size:17px}
+p{color:#cbd5e1;margin:0 0 12px}
+.pill{display:inline-block;border:1px solid #3730a3;background:#1e1b4b;color:#c7d2fe;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
+.btn{display:inline-block;background:#4f46e5;color:#fff;border-radius:12px;padding:12px 22px;font-weight:600;text-decoration:none;margin:4px 8px 4px 0}
+.ghost{background:none;border:1px solid #334155;color:#e2e8f0}
+.light{background:#f8fafc;color:#0f172a}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.card{background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:20px}
+.card p{font-size:14px;margin:0}
+.n{display:inline-flex;width:32px;height:32px;border-radius:50%;background:#4f46e5;align-items:center;justify-content:center;font-weight:800;margin-bottom:10px}
+details{background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:0 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600;padding:12px 0;min-height:44px}
+.cta{background:#1e1b4b;border:1px solid #312e81;border-radius:20px;padding:32px}
+footer{border-top:1px solid #1e293b;padding:16px 24px;color:#94a3b8;font-size:13px}
+.new{outline:2px dashed #fbbf24;outline-offset:4px}
+.tag{font-size:12px;color:#fbbf24}
+.screen{border:2px solid #475569;border-radius:14px;margin:16px;overflow:hidden}
+.screen>.label{background:#475569;padding:6px 14px;font-weight:700;font-size:14px}
+</style>
+</head>
+<body>
+<div class="note"><b>Mockup for approval.</b> Two screens: <a href="#s1">1. new page /mock-interview</a> and <a href="#s2">2. changes to home</a>. Sample copy assumes all interview features are on; anything switched off is hidden. Narrow the window for the mobile layout.</div>
+
+<div class="screen" id="s1"><div class="label">1. /mock-interview, logged out (new)</div>
+<header class="bar"><span class="logo"><i></i>denotes</span><a class="l" href="#how">How it works</a><a class="l" href="#faq">FAQ</a><a class="l sp" href="#">Sign in</a><a class="btn light" href="#">Start practising</a></header>
+<main class="wrap">
+<section>
+<span class="pill">AI interviewer, tailored to your resume</span>
+<h1>Free AI mock interview practice online</h1>
+<p style="font-size:19px;max-width:640px">Upload your resume, choose the role and skills, and answer real interview questions from an AI interviewer. Get a score and clear feedback when you finish.</p>
+<a class="btn" href="#">Start a free mock interview</a><a class="btn ghost" href="#how">See how it works</a>
+</section>
+<section id="how"><h2>How the mock interview works</h2><div class="grid">
+<div class="card"><span class="n">1</span><h3>Upload your resume</h3><p>PDF or DOCX, up to 5 MB.</p></div>
+<div class="card"><span class="n">2</span><h3>Set up the interview</h3><p>Role, skills, round, difficulty and length.</p></div>
+<div class="card"><span class="n">3</span><h3>Answer questions</h3><p>Type or dictate. Follow-ups build on what you say. Questions can be read aloud with a webcam self-view.</p></div>
+<div class="card"><span class="n">4</span><h3>Read your feedback</h3><p>A score out of 10, strengths and what to improve.</p></div>
+</div></section>
+<section><h2>Interview rounds you can practise</h2><div class="grid">
+<div class="card"><h3>Technical</h3><p>Coding, concepts and problem solving grounded in your skills.</p></div>
+<div class="card"><h3>Behavioral</h3><p>Past experience told as stories: teamwork, conflict, ownership.</p></div>
+<div class="card"><h3>System design</h3><p>Design a system end to end: requirements, trade-offs, scale.</p></div>
+<div class="card"><h3>HR round</h3><p>Motivation, expectations and fit: how you communicate.</p></div>
+</div>
+<p style="margin-top:14px">Easy, medium or hard. 30, 60 or 90 minutes. Practice mode gives feedback after every answer and lets you retry; a real interview holds feedback to the end. Difficulty can adapt to your answers.</p></section>
+<section><h2>Feedback and report card</h2><div class="grid">
+<div class="card"><h3>Score every answer</h3><p>Track scores over time and by topic.</p></div>
+<div class="card"><h3>Learning plan</h3><p>A study plan built from your weak topics.</p></div>
+<div class="card"><h3>Job-ready report card</h3><p>Average 8 or more across your last 5 interviews and you can share a public report card. Sharing is your choice.</p></div>
+</div></section>
+<section id="faq"><h2>Mock interview questions</h2>
+<details open><summary>Is the mock interview free?</summary><p>Yes. You need a free account. There is a daily limit on AI requests.</p></details>
+<details><summary>Do I need a resume?</summary><p>Yes, a PDF or DOCX up to 5 MB, so the questions match your experience.</p></details>
+<details><summary>What happens to my resume?</summary><p>We store the text extracted from it, not the file. The text is sent to an AI service to write your interview questions.</p></details>
+<details><summary>Can I answer by voice?</summary><p>Yes. You can dictate in supported browsers, edit the text, then send it. Typing always works.</p></details>
+<details><summary>Is my webcam recorded?</summary><p>No. The self-view stays in your browser and is not recorded or uploaded.</p></details>
+<details><summary>How long does it take?</summary><p>Choose 30, 60 or 90 minutes. You can end early and still get feedback.</p></details>
+</section>
+<section><div class="cta"><h2>Ready to practise?</h2><p>Create a free account and start your first mock interview.</p><a class="btn light" href="#">Start practising</a></div></section>
+</main>
+<footer>denotes &middot; <a class="l" href="#s2">Home</a><a class="l" href="#">Sign in</a></footer>
+</div>
+
+<div class="screen" id="s2"><div class="label">2. Home, logged out (existing design; dashed outlines are the only additions)</div>
+<header class="bar"><span class="logo"><i></i>denotes</span><a class="l" href="#">How it works</a><a class="l" href="#">What you'll see</a><a class="l" href="#">FAQ</a><a class="l new" href="#s1">Mock interviews</a><a class="l sp" href="#">Sign in</a><a class="btn light" href="#">Get started</a></header>
+<div class="wrap">
+<section><span class="pill">Notes + interview practice, in one place</span><h1>Get job ready, <span style="color:#a5b4fc;display:block">one interview at a time.</span></h1><p>(Existing hero, steps and examples, unchanged.)</p></section>
+<section><div class="card new"><span class="tag">New section, placed after "How it works"</span><h2 style="margin-top:6px">AI mock interview practice</h2><p>Practise with questions based on your resume and get feedback after each interview.</p><a class="btn ghost" href="#s1" style="margin-top:10px">Explore mock interviews</a></div></section>
+<section><p>(Existing "Also in denotes", FAQ and call to action, unchanged.)</p></section>
+</div>
+<footer>denotes &middot; <a class="l new" href="#s1">Mock interview practice</a><a class="l" href="#">Sign in</a><a class="l" href="#">Get started</a></footer>
+</div>
+</body>
+</html>

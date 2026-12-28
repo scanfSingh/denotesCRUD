@@ -2,13 +2,14 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import sitemap from "@/app/sitemap";
 
+jest.mock("@/app/feature-flags-actions", () => ({ getAllFeatureFlags: jest.fn(async () => ({ interview: { enabled: true } })) }));
+
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 
 describe("merged topics page: sitemap and docs", () => {
-  it("sitemap has /topics but no /topics-view", () => {
-    const urls = sitemap().map((e) => e.url);
-    expect(urls.some((u) => u.endsWith("/topics"))).toBe(true);
-    expect(urls.some((u) => u.includes("/topics-view"))).toBe(false);
+  it("sitemap lists neither the signed-in topics page nor /topics-view", async () => {
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(urls.some((u) => u.includes("/topics"))).toBe(false);
   });
 
   it("FEATURE_FLAGS.md has no NAV_TOPICS_VIEW row and documents the viewPage flag", () => {

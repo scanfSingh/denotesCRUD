@@ -25,7 +25,7 @@ jest.mock("../../components/AudioRecorder", () => ({ __esModule: true, default: 
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => ({ interview: { enabled: true } }) }));
 
 import * as actions from "../../interview-actions";
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
 

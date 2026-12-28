@@ -13,12 +13,12 @@ type Params = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const card = featureFlags.jobReady.reportCard ? await getActiveReportCardBySlug(slug).catch(() => null) : null;
-  if (!card) return { title: "Report card | denotes", robots: { index: false, follow: false } };
+  if (!card) return { title: { absolute: "Report card | denotes" }, robots: { index: false, follow: false } };
   const title = `${card.displayName} is job ready | denotes`;
   const description = `${card.role}: verified average ${card.displayAverage}/10 across the last 5 mock interviews.`;
   const image = ogImageUrl(slug);
   return {
-    title,
+    title: { absolute: title },
     description,
     robots: { index: false, follow: false },
     alternates: { canonical: profileUrl(slug) },

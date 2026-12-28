@@ -1,5 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import Home from "@/app/page";
+import { renderToString } from "react-dom/server";
+import Home from "@/app/components/home/HomeClient";
+import Page from "@/app/page";
+import { auth } from "@/lib/auth";
 import { getSharedTopics, getSubjects, getTasks, getTopics, testDatabaseConnection } from "@/app/actions";
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
 import { getMyLearningPlan } from "@/app/interview-learning-plan-actions";
@@ -58,6 +61,8 @@ let mockFlags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => ({ ...mockFlags, interview: mockInterviewFlags }),
 }));
+jest.mock("@/lib/auth", () => ({ auth: jest.fn() }));
+jest.mock("@/app/feature-flags-actions", () => ({ getAllFeatureFlags: jest.fn(async () => mockFlags) }));
 jest.mock("@/app/components/Navigation", () => ({
   __esModule: true,
   default: () => <div data-testid="global-nav" />,
@@ -398,5 +403,37 @@ describe("Home page (signed in)", () => {
     const region = await screen.findByRole("region", { name: "Interview progress" });
     expect(await within(region).findByRole("alert")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /topic title/i })).toBeInTheDocument();
+  });
+});
+
+describe("Home page (server render)", () => {
+  const html = async () => {
+    mockStatus = "loading"; // useSession is always loading during server rendering
+    const node = document.createElement("div");
+    node.innerHTML = renderToString(await Page());
+    return node;
+  };
+
+  it("has the landing page text and exactly one h1 for a signed-out request, with JSON-LD", async () => {
+    mockInterviewFlags = jobReadyInterview;
+    (auth as jest.Mock).mockResolvedValue(null);
+    const node = await html();
+    expect(node.querySelectorAll("h1")).toHaveLength(1);
+    expect(node.querySelector("h1")).toHaveTextContent("Get job ready, one interview at a time.");
+    expect(node.querySelector('[role="status"]')).toBeNull();
+    expect(node.querySelector('script[type="application/ld+json"]')).not.toBeNull();
+  });
+
+  it("treats a session read error as signed out", async () => {
+    (auth as jest.Mock).mockRejectedValue(new Error("x"));
+    expect((await html()).querySelector("[data-guest-home]")).not.toBeNull();
+  });
+
+  it("shows the loader, no landing page and no JSON-LD for a signed-in request", async () => {
+    (auth as jest.Mock).mockResolvedValue({ user: { id: "u1" } });
+    const node = await html();
+    expect(node.querySelector('[role="status"]')).not.toBeNull();
+    expect(node.querySelector("[data-guest-home]")).toBeNull();
+    expect(node.querySelector('script[type="application/ld+json"]')).toBeNull();
   });
 });

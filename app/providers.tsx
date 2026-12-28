@@ -3,7 +3,7 @@
 import { SessionProvider } from "next-auth/react";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { FeatureFlagsProvider } from "./components/FeatureFlagsProvider";
-import RagChatWidget from "./components/RagChatWidget";
+import RagChatGate from "./components/RagChatGate";
 import type { ReactNode } from "react";
 import type { FeatureFlags } from "@/lib/featureFlags";
 
@@ -19,7 +19,7 @@ export default function Providers({
       <FeatureFlagsProvider flags={flags}>
         <ThemeProvider>
           {children}
-          <RagChatWidget />
+          <RagChatGate />
         </ThemeProvider>
       </FeatureFlagsProvider>
     </SessionProvider>

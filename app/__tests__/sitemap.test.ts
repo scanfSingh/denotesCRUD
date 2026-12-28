@@ -1,13 +1,21 @@
 import sitemap from "@/app/sitemap";
 
+let mockInterview = true;
+jest.mock("@/app/feature-flags-actions", () => ({
+  getAllFeatureFlags: jest.fn(async () => ({ interview: { enabled: mockInterview } })),
+}));
+
+const urls = async () => (await sitemap()).map((e) => e.url);
+
 describe("sitemap", () => {
-  it("no longer lists /shared-topics", () => {
-    expect(sitemap().some((e) => e.url.includes("/shared-topics"))).toBe(false);
+  it("lists only the public pages: no private, signed-in or login URL", async () => {
+    mockInterview = true;
+    expect(await urls()).toEqual(["https://denotes.co.in", "https://denotes.co.in/mock-interview"]);
+    for (const entry of await sitemap()) expect(entry).not.toHaveProperty("lastModified");
   });
 
-  it("drops /app-demo and keeps /crud", () => {
-    const urls = sitemap().map((e) => e.url);
-    expect(urls.some((u) => u.includes("/app-demo"))).toBe(false);
-    expect(urls.some((u) => u.endsWith("/crud"))).toBe(true);
+  it("omits /mock-interview when interviews are off", async () => {
+    mockInterview = false;
+    expect(await urls()).toEqual(["https://denotes.co.in"]);
   });
 });

@@ -202,9 +202,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   return (
     <div className="max-w-md w-full space-y-8">
       <div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
+        <h1 className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
           {isLogin ? "Sign in to your account" : "Create a new account"}
-        </h2>
+        </h1>
         <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
           {isLogin ? "Or " : "Already have an account? "}
           <button

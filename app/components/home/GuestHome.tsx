@@ -80,6 +80,7 @@ export default function GuestHome() {
   const hasSteps = steps.length > 0;
   const hasExamples = examples.length > 0;
   const hasFaq = faq.length > 0;
+  const hasMockInterview = Boolean(flags.interview?.enabled);
 
   return (
     <div data-guest-home className="min-h-screen bg-slate-950 text-slate-50">
@@ -103,6 +104,11 @@ export default function GuestHome() {
               <a href="#faq" className={NAV_LINK}>
                 FAQ
               </a>
+            )}
+            {hasMockInterview && (
+              <Link href="/mock-interview" className={NAV_LINK}>
+                Mock interviews
+              </Link>
             )}
           </div>
           <div className="ml-auto flex gap-2">
@@ -213,6 +219,25 @@ export default function GuestHome() {
             <Link href="/login" className={`self-start ${PRIMARY_CTA}`}>
               Start with step 1
             </Link>
+          </section>
+        )}
+
+        {hasMockInterview && (
+          <section aria-labelledby="mock-h" className="max-w-[1280px] mx-auto px-4 sm:px-8 pb-[72px]">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-8 flex flex-col gap-3">
+              <h2 id="mock-h" className="m-0 text-[26px] sm:text-[30px] font-extrabold tracking-tight text-slate-50">
+                AI mock interview practice
+              </h2>
+              <p className="m-0 text-base text-slate-300">
+                Practise with questions based on your resume and get feedback after each interview.
+              </p>
+              <Link
+                href="/mock-interview"
+                className={`self-start inline-flex items-center min-h-11 h-12 px-5 rounded-xl border border-slate-700 hover:border-slate-500 text-slate-200 text-[15px] font-medium transition-colors ${FOCUS}`}
+              >
+                Explore mock interviews
+              </Link>
+            </div>
           </section>
         )}
 
@@ -329,6 +354,14 @@ export default function GuestHome() {
       <footer className="border-t border-slate-800 px-4 sm:px-8 py-4 flex flex-wrap items-center gap-x-2.5 gap-y-2 text-[13px] text-slate-400">
         <Logo size={22} showWordmark className="gap-2.5" wordmarkClassName="text-[13px] text-slate-400" />
         <nav aria-label="Footer" className="ml-auto flex flex-wrap gap-2">
+          {hasMockInterview && (
+            <Link
+              href="/mock-interview"
+              className={`inline-flex items-center min-h-11 px-2 rounded-lg text-slate-400 hover:text-slate-200 ${FOCUS}`}
+            >
+              Mock interview practice
+            </Link>
+          )}
           <Link
             href="/login"
             className={`inline-flex items-center min-h-11 px-2 rounded-lg text-slate-400 hover:text-slate-200 ${FOCUS}`}

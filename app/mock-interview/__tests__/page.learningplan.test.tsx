@@ -36,7 +36,7 @@ let flags: { interview: { enabled: boolean; progressTracking?: boolean; learning
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 
 import * as actions from "../../interview-actions";
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 beforeEach(() => {
   Element.prototype.scrollTo = jest.fn();

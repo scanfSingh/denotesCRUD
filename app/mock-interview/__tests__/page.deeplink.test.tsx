@@ -25,7 +25,7 @@ jest.mock("../../components/AudioRecorder", () => ({ __esModule: true, default: 
 let flags: { interview: Record<string, boolean> };
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 
-import MockInterviewPage from "../page";
+import MockInterviewPage from "../MockInterviewApp";
 
 beforeEach(() => {
   Element.prototype.scrollTo = jest.fn();
