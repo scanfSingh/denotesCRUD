@@ -321,3 +321,12 @@ body {
 .mono .logo-tile-solid {
   display: block;
 }
+
+/* Printed pages (the /reports views) are plain black on white in every theme. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}
