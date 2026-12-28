@@ -7,11 +7,11 @@
 - [x] 4. `TopicLinkService.link`: reject equal `ObjectId`s with 400 before the ownership lookups.
 - [x] 5. `TopicLinkRequest.java`: correct the Javadoc.
 - [x] 6. `TopicLinkControllerTest.java`: replace `uppercaseHexSelfLinkIsNotFixedInJava` and add the Java cases in `test.md`.
-- [ ] 7. `scripts/report-orphan-topics.js`: export `loadDotEnvLocal`.
-- [ ] 8. `scripts/report-topic-self-links.js`: add the read-only report.
-- [ ] 9. `scripts/__tests__/report-topic-self-links.test.ts`: add tests.
-- [ ] 10. `package.json`: add `topics:self-links`.
-- [ ] 11. Docs: `backend/README.md`, `QUICK_START.md`, `.claude/skills/denotes-project/SKILL.md`.
+- [x] 7. `scripts/report-orphan-topics.js`: export `loadDotEnvLocal`.
+- [x] 8. `scripts/report-topic-self-links.js`: add the read-only report.
+- [x] 9. `scripts/__tests__/report-topic-self-links.test.ts`: add tests.
+- [x] 10. `package.json`: add `topics:self-links`.
+- [x] 11. Docs: `backend/README.md`, `QUICK_START.md`, `.claude/skills/denotes-project/SKILL.md`.
 
 ## Notes
 - Run `npm test`, `npx tsc --noEmit`, `npm run build`, and `./gradlew test` in `backend/`. The Java tests are not part of the Next.js commands, so run them explicitly.
