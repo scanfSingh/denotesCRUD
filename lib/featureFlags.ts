@@ -191,6 +191,14 @@ export const featureFlags = {
     enabled: process.env.NEXT_PUBLIC_FF_ANALYTICS !== "false",
   },
 
+  // Downloads (notes and topics as Markdown/ZIP, reports via a print view)
+  downloads: {
+    /** Download buttons, /api/export/* and the /reports print views. Off by
+     * default; set the env var to "true" (or enable it in /admin/flags) to
+     * turn it on. */
+    enabled: process.env.NEXT_PUBLIC_FF_DOWNLOADS === "true",
+  },
+
   // UI Features
   ui: {
     /** Enable dark mode toggle */
