@@ -66,10 +66,10 @@ public class TopicService {
         } else if ("".equals(req.parentTopicId())) {
             set.put("parentTopicId", null);
         }
-        String subject = req.subjectId();
-        if (subject != null && !subject.isBlank()) {
-            set.put("subjectId", subject.trim());
-        } else if ("".equals(subject)) {
+        String subject = nonBlank(req.subjectId());
+        if (subject != null) {
+            set.put("subjectId", subject);
+        } else if ("".equals(req.subjectId())) {
             set.put("subjectId", null);
         }
 
@@ -148,14 +148,15 @@ public class TopicService {
     }
 
     private static String requireTitle(TopicRequest req) {
-        if (req == null || req.title() == null || req.title().isBlank()) {
+        String title = req == null || req.title() == null ? "" : JsWhitespace.trim(req.title());
+        if (title.isEmpty()) {
             throw new ApiException(400, "Title is required");
         }
-        return req.title().trim();
+        return title;
     }
 
     private static String description(TopicRequest req) {
-        String d = req.description() == null ? "" : req.description().trim();
+        String d = req.description() == null ? "" : JsWhitespace.trim(req.description());
         if (d.getBytes(StandardCharsets.UTF_8).length > MAX_DESCRIPTION_BYTES) {
             throw new ApiException(400, "Description is too large");
         }
@@ -171,7 +172,9 @@ public class TopicService {
     }
 
     private static String nonBlank(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
+        if (s == null) return null;
+        String t = JsWhitespace.trim(s);
+        return t.isEmpty() ? null : t;
     }
 
     private static ApiException notFound() {

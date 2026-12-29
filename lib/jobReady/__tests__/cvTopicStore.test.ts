@@ -25,6 +25,7 @@ jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: (...a: unknow
 
 import { ObjectId } from "mongodb";
 import { sha256Hex } from "../cvPlanner";
+import { isCvTopicUnedited } from "../feedbackSection";
 import { countUneditedCvCleanup, deleteUneditedCvTopics, ensureCvSubject, insertCvTopic, insertCvTopicsBatch } from "../cvTopicStore";
 
 const UID = "507f1f77bcf86cd799439011";
@@ -75,6 +76,19 @@ describe("insertCvTopic", () => {
     const doc = store.topics.insertOne.mock.calls[0][0];
     expect(doc).toMatchObject({ title: "React", source: "cv", cvKey: "react", cvDescriptionHash: sha256Hex("<p>x</p>"), linkedTopics: [] });
     expect(doc.userId.toString()).toBe(UID);
+  });
+
+  it("stores trimmed text and hashes the stored description, so it counts as unedited", async () => {
+    await insertCvTopic(UID, SID, { title: "\u00a0React\u3000", cvKey: "react", html: "\ufeff<p>x</p>\n" });
+    const doc = store.topics.insertOne.mock.calls[0][0];
+    expect(doc).toMatchObject({ title: "React", description: "<p>x</p>" });
+    expect(doc.cvDescriptionHash).toBe(sha256Hex(doc.description));
+    expect(isCvTopicUnedited(doc.description, doc.cvDescriptionHash)).toBe(true);
+  });
+
+  it("skips a title that trims to empty without writing", async () => {
+    expect(await insertCvTopic(UID, SID, { ...input, title: " \u00a0 " })).toEqual({ status: "skipped" });
+    expect(store.topics.insertOne).not.toHaveBeenCalled();
   });
 
   it("never overwrites an existing cvKey", async () => {

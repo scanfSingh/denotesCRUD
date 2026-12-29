@@ -9,6 +9,7 @@ import client from "@/lib/mongodb";
 import { ensureAppIndexes } from "@/lib/db/indexes";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { collectSubtree, idForms } from "@/lib/topics/cascade";
+import { canonicalTitle } from "@/lib/topics/fields";
 import { CV_SUBJECT_TITLE } from "./config";
 import { sha256Hex } from "./cvPlanner";
 import { isCvTopicUnedited } from "./feedbackSection";
@@ -112,6 +113,11 @@ export async function insertCvTopic(
 ): Promise<InsertResult> {
   if (dismissedKeys.includes(input.cvKey)) return { status: "skipped" };
 
+  const title = canonicalTitle(input.title);
+  if (!title) return { status: "skipped" };
+  // Trimmed only: CV HTML is built from escaped text, so it is not sanitised here.
+  const description = input.html.trim();
+
   const db = await getDb();
   const topics = db.collection("topics");
   const uid = new ObjectId(userId);
@@ -122,14 +128,14 @@ export async function insertCvTopic(
   const now = new Date();
   try {
     const result = await topics.insertOne({
-      title: input.title,
-      description: input.html,
+      title,
+      description,
       linkedTopics: [],
       subjectId: new ObjectId(subjectId),
       userId: uid,
       source: "cv",
       cvKey: input.cvKey,
-      cvDescriptionHash: sha256Hex(input.html),
+      cvDescriptionHash: sha256Hex(description),
       createdAt: now,
       updatedAt: now,
     });

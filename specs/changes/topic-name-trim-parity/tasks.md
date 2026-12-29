@@ -1,18 +1,18 @@
 # Tasks: topic-name-trim-parity
 
 ## Implementation Checklist
-- [ ] Add `backend/src/test/resources/vectors/topic-text.json`
-- [ ] Add `lib/topics/fields.ts` with its vector test
-- [ ] Use the helpers in `topicFormInput` in `app/actions.ts`
-- [ ] Use the helpers in the Mongo branch of `createTopic`
-- [ ] Use the helpers in the Mongo branch of `updateTopic`
-- [ ] Add `app/__tests__/topic-actions.trim.test.ts`
-- [ ] Canonicalise title and description in `insertCvTopic`, with tests
-- [ ] Switch `TopicService` title and description to `JsWhitespace.trim`, with controller tests
-- [ ] Switch `TopicService` subject handling to `JsWhitespace.trim`, with controller tests
-- [ ] Add `TopicTextVectorsTest.java`
-- [ ] Add `scripts/report-untrimmed-topics.js`, its test and the `topics:untrimmed` npm script
-- [ ] Update `backend/README.md` and the denotes-project skill
+- [x] Add `backend/src/test/resources/vectors/topic-text.json`
+- [x] Add `lib/topics/fields.ts` with its vector test
+- [x] Use the helpers in `topicFormInput` in `app/actions.ts`
+- [x] Use the helpers in the Mongo branch of `createTopic`
+- [x] Use the helpers in the Mongo branch of `updateTopic`
+- [x] Add `app/__tests__/topic-actions.trim.test.ts`
+- [x] Canonicalise title and description in `insertCvTopic`, with tests
+- [x] Switch `TopicService` title and description to `JsWhitespace.trim`, with controller tests
+- [x] Switch `TopicService` subject handling to `JsWhitespace.trim`, with controller tests
+- [x] Add `TopicTextVectorsTest.java`
+- [x] Add `scripts/report-untrimmed-topics.js`, its test and the `topics:untrimmed` npm script
+- [x] Update `backend/README.md` and the denotes-project skill
 - [ ] Run `npx tsc --noEmit`, `npm test`, `npm run build`, and `./gradlew test` in `backend/`
 
 ## Notes
