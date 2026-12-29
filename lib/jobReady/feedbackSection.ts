@@ -235,8 +235,10 @@ export function stripInterviewFeedback(html: string): string {
 }
 
 /**
- * Whether the user's own text is unchanged since generation: the description
- * with the interview-feedback section stripped hashes to `hash`.
+ * The earlier description-only cleanup rule: the description with the
+ * interview-feedback section stripped hashes to `hash`. It misses text at or
+ * below the heading, so the cleanup no longer uses it (see cvEdits.ts); kept as
+ * the reference for the "earlier rule" in scripts/report-cv-kept-topics.js.
  */
 export function isCvTopicUnedited(description: string, hash: string | undefined): boolean {
   return Boolean(hash) && sha256Hex(stripInterviewFeedback(description)) === hash;

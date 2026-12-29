@@ -71,7 +71,7 @@ export async function restoreCvPrompt() {
 
 /** What "Delete topics I haven't edited" would remove besides the CV topics. Numbers only. */
 export async function getCvCleanupCounts(): Promise<
-  { success: true; topics: number; subtopics: number; notes: number } | { success: false; error: string }
+  { success: true; topics: number; kept: number; subtopics: number; notes: number } | { success: false; error: string }
 > {
   let logUserId: string | null = null;
   try {
@@ -79,8 +79,8 @@ export async function getCvCleanupCounts(): Promise<
     const userId = await getCurrentUserId();
     logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
-    const { topics, subtopics, notes } = await countUneditedCvCleanup(userId);
-    return { success: true, topics, subtopics, notes };
+    const { topics, kept, subtopics, notes } = await countUneditedCvCleanup(userId);
+    return { success: true, topics, kept, subtopics, notes };
   } catch (error) {
     logError("action/getCvCleanupCounts", error, { userId: logUserId });
     return { success: false, error: "Something went wrong. Please try again." };

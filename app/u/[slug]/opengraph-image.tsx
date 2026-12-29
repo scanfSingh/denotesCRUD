@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { headers } from "next/headers";
 import { BOWL_PATH, LOGO_COLORS, LOGO_GEOMETRY } from "@/lib/brand/logo";
-import { featureFlags } from "@/lib/featureFlags";
+import { isPublicReportCardEnabled } from "@/lib/reportCard/enabled";
 import { getRequestIp, limitReportCardImage } from "@/lib/reportCard/rateLimit";
 import { getActiveReportCardBySlug } from "@/lib/reportCard/store";
 
@@ -14,7 +14,7 @@ export const contentType = "image/png";
 const geometry = LOGO_GEOMETRY.compact;
 
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
-  if (!featureFlags.jobReady.reportCard) return new Response("Not found", { status: 404 });
+  if (!(await isPublicReportCardEnabled())) return new Response("Not found", { status: 404 });
   const { slug } = await params;
   const allowed = await limitReportCardImage(getRequestIp(await headers()));
   if (!allowed) return new Response("Too many requests", { status: 429, headers: { "Retry-After": "60" } });

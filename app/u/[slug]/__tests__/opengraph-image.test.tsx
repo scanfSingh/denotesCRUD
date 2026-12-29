@@ -17,7 +17,8 @@ jest.mock("@/lib/reportCard/rateLimit", () => ({
   getRequestIp: () => "1.2.3.4",
   limitReportCardImage: (...a: unknown[]) => mockLimit(...a),
 }));
-jest.mock("@/lib/featureFlags", () => ({ featureFlags: { jobReady: { reportCard: true } } }));
+const mockFlags = jest.fn();
+jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
 
 import Image, { runtime, size } from "../opengraph-image";
 
@@ -34,6 +35,7 @@ function texts(node: unknown, out: string[] = []): string[] {
 beforeEach(() => {
   captured = null;
   jest.clearAllMocks();
+  mockFlags.mockResolvedValue({ jobReady: { reportCard: true } });
   mockLimit.mockResolvedValue(true);
   mockGet.mockResolvedValue(card());
 });
@@ -56,6 +58,16 @@ describe("opengraph image", () => {
     mockGet.mockResolvedValue(null);
     const res = (await Image({ params })) as Response;
     expect(res.status).toBe(404);
+  });
+  it("404 without reading a card when the admin turns Report Card off", async () => {
+    mockFlags.mockResolvedValue({ jobReady: { reportCard: false } });
+    expect(((await Image({ params })) as Response).status).toBe(404);
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+  it("still renders with the interview flags off", async () => {
+    mockFlags.mockResolvedValue({ jobReady: { reportCard: true }, interview: { enabled: false } });
+    await Image({ params });
+    expect(captured).not.toBeNull();
   });
   it("429 with Retry-After when limited, before loading the card", async () => {
     mockLimit.mockResolvedValue(false);

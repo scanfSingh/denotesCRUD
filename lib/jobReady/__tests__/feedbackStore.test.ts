@@ -38,6 +38,7 @@ jest.mock("../stateStore", () => ({ getFeedbackAppendEnabled: (...a: unknown[]) 
 import { featureFlags } from "@/lib/featureFlags";
 import { appendInterviewFeedback } from "../feedbackStore";
 import { upsertFeedbackBlock, buildFeedbackBlock } from "../feedbackSection";
+import { sha256Hex } from "../cvPlanner";
 
 const flags = featureFlags as unknown as {
   interview: { enabled: boolean; progressTracking: boolean };
@@ -101,6 +102,32 @@ describe("appendInterviewFeedback", () => {
     expect(ids).toEqual(["t1", "t2"]);
     expect(getSession).toHaveBeenCalledWith(SID, UID);
     expect(getScores).toHaveBeenCalledWith(UID, SID);
+  });
+
+  it.each([
+    ["as generated", { description: ORIG, cvDescriptionHash: sha256Hex(ORIG) }],
+    [
+      "as last written with feedback",
+      { description: `${ORIG}<p>old</p>`, cvDescriptionHash: sha256Hex(ORIG), cvFeedbackHash: sha256Hex(`${ORIG}<p>old</p>`) },
+    ],
+  ])("stores the new description hash when the topic is %s", async (_name, doc) => {
+    topics.findOne.mockResolvedValue(doc);
+    await appendInterviewFeedback(UID, SID);
+    const { $set } = topics.updateOne.mock.calls[0][1];
+    expect($set.cvFeedbackHash).toBe(sha256Hex($set.description));
+    expect(topics.findOne.mock.calls[0][1]).toEqual({
+      projection: { description: 1, cvDescriptionHash: 1, cvFeedbackHash: 1 },
+    });
+  });
+
+  it("leaves the hash alone when the user edited the description", async () => {
+    topics.findOne.mockResolvedValue({
+      description: `${ORIG}<p>mine</p>`,
+      cvDescriptionHash: sha256Hex(ORIG),
+      cvFeedbackHash: sha256Hex(`${ORIG}<p>old</p>`),
+    });
+    await appendInterviewFeedback(UID, SID);
+    expect(topics.updateOne.mock.calls[0][1].$set).not.toHaveProperty("cvFeedbackHash");
   });
 
   it("schedules one reindex when two topics changed and none when nothing changed", async () => {

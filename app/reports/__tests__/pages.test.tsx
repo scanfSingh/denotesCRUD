@@ -49,7 +49,7 @@ beforeEach(() => {
   mockDb.reset();
   mockAuth.mockResolvedValue({ user: { id: OWNER } });
   mockFlags.mockResolvedValue(flags());
-  mockCardEnabled.mockReturnValue(true);
+  mockCardEnabled.mockResolvedValue(true);
   mockCard.mockResolvedValue({
     active: true,
     displayName: "Sam",
@@ -130,4 +130,11 @@ it("shows the user's own active report card", async () => {
 it.each([null, { active: false }])("has no report card page for %p", async (card) => {
   mockCard.mockResolvedValue(card);
   await expect(CardPage()).rejects.toThrow("NOT_FOUND");
+});
+
+it("has no report card page, and reads no card, when the gate is off", async () => {
+  mockCardEnabled.mockResolvedValue(false);
+  mockCard.mockClear();
+  await expect(CardPage()).rejects.toThrow("NOT_FOUND");
+  expect(mockCard).not.toHaveBeenCalled();
 });

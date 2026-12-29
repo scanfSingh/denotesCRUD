@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Report card" };
 
 export default async function ReportCardReportPage() {
   const { userId } = await requireReportUser();
-  if (!isReportCardEnabled()) notFound();
+  if (!(await isReportCardEnabled())) notFound();
   const card = await getMyReportCard(userId);
   if (!card?.active) notFound();
   return (

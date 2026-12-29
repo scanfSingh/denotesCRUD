@@ -42,7 +42,7 @@ export type ShareResult =
 export async function getMyReportCardState(): Promise<ReportCardState> {
   let logUserId: string | null = null;
   try {
-    if (!isReportCardEnabled()) return { shared: false };
+    if (!(await isReportCardEnabled())) return { shared: false };
     const userId = await getCurrentUserId();
     logUserId = userId;
     if (!userId) return { shared: false };
@@ -71,7 +71,7 @@ export async function getMyReportCardState(): Promise<ReportCardState> {
 export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
   let logUserId: string | null = null;
   try {
-    if (!isReportCardEnabled()) return { success: false, error: "Disabled" };
+    if (!(await isReportCardEnabled())) return { success: false, error: "Disabled" };
     const userId = await getCurrentUserId();
     logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
@@ -128,7 +128,7 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
 export async function stopSharingReportCard(): Promise<{ success: boolean; error?: string }> {
   let logUserId: string | null = null;
   try {
-    if (!isReportCardEnabled()) return { success: false, error: "Disabled" };
+    if (!(await isReportCardEnabled())) return { success: false, error: "Disabled" };
     const userId = await getCurrentUserId();
     logUserId = userId;
     if (!userId) return { success: false, error: "Unauthorized" };
