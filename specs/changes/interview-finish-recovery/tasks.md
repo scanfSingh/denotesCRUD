@@ -29,8 +29,8 @@ Depends on Group A. Uses only the types, actions and texts from A; if one is mis
 - [x] B7 Update the existing page tests: mock `next/navigation`, and expect the object argument of `submitInterviewAnswer`
 
 ### After both groups
-- [ ] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`; the build output lists `maxDuration: 60` for `/mock-interview`
-- [ ] C2 The database check and the browser check in test.md
+- [x] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`; the build output lists `maxDuration: 60` for `/mock-interview`
+- [x] C2 The database check and the browser check in test.md
 
 ## Notes
 - No new dependency, required environment variable, index or migration.

@@ -47,7 +47,7 @@ Phone                                   sm and wider
 +------------------------------------+
 ```
 - The row is a `div`: `flex-col`, then `sm:flex-row sm:items-center`. Role: `min-w-0 break-words`. Confirmation and message span the full width below.
-- Actions sit in `flex flex-wrap gap-2`; on phones buttons are full width. Release 2 puts "Continue" first as the primary button. That is why the feedback button is outline now. Do not render an empty placeholder.
+- Actions sit in `flex flex-wrap gap-2`; on phones buttons are full width. The feedback button is outline, which leaves room for a primary button beside it. Do not render an empty placeholder.
 
 ### Live interview page
 The slot sits between the conversation log and the answer area and replaces the `interviewError` line inside the log, where it can scroll out of view. "Block" means the answer form is removed and buttons sit under the message. When an answer was saved, show it as a sent bubble and clear the box.
@@ -58,7 +58,7 @@ The slot sits between the conversation log and the answer area and replaces the 
 | Monthly cap (5b) | Block | "Back to setup" | Slot |
 | Next question failed (5c) | Block | "Try again" primary, feedback button outline | Slot; the answer box once the question arrives |
 | Moved on (8a), scoring elsewhere (8c) | Form stays, text kept | "Submit answer" | Answer box |
-| Already finished (8b) | Form stays, text kept, submit off | "Open report" (**new**) | Slot |
+| Already finished (8b) | Form stays, text kept, submit off | "Open report" (**new**), "Back to setup" | Slot |
 | Scoring runs | Form or panel stays, inactive | Pending text (2b) in the slot instead of typing dots | Slot |
 | Scoring failed, question open, time left (4c, 4d, 6a, 6b) | Form stays usable | "Try again" in the slot | Slot |
 | Scoring failed, no open question or time up | Block; "Time's up" above the message when it applies | "Try again" | Slot |
@@ -381,7 +381,7 @@ export function countsTowardVerdict(s: { mode?: "practice" | "real"; excludedFro
 | `AI_BUDGET_REACHED` | question | block | setup |
 | `QUESTION_FAILED` | question | block | retry-question, feedback |
 | `MOVED_ON`, `ANSWER_BLOCKED_BY_SCORING`, `EMPTY_ANSWER`, any `retry` | - | open | - |
-| `ALREADY_FINISHED` | - | no-submit | open-report |
+| `ALREADY_FINISHED` | - | no-submit | open-report, setup |
 | `SCORING_IN_PROGRESS` | scoring | block | retry-scoring |
 | `SCORING_FAILED` | scoring | open if `questionOpen` and not `timeUp`, else block | retry-scoring; plus setup when block |
 | `AI_LIMIT_REACHED`, `AI_BUDGET_REACHED` | scoring | same | none; setup when block |
@@ -407,7 +407,7 @@ export function countsTowardVerdict(s: { mode?: "practice" | "real"; excludedFro
 - **After `ALREADY_FINISHED`** the interview counts as finished: no leave question, no automatic end, no "End interview", and the typed text stays.
 - **A practice retry without usable feedback** keeps the text in the box like a refused one, because the attempt was not stored.
 
-## Release 2 (continue)
+## Adding "Continue" later
 The row already has the first button slot. A later action returns the saved turns, start time and settings of an unfinished interview whose time is not up. If the last question is answered, it uses the same "ask the next question" step as `submit`, so keep that step as its own function in `app/interview-actions.ts`. Question index, claim and conditional writes already make two tabs safe. Nothing here changes `createdAt`, or `turns` of an unfinished interview, on its own.
 
 ## Impacted Files
