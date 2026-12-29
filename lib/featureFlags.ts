@@ -119,6 +119,11 @@ export const featureFlags = {
      * difficulty. Off by default; set the env var to "true" (or enable it in
      * /admin/flags) to turn it on. Needs interview.enabled. */
     roundsPractice: process.env.NEXT_PUBLIC_FF_INTERVIEW_ROUNDS_PRACTICE === "true",
+
+    /** Buttons in the Report tab that finish or close an interrupted
+     * interview. On by default; set the env var to "false" to turn it off
+     * (those rows then show "In progress"). Needs interview.enabled. */
+    finishRecovery: process.env.NEXT_PUBLIC_FF_INTERVIEW_FINISH_RECOVERY !== "false",
   },
 
   // Job ready (CV onboarding: CV upload on home, topics generated from it)

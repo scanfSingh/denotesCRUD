@@ -16,6 +16,8 @@ export interface InterviewDetailView {
   feedback: InterviewFeedback;
   round: InterviewRound;
   mode: InterviewMode;
+  /** Only ever true: the interview does not count towards Job ready. */
+  excludedFromVerdict?: true;
   turns: { question: string; answer?: string; bestScore?: number }[];
 }
 
@@ -42,6 +44,7 @@ export function toInterviewDetail(
     completedAt: doc.completedAt?.toISOString(),
     feedback: doc.feedback,
     ...(({ round, mode }) => ({ round, mode }))(normalizeSessionSettings(doc)),
+    ...(doc.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {}),
     turns: doc.turns.map((t) => ({
       question: t.question,
       answer: t.answer,

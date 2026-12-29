@@ -52,4 +52,18 @@ describe("AnswerFeedbackPanel", () => {
     render(<AnswerFeedbackPanel feedback={fb} error="Time is up" onRetry={jest.fn()} onNext={jest.fn()} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Time is up");
   });
+
+  it("keeps its buttons focusable but inactive while busy, and can hide them", async () => {
+    const onNext = jest.fn();
+    const { rerender } = render(<AnswerFeedbackPanel feedback={fb} busy onRetry={onNext} onNext={onNext} />);
+    for (const name of ["Retry this question", "Next question"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(button);
+    }
+    expect(onNext).not.toHaveBeenCalled();
+    rerender(<AnswerFeedbackPanel feedback={fb} hideActions onRetry={onNext} onNext={onNext} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("Edge cases")).toBeInTheDocument();
+  });
 });

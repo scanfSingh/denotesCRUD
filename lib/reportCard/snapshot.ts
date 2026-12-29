@@ -1,5 +1,5 @@
 import type { CompletedSessionScore } from "@/lib/interview/store";
-import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
+import { computeJobReadyVerdict, countsTowardVerdict } from "@/lib/interview/jobReadyVerdict";
 import type { TrendPoint } from "@/lib/interview/progress";
 import { looksLikeEmail } from "@/lib/privacy/publicUser";
 import type { NameFormat, ReportCardSkill, ReportCardSnapshot, ShareInput, SkillLevel } from "./types";
@@ -65,8 +65,8 @@ export interface BuildSnapshotInput {
 
 /** Pure. Returns null unless the verdict is "ready". Never includes answers, email or ids. */
 export function buildSnapshot(args: BuildSnapshotInput): ReportCardSnapshot | null {
-  // Practice sessions never count towards the verdict, the card or its counts.
-  const realSessions = args.sessions.filter((s) => s.mode !== "practice");
+  // Practice and excluded sessions never count towards the verdict, the card or its counts.
+  const realSessions = args.sessions.filter(countsTowardVerdict);
   const trend: TrendPoint[] = realSessions.map((s) => ({
     sessionId: s.id,
     role: s.role,

@@ -10,6 +10,7 @@ import EmailVerificationBanner from "./EmailVerificationBanner";
 import { useFeatureFlags } from "./FeatureFlagsProvider";
 import WhatsNew from "./WhatsNew";
 import { isCurrentUserAdmin } from "../actions";
+import { confirmLeave } from "./leaveGuard";
 
 export default function Navigation() {
   const { data: session, status } = useSession();
@@ -74,6 +75,7 @@ export default function Navigation() {
   }, [navFlags]);
 
   const handleLogout = async () => {
+    if (!(await confirmLeave())) return;
     setMobileMenuOpen(false);
     await signOut({ callbackUrl: "/" });
   };

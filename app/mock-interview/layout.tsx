@@ -7,6 +7,9 @@ import JsonLd from "../components/JsonLd";
 import MockInterviewLanding from "../components/mockInterview/MockInterviewLanding";
 import { getLandingContent } from "../components/mockInterview/landingContent";
 
+/** Seconds. Also applies to the page's server actions; must stay a literal for the build to read it. */
+export const maxDuration = 60;
+
 export async function generateMetadata(): Promise<Metadata> {
   const flags = await getAllFeatureFlags();
   if (!flags.interview?.enabled) return { title: "Mock Interview", robots: { index: false, follow: true } };

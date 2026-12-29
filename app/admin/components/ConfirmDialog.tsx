@@ -8,6 +8,7 @@ interface ConfirmDialogProps {
   title: string;
   description: ReactNode;
   confirmLabel: string;
+  cancelLabel?: string;
   tone?: "default" | "danger";
   /** While true, confirm/cancel/Escape/backdrop are all inert. */
   pending?: boolean;
@@ -29,6 +30,7 @@ export default function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   tone = "default",
   pending = false,
   onConfirm,
@@ -128,7 +130,7 @@ export default function ConfirmDialog({
         </div>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           <button type="button" ref={cancelRef} onClick={onCancel} disabled={pending} className={BTN_OUTLINE}>
-            Cancel
+            {cancelLabel}
           </button>
           <button
             type="button"

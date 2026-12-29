@@ -10,7 +10,9 @@
  * structured JSON turns, not a grounded chat answer).
  */
 import OpenAI from "openai";
+import type { AiProvider } from "@/types/aiSpend";
 import { interviewConfig } from "./config";
+import { AI_PRIMARY_MS } from "./finishConfig";
 import { logError, logWarn } from "@/lib/logger";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
@@ -229,10 +231,11 @@ export function extractQuestion(cleaned: string): string {
   return SAFE_FALLBACK_QUESTION;
 }
 
+/** Models occasionally wrap JSON in ```json fences despite instructions. */
+const stripFences = (raw: string) => raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+
 function parseResult(raw: string, expectFeedback = false, expectScore = false): InterviewResult {
-  // Models occasionally wrap JSON in ```json fences despite instructions -
-  // strip those before parsing rather than failing outright.
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  const cleaned = stripFences(raw);
   let data: unknown;
   try {
     data = JSON.parse(cleaned);
@@ -269,37 +272,74 @@ function parseResult(raw: string, expectFeedback = false, expectScore = false): 
   };
 }
 
-class GeminiQuotaError extends Error {}
+class GeminiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+class GeminiQuotaError extends GeminiError {}
 
 function isGeminiQuotaError(status: number, body: string): boolean {
   return status === 429 || body.includes("RESOURCE_EXHAUSTED");
 }
 
-async function generateWithGemini(systemPrompt: string, userPrompt: string): Promise<string> {
-  if (!interviewConfig.gemini.apiKey) {
-    throw new Error("GEMINI_API_KEY is not set.");
+interface RequestOptions {
+  /** Stops the request, including reading the reply, after this time. */
+  timeoutMs?: number;
+  /** Replaces the client's own retries (Groq only). */
+  maxRetries?: number;
+  /** Called directly before the request leaves. */
+  onRequest?: () => void;
+}
+
+/** Runs a request with an optional time limit; without one, no signal is passed. */
+async function withTimeout<T>(
+  timeoutMs: number | undefined,
+  run: (signal?: AbortSignal) => Promise<T>
+): Promise<T> {
+  if (timeoutMs === undefined) return run();
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error("AI request timed out"));
+      controller.abort();
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([run(controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  if (await isProviderOverCap("gemini")) throw new AiBudgetError();
-
+/** Sends one Gemini request and records its cost. Does not check the budget. */
+async function requestGemini(
+  systemPrompt: string,
+  userPrompt: string,
+  options: RequestOptions = {}
+): Promise<string> {
   const url = geminiUrl(interviewConfig.gemini.model);
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: geminiHeaders(interviewConfig.gemini.apiKey),
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      generationConfig: { temperature: interviewConfig.gemini.temperature },
-    }),
+  const { res, bodyText } = await withTimeout(options.timeoutMs, async (signal) => {
+    options.onRequest?.();
+    const res = await fetch(url, {
+      method: "POST",
+      headers: geminiHeaders(interviewConfig.gemini.apiKey),
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: { temperature: interviewConfig.gemini.temperature },
+      }),
+      ...(signal ? { signal } : {}),
+    });
+    return { res, bodyText: await res.text() };
   });
 
-  const bodyText = await res.text();
   if (!res.ok) {
-    if (isGeminiQuotaError(res.status, bodyText)) {
-      throw new GeminiQuotaError(redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300));
-    }
-    throw new Error(`Gemini request failed (${res.status}): ${redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300)}`);
+    const excerpt = redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300);
+    if (isGeminiQuotaError(res.status, bodyText)) throw new GeminiQuotaError(excerpt, res.status);
+    throw new GeminiError(`Gemini request failed (${res.status}): ${excerpt}`, res.status);
   }
 
   const data = JSON.parse(bodyText);
@@ -327,16 +367,28 @@ function getGroqClient(): OpenAI {
   return _groqClient;
 }
 
-async function generateWithGroq(systemPrompt: string, userPrompt: string): Promise<string> {
-  if (await isProviderOverCap("groq")) throw new AiBudgetError();
-
-  const completion = await getGroqClient().chat.completions.create({
-    model: interviewConfig.groq.model,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userPrompt },
-    ],
-    temperature: interviewConfig.groq.temperature,
+/** Sends one Groq request and records its cost. Does not check the budget. */
+async function requestGroq(
+  systemPrompt: string,
+  userPrompt: string,
+  options: RequestOptions = {}
+): Promise<string> {
+  const groq = getGroqClient();
+  const completion = await withTimeout(options.timeoutMs, (signal) => {
+    options.onRequest?.();
+    const body = {
+      model: interviewConfig.groq.model,
+      messages: [
+        { role: "system" as const, content: systemPrompt },
+        { role: "user" as const, content: userPrompt },
+      ],
+      temperature: interviewConfig.groq.temperature,
+    };
+    if (!signal) return groq.chat.completions.create(body);
+    return groq.chat.completions.create(body, {
+      signal,
+      ...(options.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
+    });
   });
   const text = completion.choices[0]?.message?.content?.trim() || "";
   await recordTokenSpend({
@@ -349,13 +401,32 @@ async function generateWithGroq(systemPrompt: string, userPrompt: string): Promi
   return text;
 }
 
+/** Time for the next request: capped while a backup can still follow. Throws when none is left. */
+function requestTime(deadlineAt: number | undefined, hasBackup: boolean): number | undefined {
+  if (deadlineAt === undefined) return undefined;
+  const left = deadlineAt - Date.now();
+  if (left <= 0) throw new Error("No time left for an AI request");
+  return hasBackup ? Math.min(AI_PRIMARY_MS, left) : left;
+}
+
+interface DeadlineOptions {
+  /** Epoch ms at which the whole call, backup included, must have ended. */
+  deadlineAt?: number;
+}
+
 /** Runs Gemini first, then Groq; returns the raw model text. */
-async function generateRaw(systemPrompt: string, userPrompt: string): Promise<string> {
+async function generateRaw(
+  systemPrompt: string,
+  userPrompt: string,
+  { deadlineAt }: DeadlineOptions = {}
+): Promise<string> {
   let geminiBlocked = false;
 
   if (interviewConfig.gemini.apiKey) {
     try {
-      const raw = await generateWithGemini(systemPrompt, userPrompt);
+      if (await isProviderOverCap("gemini")) throw new AiBudgetError();
+      const timeoutMs = requestTime(deadlineAt, Boolean(interviewConfig.groq.apiKey));
+      const raw = await requestGemini(systemPrompt, userPrompt, { timeoutMs });
       if (raw) return raw;
     } catch (err) {
       if (err instanceof AiBudgetError) geminiBlocked = true;
@@ -369,7 +440,8 @@ async function generateRaw(systemPrompt: string, userPrompt: string): Promise<st
 
   if (interviewConfig.groq.apiKey) {
     try {
-      const raw = await generateWithGroq(systemPrompt, userPrompt);
+      if (await isProviderOverCap("groq")) throw new AiBudgetError();
+      const raw = await requestGroq(systemPrompt, userPrompt, { timeoutMs: requestTime(deadlineAt, false) });
       if (raw) return raw;
       throw new Error("Empty response from Groq");
     } catch (err) {
@@ -386,13 +458,105 @@ async function generateRaw(systemPrompt: string, userPrompt: string): Promise<st
   throw new Error("No generation provider configured. Set GEMINI_API_KEY and/or GROQ_API_KEY.");
 }
 
+export interface InterviewReport {
+  summary: string;
+  strengths: string[];
+  improvements: string[];
+  score: number;
+  /** Raw, unvalidated per-answer scores; see sanitizeAnswerScores. */
+  answerScores?: unknown;
+}
+
+/** A number, or a plain decimal in a string, from 1 to 10. Nothing is clamped or rounded. */
+function readReportScore(value: unknown): number | null {
+  const n =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && /^\d+(\.\d+)?$/.test(value.trim())
+        ? Number(value)
+        : NaN;
+  return n >= 1 && n <= 10 ? n : null;
+}
+
+const textItems = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === "string" && v.trim() !== "") : [];
+
+/** The model's report, or null when it is not one that may be stored. */
+function parseReport(raw: string): InterviewReport | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(stripFences(raw));
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== "object") return null;
+  const obj = data as Record<string, unknown>;
+  const score = readReportScore(obj.score);
+  if (obj.type !== "feedback" || typeof obj.summary !== "string" || !obj.summary.trim() || score === null) {
+    return null;
+  }
+  return {
+    summary: obj.summary.trim(),
+    strengths: textItems(obj.strengths),
+    improvements: textItems(obj.improvements),
+    score,
+    ...(obj.answerScores !== undefined ? { answerScores: obj.answerScores } : {}),
+  };
+}
+
+/**
+ * One final-scoring attempt over the given providers, in order, until one
+ * returns a usable report or the time is over. The caller has already checked
+ * the budget. Never throws. `requestSent` tells whether anything may have been
+ * paid for.
+ */
+export async function generateFinalReport(
+  input: InterviewSessionInput,
+  options: { providers: readonly AiProvider[]; deadlineAt: number }
+): Promise<{ ok: true; report: InterviewReport } | { ok: false; requestSent: boolean }> {
+  const systemPrompt = buildSystemPrompt(input.round, input.mode, input.adaptive);
+  const userPrompt = buildUserPrompt(input, true);
+  const send = { gemini: requestGemini, groq: requestGroq };
+  const providers = options.providers.filter(
+    (p): p is keyof typeof send => (p === "gemini" || p === "groq") && Boolean(interviewConfig[p].apiKey)
+  );
+  let requestSent = false;
+
+  for (let i = 0; i < providers.length; i += 1) {
+    const provider = providers[i];
+    const context = { provider, operation: "finalReport" };
+    try {
+      const raw = await send[provider](systemPrompt, userPrompt, {
+        timeoutMs: requestTime(options.deadlineAt, i < providers.length - 1),
+        maxRetries: 0,
+        onRequest: () => {
+          requestSent = true;
+        },
+      });
+      const report = parseReport(raw);
+      if (report) return { ok: true, report };
+      logWarn("lib/interview/generator", "Unusable final report", context);
+    } catch (err) {
+      // The error can quote the provider's reply, so only its kind is logged.
+      const status = (err as { status?: unknown } | null)?.status;
+      logWarn("lib/interview/generator", "Final report request failed", {
+        ...context,
+        errorName: err instanceof Error ? err.name : "unknown",
+        ...(typeof status === "number" ? { status } : {}),
+      });
+    }
+  }
+  return { ok: false, requestSent };
+}
+
 export async function generateInterviewTurn(
   input: InterviewSessionInput,
-  isFinal: boolean
+  isFinal: boolean,
+  options: DeadlineOptions = {}
 ): Promise<InterviewResult> {
   const userPrompt = buildUserPrompt(input, isFinal);
   const systemPrompt = buildSystemPrompt(input.round, input.mode, input.adaptive);
-  const raw = await generateRaw(systemPrompt, userPrompt);
+  const raw = await generateRaw(systemPrompt, userPrompt, options);
   // Practice mode: one call returns feedback on the last answer plus the next question.
   const expectFeedback = !isFinal && input.mode === "practice" && input.turns.some((t) => t.answer);
   // Real + adaptive: a hidden score for the last answer rides along on the same call.
@@ -408,10 +572,15 @@ export async function generateInterviewTurn(
 export async function generateAnswerFeedback(
   question: string,
   answer: string,
-  round: InterviewRound = "technical"
+  round: InterviewRound = "technical",
+  options: DeadlineOptions = {}
 ): Promise<{ feedback: AnswerFeedback | null }> {
-  const raw = await generateRaw(buildFeedbackOnlyPrompt(round), `Question: ${question}\n\nCandidate's answer: ${answer}`);
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  const raw = await generateRaw(
+    buildFeedbackOnlyPrompt(round),
+    `Question: ${question}\n\nCandidate's answer: ${answer}`,
+    options
+  );
+  const cleaned = stripFences(raw);
   try {
     const obj = JSON.parse(cleaned) as Record<string, unknown>;
     return { feedback: sanitizeAnswerFeedback(obj?.feedback) };

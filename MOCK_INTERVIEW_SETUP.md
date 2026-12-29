@@ -192,7 +192,8 @@ Set `NEXT_PUBLIC_FF_INTERVIEW_HOME_PROGRESS=false` to hide the widget.
 A "Job ready check" shows whether you are job ready: the **average of your last
 5 completed interviews is 8.0 or more** (out of 10). Completed means the same as
 the score trend: a completed session with feedback and a score of 1-10 (early-end
-fallback sessions and sessions without answers are ignored). With fewer than 5
+fallback sessions, sessions without answers and sessions stored with
+`excludedFromVerdict` are ignored). With fewer than 5
 the card shows "Complete 5 interviews to get your verdict (X of 5 done)". The
 comparison uses the unrounded average; the displayed average is floored to one
 decimal so a not-ready average never reads 8.0. It appears first on the Progress
@@ -270,6 +271,36 @@ editable textarea rather than auto-submitting, so a misheard word can be
 fixed before sending. Voice mode needs a Speech-Recognition-capable browser
 (Chrome, Edge, or Safari) and microphone permission - unsupported browsers
 fall back to a message and the candidate can just type instead.
+
+## Finishing an interview
+
+Every ending (last answer, time up, "End interview", the Report tab button)
+goes through `finishInterview` in `lib/interview/finish.ts`.
+
+- **Answers first**: an answer is saved before any limit check or AI call, and
+  only to the question it was written for. Sending the same text again is safe.
+- **One report**: scoring is claimed on the session document
+  (`scoringClaim`), so two tabs give one AI call and one report. A claim
+  expires after 2 minutes. A stored report is never overwritten.
+- **Attempts**: each interview has 3 final-scoring attempts outside the daily
+  limit (`scoringAttempts`). An attempt is used when a request is sent, also
+  when the AI service fails. Later attempts each count as one request in
+  `AI_LIMIT_INTERVIEW_PER_DAY`. The monthly spend cap applies to all of them.
+- **Time**: one attempt, main service and backup together, stops after 45
+  seconds. `app/mock-interview/layout.tsx` sets `maxDuration = 60` for the
+  page and its server actions.
+- **Failure**: the interview stays unfinished with all answers, and nothing is
+  stored as score or feedback. There is no default score.
+- **Recovery** (`interview.finishRecovery`, on by default): unfinished
+  interviews among the 20 most recent can be finished, or closed when they have
+  no answers, from "Past interviews" in the Report tab.
+- **Older interviews**: new sessions carry `schemaVersion`. An interview without
+  it that is finished with the Report tab button is stored with
+  `excludedFromVerdict: true` and is left out of the Job ready verdict and the
+  report card, like a practice interview. No migration is needed.
+
+The limits are constants in `lib/interview/finishConfig.ts`; the texts are in
+`lib/interview/messages.ts`.
 
 ## Interview behaviour notes
 

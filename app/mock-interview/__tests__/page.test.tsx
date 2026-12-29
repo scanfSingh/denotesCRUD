@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("../../interview-actions", () => ({
   submitInterviewAnswer: jest.fn(),
   endInterviewEarly: jest.fn(),
@@ -25,6 +26,7 @@ jest.mock("../../components/AudioRecorder", () => ({ __esModule: true, default: 
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => ({ interview: { enabled: true } }) }));
 
 import * as actions from "../../interview-actions";
+import { MESSAGES, scoringFailed } from "@/lib/interview/messages";
 import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
@@ -185,13 +187,14 @@ describe("interview", () => {
     const user = await startInterview();
     await user.click(screen.getByRole("button", { name: /end interview/i }));
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: /end interview/i }));
-    expect(await screen.findByText("boom")).toBeInTheDocument();
+    expect(await screen.findByText(scoringFailed())).toBeInTheDocument();
+    expect(screen.queryByText("boom")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /end interview/i })).toBeEnabled();
   });
 
   it.each([
-    ["resolves success false", () => a.submitInterviewAnswer.mockResolvedValue({ success: false, error: "nope" }), "nope"],
-    ["rejects", () => a.submitInterviewAnswer.mockRejectedValue(new Error("network down")), "network down"],
+    ["resolves success false", () => a.submitInterviewAnswer.mockResolvedValue({ success: false, code: "ANSWER_NOT_SAVED", error: MESSAGES.sendFailed }), MESSAGES.sendFailed],
+    ["rejects", () => a.submitInterviewAnswer.mockRejectedValue(new Error("network down")), MESSAGES.sendFailed],
   ])("restores the typed answer when submit %s", async (_n, setup, msg) => {
     setup();
     const user = await startInterview();

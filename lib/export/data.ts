@@ -55,7 +55,7 @@ const toNote = (d: Document): NoteRow => ({
   updatedAt: d.updatedAt,
 });
 
-const toInterview = (d: Document): InterviewExport & { round: string; mode: string } => {
+const toInterview = (d: Document): InterviewExport & { round: string; mode: string; excludedFromVerdict?: true } => {
   const { round, mode } = normalizeSessionSettings(d);
   return {
     id: String(d._id),
@@ -68,6 +68,7 @@ const toInterview = (d: Document): InterviewExport & { round: string; mode: stri
     status: text(d.status),
     round,
     mode,
+    ...(d.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {}),
     feedback: d.feedback
       ? {
           summary: text(d.feedback.summary),

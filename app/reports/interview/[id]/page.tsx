@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadInterview } from "@/lib/export/data";
+import { MESSAGES } from "@/lib/interview/messages";
 import { formatRoundModeLabel, parseMode, parseRound } from "@/lib/interview/rounds";
 import { requireReportUser } from "../../gate";
 import ReportShell, { BulletList, formatReportDate, ReportSection } from "../../ReportShell";
@@ -32,6 +33,7 @@ export default async function InterviewReportPage(props: Props) {
   ];
   return (
     <ReportShell title={`Interview report: ${session.role}`} meta={meta.filter(Boolean).join(" · ")}>
+      {session.excludedFromVerdict && <p className="mt-4">{MESSAGES.notCounted}</p>}
       <ReportSection title="Summary">
         <p className="whitespace-pre-wrap">{feedback.summary}</p>
       </ReportSection>

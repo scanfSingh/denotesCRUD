@@ -83,18 +83,23 @@ export function resetBudgetCacheForTests(): void {
   warnedEnv.clear();
 }
 
-async function readOverrides(now: number = Date.now()): Promise<Overrides> {
+/** Admin caps, at most 60 s old. Throws when they cannot be read. */
+async function loadOverrides(now: number = Date.now()): Promise<Overrides> {
   if (cache && now - cache.at < CACHE_TTL_MS) return cache.value;
+  const collection = await getCollection();
+  const doc = await collection.findOne({ _id: DOC_ID });
+  const value: Overrides = {};
+  for (const provider of AI_PROVIDERS) {
+    const v = doc?.caps?.[provider];
+    if (isValidCap(v)) value[provider] = v;
+  }
+  cache = { value, at: now };
+  return value;
+}
+
+async function readOverrides(): Promise<Overrides> {
   try {
-    const collection = await getCollection();
-    const doc = await collection.findOne({ _id: DOC_ID });
-    const value: Overrides = {};
-    for (const provider of AI_PROVIDERS) {
-      const v = doc?.caps?.[provider];
-      if (isValidCap(v)) value[provider] = v;
-    }
-    cache = { value, at: now };
-    return value;
+    return await loadOverrides();
   } catch (error) {
     logger.warn(SCOPE, "Could not read AI budget overrides", { operation: "readOverrides" }, error);
     // Never fail open to "no cap": last good value, else env/default.
@@ -174,6 +179,48 @@ export async function getProviderAvailability(
     out[provider] = !(await isProviderOverCap(provider, now));
   }
   return out;
+}
+
+export type ConfirmedProviders =
+  | { ok: true; providers: AiProvider[] }
+  | { ok: false; reason: "over-cap" | "unreadable" | "none" };
+
+/**
+ * Providers with a key whose cap and spend were both read and are under the
+ * cap. Unlike isProviderOverCap, a failed read never counts as allowed.
+ * Never throws.
+ */
+export async function getConfirmedProviders(
+  feature: AiFeature,
+  now: Date = new Date()
+): Promise<ConfirmedProviders> {
+  const candidates = providersForFeature(feature);
+  if (candidates.length === 0) return { ok: false, reason: "none" };
+
+  let overrides: Overrides;
+  try {
+    overrides = await loadOverrides();
+  } catch (error) {
+    logger.warn(SCOPE, "Could not read AI budget overrides", { operation: "getConfirmedProviders" }, error);
+    return { ok: false, reason: "unreadable" };
+  }
+
+  const providers: AiProvider[] = [];
+  let unreadable = false;
+  for (const provider of candidates) {
+    const cap = overrides[provider] ?? getEnvCapSource(provider).cap;
+    if (cap <= 0) continue;
+    try {
+      const { costMicroUsd } = await getMonthSpend(provider, now);
+      if (!Number.isFinite(costMicroUsd)) unreadable = true;
+      else if (costMicroUsd < cap * 1_000_000) providers.push(provider);
+    } catch (error) {
+      unreadable = true;
+      logger.warn(SCOPE, "Could not read AI spend", { provider, operation: "getConfirmedProviders" }, error);
+    }
+  }
+  if (providers.length > 0) return { ok: true, providers };
+  return { ok: false, reason: unreadable ? "unreadable" : "over-cap" };
 }
 
 const MONTH_NAMES = [

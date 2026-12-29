@@ -26,11 +26,16 @@ export interface InterviewAnswerScoreDoc {
   tip?: string;
   /** Missing reads as "real". */
   mode?: "practice" | "real";
+  /** Only ever true: the interview is left out of the verdict and report card. */
+  excludedFromVerdict?: true;
   createdAt: Date;
 }
 
-/** Matches real answers: mode "real" or missing (old rows). */
-const REAL_ONLY = { mode: { $ne: "practice" as const } };
+/** Answers that count for the report card: mode "real" or missing (old rows), and not excluded. */
+const REAL_ONLY = {
+  mode: { $ne: "practice" as const },
+  excludedFromVerdict: { $ne: true as const },
+};
 
 async function getCollection(): Promise<Collection<InterviewAnswerScoreDoc>> {
   const mongoClient = await client.connect();
@@ -44,7 +49,8 @@ export async function saveAnswerScores(
   userId: string,
   sessionId: string,
   scores: SanitizedAnswerScore[],
-  mode: "practice" | "real" = "real"
+  mode: "practice" | "real" = "real",
+  options: { excludedFromVerdict?: boolean } = {}
 ): Promise<void> {
   if (scores.length === 0) return;
   const collection = await getCollection();
@@ -66,6 +72,7 @@ export async function saveAnswerScores(
             topicKey: s.topicKey,
             score: s.score,
             mode,
+            ...(options.excludedFromVerdict ? { excludedFromVerdict: true as const } : {}),
             ...(s.feedback ? { feedback: s.feedback } : {}),
             ...(s.tip ? { tip: s.tip } : {}),
             createdAt: now,

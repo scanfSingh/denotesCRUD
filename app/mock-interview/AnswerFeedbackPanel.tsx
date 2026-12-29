@@ -6,7 +6,10 @@ import type { AnswerFeedback } from "@/lib/interview/rounds";
 interface Props {
   /** null = the model gave no usable feedback for this answer. */
   feedback: AnswerFeedback | null;
+  /** Keeps the buttons focusable but inactive. */
   busy?: boolean;
+  /** Feedback only: nothing can be retried or continued any more. */
+  hideActions?: boolean;
   /** Best score across attempts, shown after a retry. */
   bestScore?: number | null;
   /** Show the best score line (only meaningful after a retry). Defaults to true. */
@@ -37,6 +40,7 @@ function Section({ title, items, tone }: { title: string; items: string[]; tone:
 export default function AnswerFeedbackPanel({
   feedback,
   busy = false,
+  hideActions = false,
   bestScore,
   showBest = true,
   error,
@@ -87,26 +91,28 @@ export default function AnswerFeedbackPanel({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {feedback && (
+      {!hideActions && (
+        <div className="flex flex-wrap gap-2">
+          {feedback && (
+            <button
+              type="button"
+              onClick={busy ? undefined : onRetry}
+              aria-disabled={busy || undefined}
+              className="min-h-11 rounded-lg border border-white/[0.15] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 aria-disabled:opacity-50"
+            >
+              Retry this question
+            </button>
+          )}
           <button
             type="button"
-            onClick={onRetry}
-            disabled={busy}
-            className="min-h-11 rounded-lg border border-white/[0.15] px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/[0.06] disabled:opacity-50"
+            onClick={busy ? undefined : onNext}
+            aria-disabled={busy || undefined}
+            className="min-h-11 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 aria-disabled:opacity-50"
           >
-            Retry this question
+            Next question
           </button>
-        )}
-        <button
-          type="button"
-          onClick={onNext}
-          disabled={busy}
-          className="min-h-11 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-500 disabled:opacity-50"
-        >
-          Next question
-        </button>
-      </div>
+        </div>
+      )}
     </section>
   );
 }

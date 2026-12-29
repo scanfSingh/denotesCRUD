@@ -4,20 +4,31 @@ import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
-import { generateAnswerFeedback, generateInterviewTurn, type InterviewTurn } from "@/lib/interview/generator";
+import { generateAnswerFeedback, generateInterviewTurn } from "@/lib/interview/generator";
+import { finishInterview } from "@/lib/interview/finish";
+import { AI_DEADLINE_MS } from "@/lib/interview/finishConfig";
 import {
+  MESSAGES,
+  questionBudget,
+  questionFailed,
+  questionLimit,
+  retryBudget,
+  retryLimit,
+  scoringFailed,
+} from "@/lib/interview/messages";
+import {
+  appendNextQuestion,
+  closeWithoutAnswers,
   getInterviewSession,
-  appendQuestion,
-  answerLastTurn,
-  completeInterviewSession,
-  completeInterviewWithoutFeedback,
+  hasLiveClaim,
   listInterviewSessions,
   isInterviewTimeUp,
   getCompletedInterviewFeedbacks,
-  recordTurnFeedback,
-  setTurnBest,
+  saveAnswer,
+  saveRetry,
   type InterviewFeedback,
   type InterviewSessionDoc,
+  type Session,
 } from "@/lib/interview/store";
 import {
   DEFAULT_MODE,
@@ -35,13 +46,10 @@ import {
 } from "@/lib/interview/rounds";
 import { countAnsweredTurns, isValidSessionId, toInterviewDetail } from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
-import { featureFlags } from "@/lib/featureFlags";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
-import { sanitizeAnswerScores } from "@/lib/interview/progress";
-import { saveAnswerScores } from "@/lib/interview/answerScoreStore";
-import { appendInterviewFeedback } from "@/lib/jobReady/feedbackStore";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/interview/insightsStore";
+import type { AnswerInput, InterviewFailure, InterviewFailureCode } from "@/types/interview";
 
 /**
  * Server actions backing the /mock-interview page. Resume upload +
@@ -49,44 +57,6 @@ import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/int
  * needs multipart/form-data; everything after that - submitting an
  * answer, ending early, listing past interviews - is a normal action.
  */
-
-/** Stores per-answer scores for a just-completed session. Flag-gated and
- * failure-tolerant: a problem here must never affect the interview result. */
-async function persistAnswerScores(
-  userId: string,
-  sessionId: string,
-  rawScores: unknown,
-  turns: InterviewTurn[],
-  mode: InterviewMode = DEFAULT_MODE
-): Promise<void> {
-  if (!featureFlags.interview.progressTracking) return;
-  try {
-    let scores = sanitizeAnswerScores(rawScores, turns);
-    if (scores.length === 0) return;
-    if (mode === "practice") {
-      // The stored per-question record is the best attempt's score.
-      scores = scores.map((s) => {
-        const best = turns[s.turnIndex]?.bestScore;
-        return typeof best === "number" ? { ...s, score: best } : s;
-      });
-    }
-    // Real is the store's default, so only practice sessions pass the mode.
-    if (mode === "practice") await saveAnswerScores(userId, sessionId, scores, mode);
-    else await saveAnswerScores(userId, sessionId, scores);
-  } catch (error) {
-    logError("action/persistAnswerScores", error, { userId, sessionId });
-  }
-}
-
-/** Adds the session's feedback to the user's CV topic pages. Never throws:
- * a problem here must not change the interview result. */
-async function appendFeedbackToCvTopics(userId: string, sessionId: string): Promise<void> {
-  try {
-    await appendInterviewFeedback(userId, sessionId);
-  } catch (error) {
-    logError("action/appendInterviewFeedback", error, { userId, sessionId });
-  }
-}
 
 /** Round/mode/adaptive of a session; forced to the defaults while the flag is off. */
 function sessionSettings(
@@ -97,6 +67,31 @@ function sessionSettings(
     return { round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false };
   }
   return normalizeSessionSettings(doc);
+}
+
+function fail(
+  code: InterviewFailureCode,
+  error: string,
+  extra: Pick<InterviewFailure, "stage" | "answerSaved" | "answeredCount"> = {}
+): InterviewFailure {
+  return { success: false, error, code, ...extra };
+}
+
+const MAX_TURN_INDEX = 999;
+
+/** Checks what the client sent. A plain string comes from a page loaded before answers named their question. */
+function readAnswer(sessionId: unknown, answer: unknown): { text: string; turnIndex?: number } | InterviewFailure {
+  if (!isValidSessionId(sessionId)) return fail("NOT_FOUND", MESSAGES.notFound);
+  const input = typeof answer === "object" && answer !== null ? (answer as Partial<AnswerInput>) : { text: answer };
+  const text = typeof input.text === "string" ? input.text.trim() : "";
+  if (!text) return fail("EMPTY_ANSWER", "Enter an answer first");
+  if (typeof answer === "string") return { text };
+  const { turnIndex } = input as { turnIndex?: unknown };
+  // The index becomes part of a field path, so nothing but a small integer passes.
+  if (typeof turnIndex !== "number" || !Number.isInteger(turnIndex) || turnIndex < 0 || turnIndex > MAX_TURN_INDEX) {
+    return fail("MOVED_ON", MESSAGES.movedOn);
+  }
+  return { text, turnIndex };
 }
 
 export type InterviewStepResult =
@@ -111,91 +106,134 @@ export type InterviewStepResult =
       levelTrend?: LevelTrend;
       nextLevel?: InterviewLevel;
     }
-  | { success: true; done: true; feedback: InterviewFeedback }
-  | { success: false; error: string };
+  | { success: true; done: true; feedback: InterviewFeedback; excludedFromVerdict?: true }
+  | InterviewFailure;
 
-export async function submitInterviewAnswer(
+const excludedField = (doc: Pick<InterviewSessionDoc, "excludedFromVerdict">) =>
+  doc.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {};
+
+const doneStep = (doc: InterviewSessionDoc & { feedback: InterviewFeedback }): InterviewStepResult => ({
+  success: true,
+  done: true,
+  feedback: doc.feedback,
+  ...excludedField(doc),
+});
+
+/** The step after question `turnIndex` when its next question is already stored. */
+async function storedStep(doc: Session, turnIndex: number): Promise<InterviewStepResult> {
+  const turn = doc.turns[turnIndex];
+  const next = doc.turns[turnIndex + 1];
+  const settings = sessionSettings(doc, await isRoundsPracticeEnabled());
+  if (settings.mode !== "practice") return { success: true, done: false, question: next.question };
+  const level = parseLevel(turn.level) ?? doc.difficulty;
+  const following = parseLevel(next.level) ?? level;
+  const trend: LevelTrend =
+    following === level ? "same" : nextLevel(level, 10) === following ? "harder" : "easier";
+  return {
+    success: true,
+    done: false,
+    question: next.question,
+    feedback: turn.feedback ?? null,
+    ...(settings.adaptive ? { level, nextLevel: following, levelTrend: trend } : {}),
+  };
+}
+
+/** Why saveAnswer refused; `doc` when this answer is stored and only the next step is missing. */
+async function explainRefusedAnswer(
+  userId: string,
   sessionId: string,
-  answer: string
-): Promise<InterviewStepResult> {
-  let logUserId: string | null = null;
+  turnIndex: number,
+  text: string
+): Promise<{ result: InterviewStepResult } | { doc: Session }> {
+  const doc = await getInterviewSession(sessionId, userId);
+  if (!doc) return { result: fail("NOT_FOUND", MESSAGES.notFound) };
+  const turn = doc.turns[turnIndex];
+  const same = turn?.answer?.trim() === text;
+
+  if (doc.status === "completed") {
+    return {
+      result:
+        same && doc.feedback
+          ? doneStep({ ...doc, feedback: doc.feedback })
+          : fail("ALREADY_FINISHED", MESSAGES.alreadyFinished),
+    };
+  }
+  if (same && doc.turns[turnIndex + 1]) return { result: await storedStep(doc, turnIndex) };
+  if (same && hasLiveClaim(doc)) {
+    return {
+      result: fail("SCORING_IN_PROGRESS", MESSAGES.scoringInProgress, {
+        stage: "scoring",
+        answerSaved: true,
+        answeredCount: countAnsweredTurns(doc.turns),
+      }),
+    };
+  }
+  if (same) return { doc };
+  // A question that is open again was refused because of a scoring that has just ended.
+  const openAgain = turnIndex === doc.turns.length - 1 && !turn?.answer?.trim();
+  if (hasLiveClaim(doc) || openAgain) {
+    return { result: fail("ANSWER_BLOCKED_BY_SCORING", MESSAGES.answerBlocked) };
+  }
+  return { result: fail("MOVED_ON", MESSAGES.movedOn) };
+}
+
+/** Asks for the question after the saved answer `turnIndex` and stores it once. Never throws. */
+async function askNextQuestion(userId: string, doc: Session, turnIndex: number): Promise<InterviewStepResult> {
+  const sessionId = doc._id.toString();
+  const answeredCount = countAnsweredTurns(doc.turns);
+  const saved = { stage: "question", answerSaved: true, answeredCount } as const;
   try {
-    const userId = await getCurrentUserId();
-    logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-
-    const trimmed = answer.trim();
-    if (!trimmed) return { success: false, error: "Enter an answer first" };
-
-    const doc = await getInterviewSession(sessionId, userId);
-    if (!doc) return { success: false, error: "Interview not found" };
-    if (doc.status === "completed") return { success: false, error: "This interview already ended" };
-
     const roundsOn = await isRoundsPracticeEnabled();
     const settings = sessionSettings(doc, roundsOn);
     const practice = settings.mode === "practice";
-    const lastTurn = doc.turns[doc.turns.length - 1];
-    const currentLevel: InterviewLevel = parseLevel(lastTurn?.level) ?? doc.difficulty;
+    const currentLevel: InterviewLevel = parseLevel(doc.turns[turnIndex]?.level) ?? doc.difficulty;
 
     await enforceAiUse(userId, "interview");
-
-    await answerLastTurn(sessionId, trimmed);
-
-    const turns: InterviewTurn[] = [
-      ...doc.turns.slice(0, -1),
-      { ...doc.turns[doc.turns.length - 1], answer: trimmed },
-    ];
-    // Whichever comes first: the candidate's chosen duration running out,
-    // or the defensive turn-count ceiling.
-    const isFinal = turns.length >= interviewConfig.maxTurns || isInterviewTimeUp(doc);
-
     const result = await generateInterviewTurn(
       {
         resumeText: doc.resumeText,
         skills: doc.skills,
         role: doc.role,
         difficulty: settings.adaptive ? currentLevel : doc.difficulty,
-        turns,
+        turns: doc.turns,
         cvTopics: doc.cvTopicTitles,
         ...(roundsOn ? settings : {}),
       },
-      isFinal
+      false,
+      { deadlineAt: Date.now() + AI_DEADLINE_MS }
     );
-
-    if (result.type === "feedback") {
-      const feedback: InterviewFeedback = {
-        summary: result.summary,
-        strengths: result.strengths,
-        improvements: result.improvements,
-        score: result.score,
-      };
-      await completeInterviewSession(sessionId, feedback);
-      await persistAnswerScores(userId, sessionId, result.answerScores, turns, settings.mode);
-      await appendFeedbackToCvTopics(userId, sessionId);
-      return { success: true, done: true, feedback };
-    }
-
-    if (!practice) {
-      // Real + adaptive: the model's hidden score only moves the level; it is
-      // never stored as an answer score or returned to the client.
-      if (settings.adaptive) {
-        const hidden = typeof result.lastScore === "number" ? result.lastScore : null;
-        const next = hidden === null ? currentLevel : nextLevel(currentLevel, hidden);
-        await appendQuestion(sessionId, result.question, next);
-        return { success: true, done: false, question: result.question };
-      }
-      await appendQuestion(sessionId, result.question);
-      return { success: true, done: false, question: result.question };
-    }
+    // Every ending goes through finishInterview, so a report is no answer here.
+    if (result.type !== "question") return fail("QUESTION_FAILED", questionFailed(), saved);
 
     // Practice: feedback and the next question came from this one call.
-    const answerFeedback = result.feedback ?? null;
-    const turnIndex = turns.length - 1;
-    await recordTurnFeedback(sessionId, turnIndex, answerFeedback, 1);
-    if (answerFeedback) await setTurnBest(sessionId, turnIndex, answerFeedback.score);
-    const next: InterviewLevel =
-      settings.adaptive && answerFeedback ? nextLevel(currentLevel, answerFeedback.score) : currentLevel;
-    await appendQuestion(sessionId, result.question, settings.adaptive ? next : undefined);
+    // Real + adaptive: the model's hidden score only moves the level; it is
+    // never stored as an answer score or returned to the client.
+    const answerFeedback = practice ? (result.feedback ?? null) : null;
+    const score = practice ? answerFeedback?.score : result.lastScore;
+    const scored = settings.adaptive && typeof score === "number";
+    const next: InterviewLevel = scored ? nextLevel(currentLevel, score) : currentLevel;
+
+    const added = await appendNextQuestion({
+      userId,
+      sessionId,
+      turnIndex,
+      question: result.question,
+      ...(settings.adaptive ? { level: next } : {}),
+      ...(practice ? { practice: { feedback: answerFeedback } } : {}),
+    });
+    if (!added) {
+      // Another request finished the interview or stored its question first.
+      const current = await getInterviewSession(sessionId, userId);
+      if (current?.status === "completed" && current.feedback) {
+        return doneStep({ ...current, feedback: current.feedback });
+      }
+      if (current?.status === "in_progress" && current.turns[turnIndex + 1]) {
+        return await storedStep(current, turnIndex);
+      }
+      return fail("QUESTION_FAILED", questionFailed(), saved);
+    }
+
+    if (!practice) return { success: true, done: false, question: result.question };
     return {
       success: true,
       done: false,
@@ -205,24 +243,70 @@ export async function submitInterviewAnswer(
         ? {
             level: currentLevel,
             nextLevel: next,
-            levelTrend: answerFeedback ? levelTrend(currentLevel, answerFeedback.score) : ("same" as LevelTrend),
+            levelTrend: scored ? levelTrend(currentLevel, score) : ("same" as LevelTrend),
           }
         : {}),
     };
   } catch (error) {
-    if (error instanceof AiLimitError) return aiLimitActionResult(error);
-    if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
+    if (error instanceof AiLimitError) return fail("AI_LIMIT_REACHED", questionLimit(), saved);
+    if (error instanceof AiBudgetError) {
+      return fail("AI_BUDGET_REACHED", questionBudget(answeredCount, error.resetsAt), saved);
+    }
+    logError("action/submitInterviewAnswer", error, { userId });
+    return fail("QUESTION_FAILED", questionFailed(), saved);
+  }
+}
+
+/**
+ * Saves the answer first, then asks for the next question or, when the time or
+ * the turn ceiling is reached, finishes. Sending the same answer again is safe.
+ */
+export async function submitInterviewAnswer(
+  sessionId: string,
+  answer: string | AnswerInput
+): Promise<InterviewStepResult> {
+  let logUserId: string | null = null;
+  try {
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
+
+    const input = readAnswer(sessionId, answer);
+    if ("success" in input) return input;
+
+    let turnIndex = input.turnIndex;
+    if (turnIndex === undefined) {
+      const current = await getInterviewSession(sessionId, userId);
+      if (!current) return fail("NOT_FOUND", MESSAGES.notFound);
+      if (current.turns.length === 0) return fail("MOVED_ON", MESSAGES.movedOn);
+      turnIndex = current.turns.length - 1;
+    }
+
+    let doc = await saveAnswer({ userId, sessionId, turnIndex, answer: input.text });
+    if (!doc) {
+      const refused = await explainRefusedAnswer(userId, sessionId, turnIndex, input.text);
+      if ("result" in refused) return refused.result;
+      doc = refused.doc;
+    }
+
+    // Whichever comes first: the candidate's chosen duration running out,
+    // or the defensive turn-count ceiling.
+    const isFinal = doc.turns.length >= interviewConfig.maxTurns || isInterviewTimeUp(doc);
+    if (!isFinal) return await askNextQuestion(userId, doc, turnIndex);
+
+    const outcome = await finishInterview(userId, sessionId, "live");
+    if (outcome.kind === "report") return doneStep(outcome.session);
+    if (outcome.kind === "closed") return fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
+    return { ...outcome.failure, answerSaved: true };
+  } catch (error) {
     logError("action/submitInterviewAnswer", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to continue the interview",
-    };
+    return fail("ANSWER_NOT_SAVED", MESSAGES.sendFailed);
   }
 }
 
 export type RetryInterviewResult =
   | { success: true; feedback: AnswerFeedback | null; bestScore: number | null }
-  | { success: false; error: string };
+  | InterviewFailure;
 
 /**
  * Practice mode only: re-answer the question that was just answered and get
@@ -231,131 +315,142 @@ export type RetryInterviewResult =
  */
 export async function retryInterviewAnswer(
   sessionId: string,
-  answer: string
+  answer: string | AnswerInput
 ): Promise<RetryInterviewResult> {
   let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
     logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
-    if (!isValidSessionId(sessionId)) return { success: false, error: "Interview not found" };
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
 
-    const trimmed = answer.trim();
-    if (!trimmed) return { success: false, error: "Enter an answer first" };
+    const input = readAnswer(sessionId, answer);
+    if ("success" in input) return input;
 
     const doc = await getInterviewSession(sessionId, userId);
-    if (!doc) return { success: false, error: "Interview not found" };
-    if (doc.status === "completed") return { success: false, error: "This interview already ended" };
-    if (doc.status !== "in_progress") return { success: false, error: "This interview already ended" };
-    if (isInterviewTimeUp(doc)) return { success: false, error: "Time is up" };
+    if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);
+    if (doc.status !== "in_progress") return fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
+    if (isInterviewTimeUp(doc)) return fail("TIME_UP", "Time is up");
     const settings = sessionSettings(doc, await isRoundsPracticeEnabled());
     if (settings.mode !== "practice") {
-      return { success: false, error: "Retry is only available in practice mode" };
+      return fail("NOT_RETRYABLE", "Retry is only available in practice mode");
     }
 
     // The retried question is the most recently answered one; the next
     // question has already been appended after it and is still unanswered.
     const turnIndex = doc.turns.length - 2;
     const target = doc.turns[turnIndex];
-    if (!target || !target.answer || doc.turns[doc.turns.length - 1].answer) {
-      return { success: false, error: "Nothing to retry" };
+    const nothingToRetry = !target?.answer || Boolean(doc.turns[doc.turns.length - 1].answer);
+    if (input.turnIndex !== undefined && (input.turnIndex !== turnIndex || nothingToRetry)) {
+      return fail("MOVED_ON", MESSAGES.movedOn);
     }
+    if (nothingToRetry) return fail("NOT_RETRYABLE", "Nothing to retry");
+    if (hasLiveClaim(doc)) return fail("ANSWER_BLOCKED_BY_SCORING", MESSAGES.answerBlocked);
 
     await enforceAiUse(userId, "interview");
 
-    const { feedback } = await generateAnswerFeedback(target.question, trimmed, settings.round);
-    const attempts = (target.attempts ?? 1) + 1;
+    const { feedback } = await generateAnswerFeedback(target.question, input.text, settings.round, {
+      deadlineAt: Date.now() + AI_DEADLINE_MS,
+    });
     const previousBest = typeof target.bestScore === "number" ? target.bestScore : null;
+    if (!feedback) return { success: true, feedback: null, bestScore: previousBest };
 
-    if (!feedback) {
-      return { success: true, feedback: null, bestScore: previousBest };
-    }
-
-    await recordTurnFeedback(sessionId, turnIndex, feedback, attempts);
-    const isNewBest = previousBest === null || feedback.score > previousBest;
-    const bestScore = isNewBest ? feedback.score : (previousBest as number);
     // The stored answer follows the best attempt so it matches the stored score.
-    if (isNewBest) await setTurnBest(sessionId, turnIndex, bestScore, trimmed);
-    return { success: true, feedback, bestScore };
+    const isNewBest = previousBest === null || feedback.score > previousBest;
+    const saved = await saveRetry({
+      userId,
+      sessionId,
+      turnIndex,
+      previousAttempts: target.attempts,
+      feedback,
+      ...(isNewBest ? { best: { score: feedback.score, answer: input.text } } : {}),
+    });
+    if (!saved) {
+      const current = await getInterviewSession(sessionId, userId);
+      if (!current) return fail("NOT_FOUND", MESSAGES.notFound);
+      if (current.status === "completed") return fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
+      if (hasLiveClaim(current)) return fail("ANSWER_BLOCKED_BY_SCORING", MESSAGES.answerBlocked);
+      return fail("MOVED_ON", MESSAGES.movedOn);
+    }
+    return { success: true, feedback, bestScore: isNewBest ? feedback.score : previousBest };
   } catch (error) {
-    if (error instanceof AiLimitError) return aiLimitActionResult(error);
-    if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
+    if (error instanceof AiLimitError) return fail("AI_LIMIT_REACHED", retryLimit(), { stage: "retry" });
+    if (error instanceof AiBudgetError) {
+      return fail("AI_BUDGET_REACHED", retryBudget(error.resetsAt), { stage: "retry" });
+    }
     logError("action/retryInterviewAnswer", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to get feedback",
-    };
+    return fail("RETRY_FAILED", MESSAGES.retryFailed);
   }
 }
 
 export type EndInterviewResult =
-  | { success: true; feedback: InterviewFeedback; noAnswers?: false }
+  | { success: true; feedback: InterviewFeedback; noAnswers?: false; excludedFromVerdict?: true }
   | { success: true; noAnswers: true }
-  | { success: false; error: string };
+  | InterviewFailure;
 
+/** Ends the interview open in the page, scoring the answers given so far. */
 export async function endInterviewEarly(sessionId: string): Promise<EndInterviewResult> {
   let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
     logUserId = userId;
-    if (!userId) return { success: false, error: "Unauthorized" };
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
+    if (!isValidSessionId(sessionId)) return fail("NOT_FOUND", MESSAGES.notFound);
 
-    const doc = await getInterviewSession(sessionId, userId);
-    if (!doc) return { success: false, error: "Interview not found" };
-    if (doc.status === "completed") {
-      if (doc.feedback) return { success: true, feedback: doc.feedback };
-      return doc.endedWithoutAnswers
-        ? { success: true, noAnswers: true }
-        : { success: false, error: "This interview already ended" };
-    }
-
-    // Drop a trailing unanswered question so the model evaluates only
-    // what was actually answered.
-    const answeredTurns = doc.turns.filter((t) => t.answer);
-    if (countAnsweredTurns(doc.turns) === 0) {
-      await completeInterviewWithoutFeedback(sessionId);
-      return { success: true, noAnswers: true };
-    }
-    await enforceAiUse(userId, "interview");
-    const roundsOn = await isRoundsPracticeEnabled();
-    const endSettings = sessionSettings(doc, roundsOn);
-    const result = await generateInterviewTurn(
-      {
-        resumeText: doc.resumeText,
-        skills: doc.skills,
-        role: doc.role,
-        difficulty: doc.difficulty,
-        turns: answeredTurns,
-        cvTopics: doc.cvTopicTitles,
-        ...(roundsOn ? endSettings : {}),
-      },
-      true
-    );
-
-    const feedback: InterviewFeedback =
-      result.type === "feedback"
-        ? {
-            summary: result.summary,
-            strengths: result.strengths,
-            improvements: result.improvements,
-            score: result.score,
-          }
-        : { summary: "Interview ended early.", strengths: [], improvements: [], score: 0 };
-
-    await completeInterviewSession(sessionId, feedback);
-    if (result.type === "feedback") {
-      await persistAnswerScores(userId, sessionId, result.answerScores, answeredTurns, endSettings.mode);
-      await appendFeedbackToCvTopics(userId, sessionId);
-    }
-    return { success: true, feedback };
+    const outcome = await finishInterview(userId, sessionId, "live");
+    if (outcome.kind === "failed") return outcome.failure;
+    if (outcome.kind === "closed") return { success: true, noAnswers: true };
+    return { success: true, feedback: outcome.session.feedback, ...excludedField(outcome.session) };
   } catch (error) {
-    if (error instanceof AiLimitError) return aiLimitActionResult(error);
-    if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
     logError("action/endInterviewEarly", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to end the interview",
-    };
+    return fail("SCORING_FAILED", scoringFailed(), { stage: "scoring" });
+  }
+}
+
+export type FinishPastInterviewResult =
+  | { success: true; detail: InterviewDetail }
+  | { success: true; noAnswers: true }
+  | InterviewFailure;
+
+/** Report tab feedback button: scores an unfinished interview, or opens the stored report. */
+export async function finishPastInterview(sessionId: string): Promise<FinishPastInterviewResult> {
+  let logUserId: string | null = null;
+  try {
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
+    if (!isValidSessionId(sessionId)) return fail("NOT_FOUND", MESSAGES.notFound);
+
+    const outcome = await finishInterview(userId, sessionId, "report-tab");
+    if (outcome.kind === "failed") return outcome.failure;
+    if (outcome.kind === "closed") return { success: true, noAnswers: true };
+    return { success: true, detail: toInterviewDetail(outcome.session) };
+  } catch (error) {
+    logError("action/finishPastInterview", error, { userId: logUserId });
+    return fail("SCORING_FAILED", scoringFailed(), { stage: "scoring" });
+  }
+}
+
+export type ClosePastInterviewResult = { success: true } | InterviewFailure;
+
+/** Report tab "Close interview": only for interviews without answers. Never calls the AI. */
+export async function closePastInterview(sessionId: string): Promise<ClosePastInterviewResult> {
+  let logUserId: string | null = null;
+  try {
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
+    if (!isValidSessionId(sessionId)) return fail("NOT_FOUND", MESSAGES.notFound);
+
+    if (await closeWithoutAnswers({ userId, sessionId })) return { success: true };
+    const doc = await getInterviewSession(sessionId, userId);
+    if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);
+    if (doc.status === "completed") {
+      return doc.feedback ? fail("ALREADY_FINISHED", MESSAGES.alreadyFinishedClose) : { success: true };
+    }
+    return fail("ANSWERS_APPEARED", MESSAGES.answersAppeared, { answeredCount: countAnsweredTurns(doc.turns) });
+  } catch (error) {
+    logError("action/closePastInterview", error, { userId: logUserId });
+    return fail("CLOSE_FAILED", MESSAGES.closeFailed);
   }
 }
 
@@ -365,6 +460,8 @@ export interface InterviewSummary {
   difficulty: string;
   durationMinutes: number;
   status: "in_progress" | "completed";
+  /** Saved, non-blank answers. */
+  answeredCount: number;
   score?: number;
   endedWithoutAnswers?: boolean;
   createdAt: string;
@@ -383,6 +480,7 @@ export async function getMyInterviewSessions(): Promise<InterviewSummary[]> {
     difficulty: d.difficulty,
     durationMinutes: d.durationMinutes,
     status: d.status,
+    answeredCount: countAnsweredTurns(d.turns),
     score: d.feedback?.score,
     endedWithoutAnswers: d.endedWithoutAnswers,
     createdAt: d.createdAt.toISOString(),
@@ -400,6 +498,8 @@ export interface InterviewDetail {
   feedback: InterviewFeedback;
   round: InterviewRound;
   mode: InterviewMode;
+  /** Only ever true: the interview does not count towards Job ready. */
+  excludedFromVerdict?: true;
   turns: { question: string; answer?: string; bestScore?: number }[];
 }
 

@@ -106,6 +106,7 @@ export interface ProgressSessionInput {
   completedAt: Date | string;
   /** Missing reads as "real". */
   mode?: "practice" | "real";
+  excludedFromVerdict?: boolean;
 }
 
 export interface ProgressAnswerInput {
@@ -123,6 +124,8 @@ export interface TrendPoint {
   completedAt: string;
   /** Missing reads as "real". Practice points never count towards the verdict. */
   mode?: "practice" | "real";
+  /** Only ever true: the point stays in the trend but not in the verdict. */
+  excludedFromVerdict?: true;
 }
 
 export interface TopicStat {
@@ -175,6 +178,7 @@ export function aggregateProgress(
       score: s.score,
       completedAt: new Date(s.completedAt).toISOString(),
       ...(s.mode ? { mode: s.mode } : {}),
+      ...(s.excludedFromVerdict ? { excludedFromVerdict: true as const } : {}),
     }));
 
   // Most recent answers first, capped, so old history can't swamp new progress.

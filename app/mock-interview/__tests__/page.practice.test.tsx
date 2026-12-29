@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("../../interview-actions", () => ({
   submitInterviewAnswer: jest.fn(),
   retryInterviewAnswer: jest.fn(),
@@ -27,6 +28,7 @@ const mockFlags = { interview: { enabled: true, roundsPractice: true } };
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => mockFlags }));
 
 import * as actions from "../../interview-actions";
+import { MESSAGES } from "@/lib/interview/messages";
 import MockInterviewPage from "../MockInterviewApp";
 
 const a = actions as unknown as Record<string, jest.Mock>;
@@ -170,7 +172,7 @@ describe("practice interview", () => {
     await user.type(screen.getByLabelText("Your answer"), "second try");
     await user.click(screen.getByRole("button", { name: "Submit answer" }));
     expect(await screen.findByText("9 / 10")).toBeInTheDocument();
-    expect(a.retryInterviewAnswer).toHaveBeenCalledWith("s1", "second try");
+    expect(a.retryInterviewAnswer).toHaveBeenCalledWith("s1", { text: "second try", turnIndex: 0 });
     expect(a.submitInterviewAnswer).toHaveBeenCalledTimes(1);
   });
 
@@ -260,9 +262,9 @@ describe("reland fixes", () => {
   });
 
   it.each([
-    ["returns an error", () => a.retryInterviewAnswer.mockResolvedValue({ success: false, error: "Time is up" })],
-    ["rejects", () => a.retryInterviewAnswer.mockRejectedValue(new Error("Time is up"))],
-  ])("retry that %s returns to the panel with the error", async (_n, setup) => {
+    ["returns an error", () => a.retryInterviewAnswer.mockResolvedValue({ success: false, code: "TIME_UP", error: "Time is up" }), "Time is up"],
+    ["rejects", () => a.retryInterviewAnswer.mockRejectedValue(new Error("boom")), MESSAGES.sendFailed],
+  ])("retry that %s keeps the text, and Back to feedback leads on", async (_n, setup, message) => {
     a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Second question", feedback: fb });
     setup();
     const user = await startPractice();
@@ -270,7 +272,9 @@ describe("reland fixes", () => {
     await user.click(screen.getByRole("button", { name: "Retry this question" }));
     await user.type(screen.getByLabelText("Your answer"), "again");
     await user.click(screen.getByRole("button", { name: "Submit answer" }));
-    expect(await screen.findByText("Time is up")).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByLabelText("Your answer")).toHaveValue("again");
+    await user.click(screen.getByRole("button", { name: "Back to feedback" }));
     expect(screen.getByRole("region", { name: "Feedback on this answer" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next question" }));
     expect(screen.getByText("Second question")).toBeInTheDocument();
