@@ -600,12 +600,24 @@ export default function CrudPage() {
                     <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                       Assign To
               </label>
+              {editingTask?.isCreator === false ? (
+                      <>
+                        <p className="w-full px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                          {editingTask.assignedToName || "Current assignee"}
+                        </p>
+                        <p className="mt-2 text-xs text-gray-500">Only the task creator can change this.</p>
+                      </>
+                    ) : (
+                      <>
               <select
                 value={formData.assignedTo}
                       onChange={(e) => setFormData({ ...formData, assignedTo: e.target.value })}
                       className="w-full px-4 py-3 border border-gray-200 dark:border-gray-600 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-700 dark:text-white"
               >
                 <option value="">Unassigned</option>
+                {editingTask?.assignedTo && !users.some((user) => user._id === editingTask.assignedTo) && (
+                  <option value={editingTask.assignedTo}>{editingTask.assignedToName || "Current assignee"}</option>
+                )}
                 {users.map((user) => (
                   <option key={user._id} value={user._id}>
                     {user.name} ({user.maskedEmail})
@@ -614,6 +626,8 @@ export default function CrudPage() {
               </select>
                     {users.length === 0 && (
                       <p className="mt-2 text-xs text-gray-500">Add friends to assign tasks to them</p>
+                    )}
+                      </>
                     )}
             </div>
 

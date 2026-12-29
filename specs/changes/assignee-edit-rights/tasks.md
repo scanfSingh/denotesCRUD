@@ -1,16 +1,16 @@
 # Tasks: assignee-edit-rights
 
 ## Implementation Checklist
-- [ ] `app/actions.ts`: add `isCreator?: boolean` to `Task` and set it in `getTasks` (Mongo and Java mappings)
-- [ ] `app/actions.ts`: apply the creator / unchanged-assignee rules in the Mongo path of `updateTask`
-- [ ] `app/actions.ts`: map the Java 422 creator-only message in `updateTask`
-- [ ] `TaskRepository` and `MongoTaskRepository`: add `updateAsAssignee`; do not set a null `assignedToName` in `update`
-- [ ] `TaskService.update`: apply the same rules
-- [ ] `app/crud/page.tsx`: read-only assignee for non-creators
-- [ ] `app/crud/page.tsx`: option for a current assignee who is not in the friends list
-- [ ] Jest tests per `test.md`
-- [ ] Java tests per `test.md`
-- [ ] `FEATURE_FLAGS.md`: note that Java mode needs the new Java build for assignee saves
+- [x] `app/actions.ts`: add `isCreator?: boolean` to `Task` and set it in `getTasks` (Mongo and Java mappings)
+- [x] `app/actions.ts`: apply the creator / unchanged-assignee rules in the Mongo path of `updateTask`
+- [x] `app/actions.ts`: map the Java 422 creator-only message in `updateTask`
+- [x] `TaskRepository` and `MongoTaskRepository`: add `updateAsAssignee`; do not set a null `assignedToName` in `update`
+- [x] `TaskService.update`: apply the same rules
+- [x] `app/crud/page.tsx`: read-only assignee for non-creators
+- [x] `app/crud/page.tsx`: option for a current assignee who is not in the friends list
+- [x] Jest tests per `test.md`
+- [x] Java tests per `test.md`
+- [x] `FEATURE_FLAGS.md`: note that Java mode needs the new Java build for assignee saves
 - [ ] Run `npx tsc --noEmit`, `npm test`, `npm run build`, `cd backend && ./gradlew test`
 
 ## Notes

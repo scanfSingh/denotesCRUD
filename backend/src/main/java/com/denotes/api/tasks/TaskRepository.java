@@ -24,11 +24,19 @@ public interface TaskRepository {
 
     /**
      * Sets title, description, completed, updatedAt (plus assignedTo/assignedToName and deadline when given) and
-     * unsets assignedTo/assignedToName when assignedTo is null and deadline when null. The filter is _id plus
-     * the userId/createdBy/assignedTo {@code $or}. True when a task matched.
+     * unsets assignedTo/assignedToName when assignedTo is null and deadline when null. A null assignedToName
+     * with an assignedTo leaves the stored name. The filter is _id plus the userId/createdBy/assignedTo
+     * {@code $or}. True when a task matched.
      */
     boolean update(ObjectId userId, ObjectId id, String title, String description, boolean completed,
                    ObjectId assignedTo, String assignedToName, Date deadline);
+
+    /**
+     * Sets title, description, completed, updatedAt and sets or unsets deadline; never touches the assignment.
+     * The filter is _id plus assignedTo equal to the caller. True when a task matched.
+     */
+    boolean updateAsAssignee(ObjectId userId, ObjectId id, String title, String description, boolean completed,
+                             Date deadline);
 
     /** Sets only completed and updatedAt; same filter as update. */
     boolean setCompleted(ObjectId userId, ObjectId id, boolean completed);
