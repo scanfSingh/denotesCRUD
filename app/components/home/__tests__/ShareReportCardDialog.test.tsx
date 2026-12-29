@@ -279,4 +279,18 @@ describe("messages and focus", () => {
     await press("Stop sharing");
     expect(button("Stop sharing")).toHaveFocus();
   });
+  it("locks the name select during a save, then shows the message at the top", async () => {
+    let finish: (v: unknown) => void = () => {};
+    share.mockReturnValue(new Promise((r) => (finish = r)));
+    await open();
+    const dialog = screen.getByRole("dialog");
+    dialog.scrollTop = 200;
+    fireEvent.click(screen.getByRole("button", { name: "Create my report card" }));
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    expect(screen.getByLabelText("How your name is shown")).toBeDisabled();
+    await act(async () => finish({ ...ok, linkChanged: false, linkChangesFor: [] }));
+    expect(screen.getByLabelText("How your name is shown")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Copy link" })).toHaveFocus();
+    expect(dialog.scrollTop).toBe(0);
+  });
 });

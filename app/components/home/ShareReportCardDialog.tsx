@@ -77,9 +77,15 @@ export default function ShareReportCardDialog({ onClose }: Props) {
     if (busy || !id) return;
     focusAfter.current = null;
     const target = document.getElementById(id) ?? document.getElementById("rc-submit");
+    if (message && dialogRef.current) {
+      // The message is under the title, so show the top of the dialog.
+      target?.focus({ preventScroll: true });
+      dialogRef.current.scrollTop = 0;
+      return;
+    }
     target?.focus();
     if (id === "rc-name-format") target?.scrollIntoView?.({ block: "center" });
-  }, [busy]);
+  }, [busy, message]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
@@ -351,6 +357,7 @@ export default function ShareReportCardDialog({ onClose }: Props) {
           <select
             id="rc-name-format"
             value={nameFormat}
+            disabled={busy}
             onChange={(e) => {
               setNameFormat(e.target.value as NameFormat);
               setNotSaved(false);

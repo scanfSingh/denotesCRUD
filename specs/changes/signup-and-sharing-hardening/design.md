@@ -107,7 +107,7 @@ export const ogImageUrl: (slug: string, version?: Date, base?: string) => string
 // `${base}/u/${slug}/opengraph-image` plus `?v=${ms.toString(36)}` when version is a valid date
 ```
 `slugShowsMoreThan`, with rank `first` 0, `first-last-initial` 1, `full` 2:
-0. The stored card's name (`cardName`, else `displayName`) is in the form of an email address (`looksLikeEmail`): true. `formatDisplayName` returns the default name for such a profile name, so new cards never have one.
+0. The stored card's name (`cardName`, else `displayName`) has a word in the form of an email address (`hasAddress`): true. `formatDisplayName` returns the default name in that case, so new cards never have one.
 1. `rank(nameFormat) >= rank(slugNameFormat ?? "full")`: false.
 2. `part = slugNamePart(slug)`; null: true.
 3. `allowed = slugify(displayName) || "candidate"`; return false when `part === "candidate"` or `allowed.startsWith(part)`, else true.
@@ -252,7 +252,8 @@ Clear the message when the next action starts. "Link copied" returns to "Copy li
 ### 7. Accessibility
 - **Warning region:** a `role="status"` wrapper `id="rc-link-change"` is always mounted under the select; only its content appears and disappears. A region mounted together with its text may not be announced.
 - **Select:** `aria-describedby="rc-link-change"` only while the warning shows. When the link is off, put `rc-link-off` (the section 4 body) first in the list, since the select takes initial focus and the text above it would be missed.
-- **Changing the select** never moves focus; the warning is announced politely.
+- **Changing the select** never moves focus; the warning is announced politely. The select is disabled during a save.
+- **After a save or stop,** the dialog scrolls to the top so that the message is seen.
 - **Message region:** a second always-mounted `role="status"`, outside the shared/not-shared branches so it survives the switch. Place it under the dialog title so it is seen next to the new URL.
 - **Focus after a save:** `Copy link`. Disabling the pressed button drops focus, so set it once `busy` is false.
 - **Focus after a confirmation request:** the name select, scrolled into view. The warning is beside it, and a second Enter on the button cannot confirm by accident.

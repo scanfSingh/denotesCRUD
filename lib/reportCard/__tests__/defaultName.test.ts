@@ -14,6 +14,10 @@ describe("default name", () => {
   it("is shown when the chosen part of the name has that form", () => {
     expect(formatDisplayName(`${ADDRESS} Lovelace`, "first")).toBe(FALLBACK_NAME);
   });
+  it.each(["full", "first-last-initial"] as const)("is shown when one word of the name has that form (%s)", (format) => {
+    expect(formatDisplayName(`${ADDRESS} Lovelace`, format)).toBe(FALLBACK_NAME);
+    expect(slugShowsMoreThan({ slug: "ada-example-com-l-abcdefghi", displayName: `${ADDRESS} L.`, nameFormat: format })).toBe(true);
+  });
   it("does not replace other names", () => {
     expect(formatDisplayName("Ada @ Work", "full")).toBe("Ada @ Work");
   });

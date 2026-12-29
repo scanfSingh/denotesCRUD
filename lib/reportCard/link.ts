@@ -1,7 +1,6 @@
 /** Pure rules that tie a report card link to the name format its owner chose. */
-import { looksLikeEmail } from "@/lib/privacy/publicUser";
 import { slugify, slugNamePart } from "./slug";
-import { formatDisplayName } from "./snapshot";
+import { formatDisplayName, hasAddress } from "./snapshot";
 import type { NameFormat } from "./types";
 
 const RANK: Record<NameFormat, number> = { first: 0, "first-last-initial": 1, full: 2 };
@@ -27,7 +26,7 @@ export function slugShowsMoreThan(a: {
   nameFormat: NameFormat;
 }): boolean {
   // Cards use the default name instead of an address, and so do their links.
-  if (looksLikeEmail(a.cardName ?? a.displayName)) return true;
+  if (hasAddress(a.cardName ?? a.displayName)) return true;
   if (RANK[a.nameFormat] >= RANK[storedFormat(a.slugNameFormat)]) return false;
   const part = slugNamePart(a.slug);
   if (part === null) return true;
