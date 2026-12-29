@@ -16,7 +16,7 @@ interface UserDetailsPanelProps {
 }
 
 function lastLogin(d: Date | string | undefined): string {
-  return d ? formatJoined(d) : "Never";
+  return d && !Number.isNaN(new Date(d).getTime()) ? formatJoined(d) : "Not recorded";
 }
 
 function signInMethod(provider: string | undefined): string {

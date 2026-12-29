@@ -66,6 +66,7 @@ describe("analytics instrumentation", () => {
   it.each([
     ["lib/auth.ts", 'void trackEvent(user.id, "signup")'],
     ["app/api/job-ready/cv/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
+    ["app/api/interview/start/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
     ["app/report-card-actions.ts", 'void trackEvent(userId, "report_card_shared")'],
     ["app/daily-practice-actions.ts", 'void trackEvent(userId, "daily_practice_answered")'],
     ["app/actions.ts", 'void trackEvent(inserted?.insertedId?.toString(), "signup")'],
@@ -75,8 +76,8 @@ describe("analytics instrumentation", () => {
     expect(src).not.toMatch(/await trackEvent/);
   });
 
-  it("interview code is not instrumented", () => {
-    for (const f of ["lib/interview/generator.ts", "app/interview-actions.ts", "app/api/interview/start/route.ts", "lib/interview/store.ts"]) {
+  it("the other interview code is not instrumented", () => {
+    for (const f of ["lib/interview/generator.ts", "app/interview-actions.ts", "lib/interview/store.ts"]) {
       expect(read(f)).not.toContain("trackEvent");
     }
   });

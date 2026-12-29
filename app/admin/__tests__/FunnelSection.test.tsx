@@ -21,9 +21,19 @@ describe("FunnelSection", () => {
     expect(screen.getAllByText("50%").length).toBeGreaterThan(0);
     expect(screen.getAllByText("CV uploaded")).toHaveLength(2);
   });
-  it("shows n/a for zero denominators", () => {
+  it("AC-4.4 shows zeros and n/a for zero denominators", () => {
     render(<FunnelSection funnel={buildFunnel({ signup: [], cv_uploaded: [], interview_started: [], interview_completed: [] }, NOW)} />);
     expect(screen.getAllByText("n/a").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("table")).toHaveLength(2);
+    expect(screen.getAllByRole("cell", { name: "0" })).toHaveLength(8);
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+  it("AC-4.3 a failed read shows the message under the heading, with no table, count or percentage", () => {
+    const { container } = render(<FunnelSection funnel={{ enabled: true, windows: [], failed: true }} />);
+    expect(screen.getByRole("heading", { name: "Growth funnel" })).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load the growth funnel. Reload the page to try again.")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(container.textContent).not.toMatch(/\d|%|n\/a/);
   });
   it("says Analytics is off when disabled", () => {
     render(<FunnelSection funnel={DISABLED_FUNNEL} />);

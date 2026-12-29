@@ -253,11 +253,11 @@ export const READINESS_TIMEOUT_MS = 15_000; // useSection gets an optional reloa
 | Part | Owner A | Owner B |
 |---|---|---|
 | 1 | `lib/security/returnPath.ts` (new) | `app/components/home/GuestHome.tsx`, `app/components/mockInterview/MockInterviewLanding.tsx`, `app/login/page.tsx` |
-| 2 | - | `useCvUpload.ts`, `useHomeData.ts`, `JobReadyCard.tsx`, `ReadinessSummary.tsx` (all in `app/components/home/`), `app/profile/CvSection.tsx` |
+| 2 | - | `useCvUpload.ts`, `cvStopped.ts` (new), `useHomeData.ts`, `JobReadyCard.tsx`, `ReadinessSummary.tsx` (all in `app/components/home/`), `app/profile/CvSection.tsx` |
 | 3 | `app/actions.ts`, `lib/email.ts`, `SECURITY_NOTES.md` | `app/login/page.tsx`, `app/login/InboxScreen.tsx` (new), `app/components/EmailVerificationBanner.tsx` |
 | 4 | `lib/auth.ts`, `lib/analytics/funnel.ts`, `app/api/interview/start/route.ts` | `app/admin/components/FunnelSection.tsx`, `app/admin/components/UserDetailsPanel.tsx` |
 
-Tests are listed in `test.md`. `Navigation.tsx` and `SignedInHome.tsx` do not change.
+Tests are listed in `test.md`. Three suites that load `app/actions.ts` (`topic-actions.sanitize`, `actions.error-logging`, `actions.deleteTopic-tombstone`) now run in the Node test environment, because it imports `next/server`. `Navigation.tsx` and `SignedInHome.tsx` do not change.
 
 ## Commands
 `npm ci`; `npm run dev`; `npx tsc --noEmit`; `npm test -- <path>`; `npm run build`. There is no linter. Before this change, the login, sign-up, resend, analytics and CV upload suites pass (9 suites, 69 tests). The full suite and the build were not run for this design.

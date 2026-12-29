@@ -4,6 +4,7 @@ import { parseResumeFile } from "@/lib/interview/resumeParser";
 import { generateInterviewTurn } from "@/lib/interview/generator";
 import { createInterviewSession, type InterviewDurationMinutes } from "@/lib/interview/store";
 import { getUserResume, saveUserResume } from "@/lib/interview/resumeStore";
+import { trackEvent } from "@/lib/analytics/events";
 import { interviewConfig } from "@/lib/interview/config";
 import { isInterviewFeedbackEnabled } from "@/lib/jobReady/gates";
 import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
@@ -96,6 +97,7 @@ export async function POST(request: NextRequest) {
       // Save as the user's current resume so future interviews (and the
       // "resume on file" display) don't need a re-upload.
       await saveUserResume(userId, { resumeText, resumeFileName, source: "interview" });
+      void trackEvent(userId, "cv_uploaded");
     } else {
       const stored = await getUserResume(userId);
       if (!stored) {
