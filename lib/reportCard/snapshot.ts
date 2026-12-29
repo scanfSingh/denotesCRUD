@@ -1,6 +1,7 @@
 import type { CompletedSessionScore } from "@/lib/interview/store";
 import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
 import type { TrendPoint } from "@/lib/interview/progress";
+import { looksLikeEmail } from "@/lib/privacy/publicUser";
 import type { NameFormat, ReportCardSkill, ReportCardSnapshot, ShareInput, SkillLevel } from "./types";
 
 export const FALLBACK_NAME = "Job-ready candidate";
@@ -9,6 +10,11 @@ export const MAX_SKILLS = 6;
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** True when a word of the name is in the form of an email address. */
+export function hasAddress(name: string): boolean {
+  return name.split(/\s+/).some(looksLikeEmail);
+}
 
 export function formatDisplayName(name: string | null | undefined, format: NameFormat): string {
   const clean = String(name ?? "").replace(CONTROL_RE, " ").replace(/\s+/g, " ").trim();
@@ -19,6 +25,7 @@ export function formatDisplayName(name: string | null | undefined, format: NameF
   else if (format === "first-last-initial" && parts.length > 1) {
     out = `${parts[0]} ${Array.from(parts[parts.length - 1])[0].toUpperCase()}.`;
   }
+  if (hasAddress(out)) return FALLBACK_NAME;
   return out.slice(0, MAX_NAME);
 }
 

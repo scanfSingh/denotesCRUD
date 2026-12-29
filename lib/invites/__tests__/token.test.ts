@@ -141,6 +141,15 @@ describe("email helpers", () => {
     for (const b of bad) expect(isValidInviteEmail(b)).toBe(false);
   });
 
+  it("uses the shared address parser", () => {
+    for (const ok of ["Ada+Notes@Example.com", "user@उदाहरण.भारत", "user@xn--p1b6ci4b4b3a.xn--h2brj9c"]) {
+      expect(isValidInviteEmail(ok)).toBe(true);
+    }
+    for (const bad of ["a(x)@b.co", "a@-b.co", "a:b@c.co", "a\uff0cc@d.co", `${"a".repeat(65)}@b.co`]) {
+      expect(isValidInviteEmail(bad)).toBe(false);
+    }
+  });
+
   it("expiryFrom adds 14 days", () => {
     const d = new Date("2026-01-01T00:00:00Z");
     expect(expiryFrom(d).toISOString()).toBe("2026-01-15T00:00:00.000Z");

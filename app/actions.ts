@@ -9,6 +9,7 @@ import { auth } from "@/lib/auth";
 import crypto from "crypto";
 import { headers } from "next/headers";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
+import { parseSingleEmail } from "@/lib/security/emailAddress";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
@@ -114,20 +115,40 @@ export async function testDatabaseConnection() {
   }
 }
 
-// REGISTER - Register a new user
+const INVALID_EMAIL = "Please enter a valid email address";
+const RESEND_RATE_LIMITED = "Too many requests. Please try again later.";
+const RESEND_WINDOW_MS = 60 * 60 * 1000;
+
+/** Consumes the IP counter, then the address counter. True when both allow the request. */
+async function withinMailLimits(kind: "signup" | "resend" | "reset", email: string): Promise<boolean> {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+
+  const ipLimit = await consumeAuthLimit(`${kind}:ip:${hashKey(ip)}`, 10, RESEND_WINDOW_MS);
+  if (!ipLimit.allowed) return false;
+  const emailLimit = await consumeAuthLimit(`${kind}:email:${hashKey(email)}`, 3, RESEND_WINDOW_MS);
+  return emailLimit.allowed;
+}
+
+// REGISTER - Register a new user. The address and limits are checked before any database work.
 export async function registerUser(formData: FormData) {
   try {
+    const emailField = formData.get("email");
+    const password = formData.get("password");
+    const nameField = formData.get("name");
+    const name = typeof nameField === "string" ? nameField : "";
+
+    if (typeof emailField !== "string" || !emailField || typeof password !== "string" || !password) {
+      return { success: false, error: "Email and password are required" };
+    }
+
+    const email = parseSingleEmail(emailField);
+    if (!email) return { success: false, error: INVALID_EMAIL };
+    if (!(await withinMailLimits("signup", email))) return { success: false, error: RESEND_RATE_LIMITED };
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
-
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-    const name = formData.get("name") as string;
-
-    if (!email || !password) {
-      return { success: false, error: "Email and password are required" };
-    }
 
     // Optional invite token: only its hash is kept, and it is redeemed after email verification.
     const inviteField = formData.get("invite");
@@ -178,9 +199,9 @@ export async function registerUser(formData: FormData) {
     const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
 
     const newUser = {
-      email: email.trim(),
+      email,
       password: hashedPassword,
-      name: clampName(name) || email.trim(),
+      name: clampName(name) || email,
       emailVerified: false,
       verificationToken,
       verificationTokenExpiry,
@@ -194,7 +215,7 @@ export async function registerUser(formData: FormData) {
     // Send verification email
     await sendVerificationEmail(
       email,
-      clampName(name) || email.trim(),
+      clampName(name) || email,
       verificationToken
     );
     
@@ -212,24 +233,12 @@ export async function registerUser(formData: FormData) {
 // Resend verification email. Enumeration-safe: the same generic result for unknown, verified and unverified
 // addresses; rate limited per IP and per email (hashed counters) before the users collection is touched.
 const RESEND_GENERIC_MESSAGE = "If an account exists and is unverified, a verification email has been sent.";
-const RESEND_RATE_LIMITED = "Too many requests. Please try again later.";
-const RESEND_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RESEND_WINDOW_MS = 60 * 60 * 1000;
 
 export async function resendVerificationEmail(email: string) {
   try {
-    const normalized = typeof email === "string" ? email.trim() : "";
-    if (!normalized || normalized.length > 254 || !RESEND_EMAIL_RE.test(normalized)) {
-      return { success: false, error: "Please enter a valid email address" };
-    }
-
-    const forwarded = (await headers()).get("x-forwarded-for");
-    const ip = forwarded?.split(",")[0]?.trim() || "unknown";
-
-    const ipLimit = await consumeAuthLimit(`resend:ip:${hashKey(ip)}`, 10, RESEND_WINDOW_MS);
-    if (!ipLimit.allowed) return { success: false, error: RESEND_RATE_LIMITED };
-    const emailLimit = await consumeAuthLimit(`resend:email:${hashKey(normalized)}`, 3, RESEND_WINDOW_MS);
-    if (!emailLimit.allowed) return { success: false, error: RESEND_RATE_LIMITED };
+    const normalized = parseSingleEmail(email);
+    if (!normalized) return { success: false, error: INVALID_EMAIL };
+    if (!(await withinMailLimits("resend", normalized))) return { success: false, error: RESEND_RATE_LIMITED };
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
@@ -3045,9 +3054,13 @@ export async function setUserAdmin(
 // REQUEST PASSWORD RESET - Generate a reset token for a user
 export async function requestPasswordReset(email: string) {
   try {
-    if (!email || email.trim() === "") {
+    if (typeof email !== "string" || email.trim() === "") {
       return { success: false, error: "Email is required" };
     }
+
+    const parsed = parseSingleEmail(email);
+    if (!parsed) return { success: false, error: INVALID_EMAIL };
+    if (!(await withinMailLimits("reset", parsed))) return { success: false, error: RESEND_RATE_LIMITED };
 
     const mongoClient = await client.connect();
     const db = mongoClient.db();
@@ -3056,7 +3069,7 @@ export async function requestPasswordReset(email: string) {
 
     // Find user by email
     const user = await usersCollection.findOne({
-      email: email.trim().toLowerCase(),
+      email: parsed.toLowerCase(),
     });
 
     // Always return success to prevent email enumeration

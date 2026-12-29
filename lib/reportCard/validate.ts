@@ -37,5 +37,14 @@ export function validateShareInput(input: unknown): ValidateResult {
       error: "Enter a LinkedIn profile link like https://www.linkedin.com/in/your-name",
     };
   }
-  return { ok: true, value: { nameFormat, openToWork: raw.openToWork === true, location, linkedinUrl } };
+  return {
+    ok: true,
+    value: {
+      nameFormat,
+      openToWork: raw.openToWork === true,
+      location,
+      linkedinUrl,
+      acceptLinkChange: raw.acceptLinkChange === true,
+    },
+  };
 }

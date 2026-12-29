@@ -19,6 +19,11 @@ jest.mock("bcryptjs", () => ({
   default: { hash: async () => "hashed", compare: async () => true },
 }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
+jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
+jest.mock("@/lib/security/authRateLimit", () => ({
+  consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
+  hashKey: (v: string) => v,
+}));
 jest.mock("@/lib/email", () => ({
   sendPasswordResetEmail: jest.fn(),
   sendTopicSharedEmail: jest.fn(),

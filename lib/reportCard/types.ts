@@ -21,6 +21,8 @@ export interface ShareInput {
   /** Free text note shown with "Open to work"; max 80 chars. */
   location: string;
   linkedinUrl: string;
+  /** The owner confirmed that saving may change the link. */
+  acceptLinkChange?: boolean;
 }
 
 /** The share-time snapshot fields (no identifiers). */
@@ -46,6 +48,8 @@ export interface ReportCardDoc extends ReportCardSnapshot {
   _id?: ObjectId;
   userId: ObjectId;
   slug: string;
+  /** Name format the slug was built from. Missing on older cards, read as "full". */
+  slugNameFormat?: NameFormat;
   active: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -54,6 +58,13 @@ export interface ReportCardDoc extends ReportCardSnapshot {
 /** Public projection: no `_id`, no `userId`. */
 export interface PublicReportCard extends ReportCardSnapshot {
   slug: string;
+  updatedAt: Date;
+}
+
+/** Owner only, server side. */
+export interface MyReportCard extends PublicReportCard {
+  active: boolean;
+  slugNameFormat?: NameFormat;
 }
 
 /** What the signed-in owner can read back (still no userId). */

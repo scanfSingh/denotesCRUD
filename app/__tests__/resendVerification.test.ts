@@ -83,3 +83,18 @@ it("rejects invalid email before any limiter or db work", async () => {
   expect((await resendVerificationEmail("nope")).success).toBe(false);
   expect(mockConsume).not.toHaveBeenCalled();
 });
+
+it("uses the shared address parser", async () => {
+  mockFindOne.mockResolvedValue({ _id: "1", name: "N" });
+  await resendVerificationEmail("  Ada+Notes@Example.com ");
+  expect(mockFindOne).toHaveBeenCalledWith({ email: "Ada+Notes@Example.com" });
+  expect(mockSendVerification).toHaveBeenCalledWith("Ada+Notes@Example.com", "N", expect.any(String));
+
+  jest.clearAllMocks();
+  for (const value of ["a@b.co,c@d.co", "a@b.co;c@d.co", "<a@b.co>", `${"a".repeat(1000)}@b.co`]) {
+    expect(await resendVerificationEmail(value)).toEqual({ success: false, error: "Please enter a valid email address" });
+  }
+  expect(mockConsume).not.toHaveBeenCalled();
+  expect(mockConnect).not.toHaveBeenCalled();
+  expect(mockSendVerification).not.toHaveBeenCalled();
+});

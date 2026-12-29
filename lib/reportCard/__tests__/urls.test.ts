@@ -3,7 +3,15 @@ import { linkedInAddToProfileUrl, linkedInShareUrl, ogImageUrl, profileUrl } fro
 describe("urls", () => {
   it("builds profile and image urls", () => {
     expect(profileUrl("ada-abc", "https://x.test")).toBe("https://x.test/u/ada-abc");
-    expect(ogImageUrl("ada-abc", "https://x.test")).toBe("https://x.test/u/ada-abc/opengraph-image");
+    expect(ogImageUrl("ada-abc", undefined, "https://x.test")).toBe("https://x.test/u/ada-abc/opengraph-image");
+  });
+  it("adds the version to the image url when it is a valid date", () => {
+    const at = new Date("2026-02-01T00:00:00.000Z");
+    expect(ogImageUrl("ada-abc", at)).toBe(`https://denotes.co.in/u/ada-abc/opengraph-image?v=${at.getTime().toString(36)}`);
+    expect(ogImageUrl("ada-abc", at, "https://x.test")).toBe(`https://x.test/u/ada-abc/opengraph-image?v=${at.getTime().toString(36)}`);
+    expect(ogImageUrl("ada-abc", new Date(at.getTime() + 1))).not.toBe(ogImageUrl("ada-abc", at));
+    expect(ogImageUrl("ada-abc")).toBe("https://denotes.co.in/u/ada-abc/opengraph-image");
+    expect(ogImageUrl("ada-abc", new Date("nope"))).toBe("https://denotes.co.in/u/ada-abc/opengraph-image");
   });
   it("builds the share url", () => {
     expect(linkedInShareUrl("https://x.test/u/a")).toBe(

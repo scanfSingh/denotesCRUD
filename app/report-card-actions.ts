@@ -16,6 +16,7 @@ import { isReportCardEnabled } from "@/lib/reportCard/enabled";
 import { validateShareInput } from "@/lib/reportCard/validate";
 import { buildSnapshot } from "@/lib/reportCard/snapshot";
 import { deactivateReportCard, getMyReportCard, upsertReportCard } from "@/lib/reportCard/store";
+import { linkChangesFor, slugShowsMoreThan } from "@/lib/reportCard/link";
 import { ogImageUrl, profileUrl } from "@/lib/reportCard/urls";
 import type { MyReportCardSettings, NameFormat, ShareInput } from "@/lib/reportCard/types";
 
@@ -33,11 +34,33 @@ export interface ReportCardState {
   role?: string;
   verifiedAt?: string;
   settings?: MyReportCardSettings;
+  /** Active card whose link is off; slug, url and imageUrl are absent. */
+  linkOff?: true;
+  /** Formats for which saving would change the link. Present whenever the user has a card. */
+  linkChangesFor?: NameFormat[];
 }
 
 export type ShareResult =
-  | { success: true; slug: string; url: string; imageUrl: string; role: string; verifiedAt: string }
-  | { success: false; error: string; field?: "nameFormat" | "location" | "linkedinUrl" };
+  | {
+      success: true;
+      slug: string;
+      url: string;
+      imageUrl: string;
+      role: string;
+      verifiedAt: string;
+      linkChanged: boolean;
+      linkChangesFor: NameFormat[];
+    }
+  | { success: false; error: string; field?: "nameFormat" | "location" | "linkedinUrl"; linkChange?: true };
+
+async function getUserName(userId: string): Promise<string | null> {
+  const mongoClient = await client.connect();
+  const user = await mongoClient
+    .db()
+    .collection("users")
+    .findOne({ _id: new ObjectId(userId) }, { projection: { name: 1 } });
+  return (user?.name as string | undefined) ?? null;
+}
 
 export async function getMyReportCardState(): Promise<ReportCardState> {
   let logUserId: string | null = null;
@@ -47,12 +70,14 @@ export async function getMyReportCardState(): Promise<ReportCardState> {
     logUserId = userId;
     if (!userId) return { shared: false };
     const card = await getMyReportCard(userId);
-    if (!card || !card.active) return { shared: false };
+    if (!card) return { shared: false };
+    const changes = linkChangesFor(card, await getUserName(userId));
+    if (!card.active) return { shared: false, linkChangesFor: changes };
     return {
       shared: true,
-      slug: card.slug,
-      url: profileUrl(card.slug),
-      imageUrl: ogImageUrl(card.slug),
+      ...(slugShowsMoreThan(card)
+        ? { linkOff: true as const }
+        : { slug: card.slug, url: profileUrl(card.slug), imageUrl: ogImageUrl(card.slug, card.updatedAt) }),
       role: card.role,
       verifiedAt: new Date(card.verifiedAt).toISOString(),
       settings: {
@@ -61,6 +86,7 @@ export async function getMyReportCardState(): Promise<ReportCardState> {
         location: card.openToWorkNote ?? "",
         linkedinUrl: card.linkedinUrl ?? "",
       },
+      linkChangesFor: changes,
     };
   } catch (error) {
     logError("action/getMyReportCardState", error, { userId: logUserId });
@@ -79,12 +105,7 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
     const parsed = validateShareInput(input);
     if (!parsed.ok) return { success: false, error: parsed.error, field: parsed.field };
 
-    const mongoClient = await client.connect();
-    const user = await mongoClient
-      .db()
-      .collection("users")
-      .findOne({ _id: new ObjectId(userId) }, { projection: { name: 1 } });
-
+    const userName = await getUserName(userId);
     const [sessions, questionsCount] = await Promise.all([
       getCompletedSessionScores(userId),
       countAnswerScoresForUser(userId, { realOnly: true }),
@@ -100,7 +121,7 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
     }
 
     const snapshot = buildSnapshot({
-      userName: (user?.name as string | undefined) ?? null,
+      userName,
       sessions,
       skillTopics,
       questionsCount,
@@ -108,16 +129,27 @@ export async function shareReportCard(input: ShareInput): Promise<ShareResult> {
     });
     if (!snapshot) return { success: false, error: "Not job ready yet" };
 
-    const { slug } = await upsertReportCard(userId, snapshot);
+    const saved = await upsertReportCard(userId, snapshot, { acceptLinkChange: parsed.value.acceptLinkChange });
+    if (!saved.ok) {
+      return {
+        success: false,
+        linkChange: true,
+        error: "Saving will change your link. Please confirm and save again.",
+      };
+    }
+    const { slug, replacedSlug } = saved;
     void trackEvent(userId, "report_card_shared");
     revalidatePath(`/u/${slug}`);
+    if (replacedSlug) revalidatePath(`/u/${replacedSlug}`);
     return {
       success: true,
       slug,
       url: profileUrl(slug),
-      imageUrl: ogImageUrl(slug),
+      imageUrl: ogImageUrl(slug, saved.updatedAt),
       role: snapshot.role,
       verifiedAt: snapshot.verifiedAt.toISOString(),
+      linkChanged: replacedSlug !== undefined,
+      linkChangesFor: linkChangesFor(saved, userName),
     };
   } catch (error) {
     logError("action/shareReportCard", error, { userId: logUserId });

@@ -29,4 +29,10 @@ describe("validateShareInput", () => {
     expect(validateShareInput({ ...base, location: "Pune\u0000\u0007" })).toMatchObject({ ok: true, value: { location: "Pune" } });
     expect(validateShareInput({ ...base, nameFormat: "nope" })).toMatchObject({ ok: false, field: "nameFormat" });
   });
+  it("confirms a link change only for boolean true", () => {
+    expect(validateShareInput({ ...base, acceptLinkChange: true })).toMatchObject({ ok: true, value: { acceptLinkChange: true } });
+    for (const acceptLinkChange of [undefined, false, null, "true", 1, {}, [true]]) {
+      expect(validateShareInput({ ...base, acceptLinkChange })).toMatchObject({ ok: true, value: { acceptLinkChange: false } });
+    }
+  });
 });
