@@ -204,6 +204,10 @@ describe("after an answer", () => {
     expect(await screen.findByText("Old report")).toBeVisible();
     await user.click(screen.getByRole("tab", { name: "Interview" }));
     expect(box()).toHaveValue("my answer");
+    // The user can always go on to a new interview.
+    await user.click(button("Back to setup"));
+    expect(screen.queryByRole("log")).toBeNull();
+    expect(screen.getByRole("button", { name: /start/i })).toBeVisible();
   });
 });
 

@@ -23,7 +23,7 @@ it.each([
   ["AI_BUDGET_REACHED", "retry", OPEN, "open", []],
   ["RETRY_FAILED", undefined, OPEN, "open", []],
   ["ANSWER_NOT_SAVED", undefined, OPEN, "open", []],
-  ["ALREADY_FINISHED", undefined, OPEN, "no-submit", ["open-report"]],
+  ["ALREADY_FINISHED", undefined, OPEN, "no-submit", ["open-report", "setup"]],
   ["SCORING_IN_PROGRESS", "scoring", OPEN, "hidden", ["retry-scoring"]],
   ["SCORING_IN_PROGRESS", "scoring", LATE, "hidden", ["retry-scoring", "setup"]],
   ["SCORING_FAILED", "scoring", OPEN, "open", ["retry-scoring"]],

@@ -23,7 +23,7 @@ export function liveNoticeFor(
 
   switch (failure.code) {
     case "ALREADY_FINISHED":
-      return notice("no-submit", "open-report");
+      return notice("no-submit", "open-report", "setup");
     case "QUESTION_FAILED":
       return notice("hidden", "retry-question", "feedback");
     case "AI_LIMIT_REACHED":
