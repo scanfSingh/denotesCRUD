@@ -11,7 +11,7 @@ jest.mock("@/lib/interview/store", () => ({ getCompletedSessionScores: jest.fn()
 jest.mock("@/lib/interview/answerScoreStore", () => ({ countAnswerScoresForUser: jest.fn(), getAnswerScoresForUser: jest.fn() }));
 jest.mock("@/lib/jobReady/gates", () => ({ isInterviewFeedbackEnabled: jest.fn(() => false) }));
 jest.mock("@/lib/jobReady/cvTopicStore", () => ({ listCvTopicsForMatching: jest.fn() }));
-jest.mock("@/lib/reportCard/enabled", () => ({ isReportCardEnabled: jest.fn(() => true) }));
+jest.mock("@/lib/reportCard/enabled", () => ({ isReportCardEnabled: jest.fn() }));
 jest.mock("@/lib/reportCard/store", () => ({
   upsertReportCard: jest.fn(),
   deactivateReportCard: jest.fn(),
@@ -37,7 +37,7 @@ const mock = (f: unknown) => f as jest.Mock;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mock(isReportCardEnabled).mockReturnValue(true);
+  mock(isReportCardEnabled).mockResolvedValue(true);
   mock(getCurrentUserId).mockResolvedValue(UID);
   mock(countAnswerScoresForUser).mockResolvedValue(10);
   mock(upsertReportCard).mockResolvedValue({ slug: "ada-lovelace-abc" });
@@ -50,8 +50,9 @@ describe("shareReportCard", () => {
     expect(upsertReportCard).not.toHaveBeenCalled();
   });
   it("refuses when the flag is off", async () => {
-    mock(isReportCardEnabled).mockReturnValue(false);
+    mock(isReportCardEnabled).mockResolvedValue(false);
     expect(await shareReportCard(input)).toEqual({ success: false, error: "Disabled" });
+    expect(upsertReportCard).not.toHaveBeenCalled();
   });
   it.each([[[9, 9, 9, 9]], [[7, 7, 7, 7, 7]]])("refuses when not ready (%j) even if the client claims ready", async (scores) => {
     mock(getCompletedSessionScores).mockResolvedValue(sessions(scores));
@@ -90,6 +91,13 @@ describe("stopSharingReportCard / getMyReportCardState", () => {
   it("requires a session", async () => {
     mock(getCurrentUserId).mockResolvedValue(null);
     expect(await stopSharingReportCard()).toEqual({ success: false, error: "Unauthorized" });
+  });
+  it("both refuse when the flag is off, without touching the card store", async () => {
+    mock(isReportCardEnabled).mockResolvedValue(false);
+    expect(await stopSharingReportCard()).toEqual({ success: false, error: "Disabled" });
+    expect(await getMyReportCardState()).toEqual({ shared: false });
+    expect(deactivateReportCard).not.toHaveBeenCalled();
+    expect(getMyReportCard).not.toHaveBeenCalled();
   });
   it("deactivates and revalidates", async () => {
     mock(deactivateReportCard).mockResolvedValue("ada-abc");
