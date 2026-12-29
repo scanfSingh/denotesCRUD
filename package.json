@@ -21,7 +21,6 @@
     "test:coverage": "jest --coverage"
   },
   "dependencies": {
-    "@auth/mongodb-adapter": "^3.11.1",
     "@tailwindcss/typography": "^0.5.19",
     "@tiptap/extension-image": "^3.13.0",
     "@tiptap/extension-link": "^3.13.0",
@@ -31,7 +30,6 @@
     "@tiptap/pm": "^3.13.0",
     "@tiptap/react": "^3.13.0",
     "@tiptap/starter-kit": "^3.13.0",
-    "@types/nodemailer": "^7.0.4",
     "@upstash/vector": "^1.2.0",
     "@vercel/analytics": "^1.6.1",
     "bcryptjs": "^3.0.3",
@@ -40,9 +38,9 @@
     "kokoro-js": "^1.2.1",
     "mammoth": "^1.8.0",
     "mongodb": "^6.19.0",
-    "next": "15.5.7",
+    "next": "15.5.31",
     "next-auth": "^5.0.0-beta.30",
-    "nodemailer": "^7.0.11",
+    "nodemailer": "^10.6.11",
     "openai": "^4.20.0",
     "pdf-parse": "^1.1.1",
     "react": "^19.1.1",
@@ -60,13 +58,22 @@
     "@types/react": "^19.1.1",
     "@types/react-dom": "^19.1.1",
     "@types/sanitize-html": "2.16.2",
-    "eslint": "^9.34.0",
-    "eslint-config-next": "latest",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
-    "sharp": "^0.34.4",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.1.12",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.2"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.28"
+    },
+    "next-auth": {
+      "nodemailer": "$nodemailer"
+    },
+    "@huggingface/transformers": {
+      "sharp": "$sharp"
+    }
   }
 }
