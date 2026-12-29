@@ -170,7 +170,8 @@ interface UneditedCvCleanupPlan {
   descendantIds: string[];
   /** Kept CV topics whose direct parent is deleted. */
   detachIds: string[];
-  keptCount: number;
+  /** Every edited CV topic. */
+  keptIds: string[];
 }
 
 /** Read-only. Shared by the delete and the dialog counts so they cannot disagree. */
@@ -190,7 +191,7 @@ async function planUneditedCvCleanup(userId: string): Promise<UneditedCvCleanupP
     if (cvTopicEditReasons(t as CvTopicDoc, cvSubjectIds).length === 0) cvIds.push(String(t._id));
     else keptIds.add(String(t._id));
   }
-  if (cvIds.length === 0) return { cvIds, descendantIds: [], detachIds: [], keptCount: keptIds.size };
+  if (cvIds.length === 0) return { cvIds, descendantIds: [], detachIds: [], keptIds: Array.from(keptIds) };
 
   const all = await db
     .collection("topics")
@@ -212,7 +213,7 @@ async function planUneditedCvCleanup(userId: string): Promise<UneditedCvCleanupP
     detachIds: all
       .filter((t) => keptIds.has(String(t._id)) && doomed.has(String(t.parentTopicId)))
       .map((t) => String(t._id)),
-    keptCount: keptIds.size,
+    keptIds: Array.from(keptIds),
   };
 }
 
@@ -230,12 +231,20 @@ export async function deleteUneditedCvTopics(
   const uid = new ObjectId(userId);
   const topics = db.collection("topics");
 
-  const { cvIds, descendantIds, detachIds, keptCount } = await planUneditedCvCleanup(userId);
+  const { cvIds, descendantIds, detachIds, keptIds } = await planUneditedCvCleanup(userId);
 
   if (cvIds.length > 0) {
     const objectIds = [...cvIds, ...descendantIds].map((id) => new ObjectId(id));
     const notes = db.collection("notes");
     // Dependents first, so a failed run can be repeated.
+    // A kept topic may lose its only links below. Marked first, so they still
+    // count as an edit on a later run.
+    if (keptIds.length > 0) {
+      await topics.updateMany(
+        { userId: uid, _id: { $in: keptIds.map((id) => new ObjectId(id)) }, linkedTopics: { $in: objectIds } } as never,
+        { $set: { cvEdited: true } }
+      );
+    }
     await topics.updateMany({ userId: uid, linkedTopics: { $in: objectIds } }, { $pull: { linkedTopics: { $in: objectIds } } } as never);
     await notes.updateMany({ userId: uid, topicId: { $in: idForms(cvIds) } }, { $set: { topicId: null } });
     if (descendantIds.length > 0) {
@@ -270,14 +279,14 @@ export async function deleteUneditedCvTopics(
   }
 
   if (cvIds.length > 0) scheduleUserContentReindex(userId);
-  return { removed: cvIds.length, kept: keptCount, subjectRemoved };
+  return { removed: cvIds.length, kept: keptIds.length, subjectRemoved };
 }
 
 /** What `deleteUneditedCvTopics` would remove right now. Writes nothing. */
 export async function countUneditedCvCleanup(
   userId: string
 ): Promise<{ topics: number; kept: number; subtopics: number; notes: number }> {
-  const { cvIds, descendantIds, keptCount } = await planUneditedCvCleanup(userId);
+  const { cvIds, descendantIds, keptIds } = await planUneditedCvCleanup(userId);
   let notes = 0;
   if (descendantIds.length > 0) {
     const db = await getDb();
@@ -285,5 +294,5 @@ export async function countUneditedCvCleanup(
       .collection("notes")
       .countDocuments({ userId: new ObjectId(userId), topicId: { $in: idForms(descendantIds) } } as never);
   }
-  return { topics: cvIds.length, kept: keptCount, subtopics: descendantIds.length, notes };
+  return { topics: cvIds.length, kept: keptIds.length, subtopics: descendantIds.length, notes };
 }

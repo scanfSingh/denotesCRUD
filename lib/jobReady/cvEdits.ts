@@ -5,7 +5,6 @@
  */
 import { normalizeTopicKey } from "@/lib/interview/progress";
 import { sha256Hex } from "./cvPlanner";
-import { isCvTopicUnedited } from "./feedbackSection";
 
 export type CvEditReason = "description" | "title" | "parent" | "subject" | "links" | "detached" | "saved";
 
@@ -16,6 +15,7 @@ export interface CvTopicDoc {
   cvKey?: string;
   cvTitleHash?: string;
   cvDescriptionHash?: string;
+  cvFeedbackHash?: string;
   parentTopicId?: unknown;
   subjectId?: unknown;
   linkedTopics?: unknown[];
@@ -24,13 +24,25 @@ export interface CvTopicDoc {
   updatedAt?: Date;
 }
 
+/**
+ * Whether the whole stored description is as the app last wrote it: as
+ * generated, or as generated plus interview feedback. Nothing is stripped, so
+ * the user's own text anywhere in it counts as an edit.
+ */
+export function isCvDescriptionUntouched(
+  doc: Pick<CvTopicDoc, "description" | "cvDescriptionHash" | "cvFeedbackHash">
+): boolean {
+  const hash = sha256Hex(doc.description || "");
+  return hash === doc.cvDescriptionHash || hash === doc.cvFeedbackHash;
+}
+
 export function cvTopicEditReasons(doc: CvTopicDoc, cvSubjectIds: Set<string>): CvEditReason[] {
   const reasons: CvEditReason[] = [];
   const title = String(doc.title ?? "");
   // Topics generated before `cvTitleHash` existed can only be compared with `cvKey`.
   const legacy = !doc.cvTitleHash;
 
-  if (!isCvTopicUnedited(doc.description || "", doc.cvDescriptionHash)) reasons.push("description");
+  if (!isCvDescriptionUntouched(doc)) reasons.push("description");
   const titleChanged = legacy
     ? !doc.cvKey || normalizeTopicKey(title) !== doc.cvKey
     : sha256Hex(title) !== doc.cvTitleHash;

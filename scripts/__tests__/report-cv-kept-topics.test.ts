@@ -4,6 +4,7 @@ import path from "path";
 import { ObjectId } from "mongodb";
 import { cvTopicEditReasons, type CvTopicDoc } from "@/lib/jobReady/cvEdits";
 import { sha256Hex } from "@/lib/jobReady/cvPlanner";
+import { isCvTopicUnedited } from "@/lib/jobReady/feedbackSection";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const script = require("../report-cv-kept-topics");
@@ -26,6 +27,8 @@ const base: CvTopicDoc = {
   updatedAt: AT,
 };
 const titled = { ...base, cvTitleHash: sha256Hex("Secret Title") };
+const WITH_FEEDBACK = `${HTML}<hr>${HEAD}${BLOCK}`;
+const fed = { ...titled, description: WITH_FEEDBACK, cvFeedbackHash: sha256Hex(WITH_FEEDBACK) };
 
 const CASES: CvTopicDoc[] = [
   base,
@@ -45,6 +48,9 @@ const CASES: CvTopicDoc[] = [
   { ...titled, cvEdited: true },
   { ...titled, description: undefined },
   { ...titled, cvDescriptionHash: undefined },
+  fed,
+  { ...fed, description: `${WITH_FEEDBACK}<p>mine</p>` },
+  { ...fed, description: HTML },
   ...[
     `${HTML}<hr>${HEAD}${BLOCK}`,
     `${HTML}${HEAD}${BLOCK}`,
@@ -64,6 +70,12 @@ describe("parity with cvTopicEditReasons", () => {
     const subjects = new Set([SUBJECT]);
     expect(script.cvTopicEditReasons(doc, subjects)).toEqual(cvTopicEditReasons(doc, subjects));
   });
+
+  it.each(CASES.map((doc, i) => [i, doc] as const))("case %i agrees on the earlier rule", (_i, doc) => {
+    expect(script.isUneditedByEarlierRule(doc)).toBe(
+      isCvTopicUnedited(doc.description || "", doc.cvDescriptionHash)
+    );
+  });
 });
 
 describe("readReport", () => {
@@ -72,6 +84,8 @@ describe("readReport", () => {
     { ...titled, _id: "t2", userId: "u1", title: "secret title" },
     { ...titled, _id: "t3", userId: "u1", title: "secret title", description: "<p>mine</p>" },
     { ...base, _id: "t4", userId: "u2", updatedAt: LATER },
+    { ...fed, _id: "t5", userId: "u2" },
+    { ...fed, _id: "t6", userId: "u2", description: `${WITH_FEEDBACK}<p>mine</p>` },
   ];
   const subjects = [
     { _id: SUBJECT, userId: "u1" },
@@ -93,9 +107,9 @@ describe("readReport", () => {
   it("lists only topics the old rule deletes and the new one keeps, without text", async () => {
     const { db, find } = fake({ topics, subjects });
     const report = await script.readReport(db, null);
-    expect(report).toEqual({ u1: { t2: ["title"] }, u2: { t4: ["saved"] } });
+    expect(report).toEqual({ u1: { t2: ["title"] }, u2: { t4: ["saved"], t6: ["description"] } });
     const output = script.formatReport(report);
-    expect(output).toBe("user u1\n  topic t2: title\nuser u2\n  topic t4: saved");
+    expect(output).toBe("user u1\n  topic t2: title\nuser u2\n  topic t4: saved\n  topic t6: description");
     expect(output.toLowerCase()).not.toContain("secret");
     expect(find.mock.calls.map(([name, filter]) => [name, filter])).toEqual([
       ["topics", { source: "cv" }],

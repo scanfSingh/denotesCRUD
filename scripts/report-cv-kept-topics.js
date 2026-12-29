@@ -85,15 +85,25 @@ function stripInterviewFeedback(html) {
     .join("");
 }
 
+function isCvDescriptionUntouched(doc) {
+  const hash = sha256Hex(doc.description || "");
+  return hash === doc.cvDescriptionHash || hash === doc.cvFeedbackHash;
+}
+
+/** The earlier rule: it ignored everything from the feedback heading on. */
+function isUneditedByEarlierRule(doc) {
+  return (
+    Boolean(doc.cvDescriptionHash) &&
+    sha256Hex(stripInterviewFeedback(doc.description || "")) === doc.cvDescriptionHash
+  );
+}
+
 function cvTopicEditReasons(doc, cvSubjectIds) {
   const reasons = [];
   const title = String(doc.title ?? "");
   const legacy = !doc.cvTitleHash;
 
-  const unedited =
-    Boolean(doc.cvDescriptionHash) &&
-    sha256Hex(stripInterviewFeedback(doc.description || "")) === doc.cvDescriptionHash;
-  if (!unedited) reasons.push("description");
+  if (!isCvDescriptionUntouched(doc)) reasons.push("description");
   const titleChanged = legacy
     ? !doc.cvKey || normalizeTopicKey(title) !== doc.cvKey
     : sha256Hex(title) !== doc.cvTitleHash;
@@ -123,8 +133,7 @@ function findKeptTopics(topics, subjects) {
   for (const topic of topics) {
     const userId = String(topic.userId);
     const reasons = cvTopicEditReasons(topic, subjectIds.get(userId) ?? new Set());
-    // A changed description was already kept by the earlier rule.
-    if (reasons.length === 0 || reasons.includes("description")) continue;
+    if (reasons.length === 0 || !isUneditedByEarlierRule(topic)) continue;
     (report[userId] ??= {})[String(topic._id)] = reasons;
   }
   return report;
@@ -150,6 +159,7 @@ const TOPIC_FIELDS = [
   "cvKey",
   "cvTitleHash",
   "cvDescriptionHash",
+  "cvFeedbackHash",
   "parentTopicId",
   "subjectId",
   "linkedTopics",
@@ -199,7 +209,7 @@ async function main() {
   }
 }
 
-module.exports = { cvTopicEditReasons, findKeptTopics, formatReport, readReport, parseUserArg };
+module.exports = { cvTopicEditReasons, isUneditedByEarlierRule, findKeptTopics, formatReport, readReport, parseUserArg };
 
 if (require.main === module) {
   main().catch((err) => {

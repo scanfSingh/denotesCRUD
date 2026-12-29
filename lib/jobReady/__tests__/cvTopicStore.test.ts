@@ -215,15 +215,16 @@ describe("deleteUneditedCvTopics", () => {
     expect(reindex).toHaveBeenCalledTimes(1);
   });
 
-  it("terminates on a parent cycle", async () => {
-    const cv = [cvDoc(1)];
-    seed(cv, [
-      { _id: oid(1), parentTopicId: hex(11) },
-      { _id: oid(10), parentTopicId: hex(1) },
-      { _id: oid(11), parentTopicId: hex(10) },
-    ]);
-    await deleteUneditedCvTopics(UID);
-    expect(deletedIds()).toEqual([hex(1), hex(10), hex(11)]);
+  it("terminates on a parent cycle and leaves the loop alone", async () => {
+    // Topic 1 has a parent in both reads, so it is kept; 2 is as generated.
+    const cv = [cvDoc(1, ORIG, { parentTopicId: hex(11) }), cvDoc(2)];
+    seed(cv, [...cv, { _id: oid(10), parentTopicId: hex(1) }, { _id: oid(11), parentTopicId: hex(10) }]);
+    expect(await deleteUneditedCvTopics(UID)).toMatchObject({ removed: 1, kept: 1 });
+    expect(deletedIds()).toEqual([hex(2)]);
+    expect(store.notes.deleteMany).not.toHaveBeenCalled();
+    expect(strings(store.notes.updateMany.mock.calls[0][0].topicId.$in)).toEqual([hex(2), hex(2)]);
+    expect(store.topics.updateMany.mock.calls.filter(([, update]) => update.$unset)).toHaveLength(0);
+    expect(strings(store.sharedTopics.updateMany.mock.calls[0][0].topicIds.$in)).toEqual([hex(2)]);
   });
 
   it("preserves a kept CV topic and its subtree, detaching it only when its parent is deleted", async () => {
@@ -281,12 +282,25 @@ describe("deleteUneditedCvTopics", () => {
     expect(store.notes.deleteMany.mock.calls[0][0].topicId.$in).toEqual([hex(20), oid(20)]);
   });
 
+  it("marks kept topics that link to a removed one before pulling the links", async () => {
+    const cv = [cvDoc(1), cvDoc(2, ORIG, { linkedTopics: [oid(10)] })];
+    seed(cv, [...cv, { _id: oid(10), parentTopicId: hex(1) }]);
+    await deleteUneditedCvTopics(UID);
+
+    const [[markFilter, mark], [, pull]] = store.topics.updateMany.mock.calls;
+    expect(String(markFilter.userId)).toBe(UID);
+    expect(strings(markFilter._id.$in)).toEqual([hex(2)]);
+    expect(strings(markFilter.linkedTopics.$in)).toEqual([hex(1), hex(10)]);
+    expect(mark).toEqual({ $set: { cvEdited: true } });
+    expect(pull).toHaveProperty("$pull.linkedTopics");
+  });
+
   it("pulls every deleted id from links and shares, scoped to the user, with no tombstones", async () => {
     const cv = [cvDoc(1), cvDoc(2, "<p>mine</p>")];
     seed(cv, [{ _id: oid(1) }, { _id: oid(10), parentTopicId: hex(1) }, { _id: oid(2), parentTopicId: hex(1) }]);
     await deleteUneditedCvTopics(UID);
 
-    const [linkFilter, linkUpdate] = store.topics.updateMany.mock.calls[0];
+    const [linkFilter, linkUpdate] = store.topics.updateMany.mock.calls.find(([, update]) => update.$pull)!;
     expect(strings(linkFilter.linkedTopics.$in)).toEqual([hex(1), hex(10)]);
     expect(strings(linkUpdate.$pull.linkedTopics.$in)).toEqual([hex(1), hex(10)]);
     const [shareFilter, shareUpdate] = store.sharedTopics.updateMany.mock.calls[0];
@@ -348,7 +362,7 @@ describe("deleteUneditedCvTopics with interview feedback", () => {
   const FEEDBACK = "<hr><h2>Interview feedback</h2><h3>Mock interview, 28 Nov 2026 (ref aaaaaaaaaaaa)</h3><p>Average score 4/10 across 1 answer.</p><ul><li><p>Feedback: x</p></li></ul>";
 
   it("deletes a topic whose only change is the appended feedback and keeps one whose own text was edited", async () => {
-    seed([cvDoc(1, ORIG + FEEDBACK), cvDoc(2, "<p>mine</p>" + FEEDBACK), cvDoc(3, "<p>mine</p>")]);
+    seed([cvDoc(1, ORIG + FEEDBACK, { cvFeedbackHash: sha256Hex(ORIG + FEEDBACK) }), cvDoc(2, "<p>mine</p>" + FEEDBACK), cvDoc(3, "<p>mine</p>")]);
     store.topics.countDocuments.mockResolvedValue(2);
     const res = await deleteUneditedCvTopics(UID);
     expect(res).toMatchObject({ removed: 1, kept: 2 });

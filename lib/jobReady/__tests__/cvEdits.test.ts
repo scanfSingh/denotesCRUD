@@ -2,12 +2,18 @@
 import { ObjectId } from "mongodb";
 import { cvTopicEditReasons, type CvTopicDoc } from "../cvEdits";
 import { sha256Hex } from "../cvPlanner";
+import { buildFeedbackBlock, upsertFeedbackBlock } from "../feedbackSection";
 
 const SUBJECT = "0000000000000000000000aa";
 const SECOND = "0000000000000000000000bb";
 const SUBJECTS = new Set([SUBJECT, SECOND]);
 const HTML = "<p>orig</p>";
-const FEEDBACK = "<hr><h2>Interview feedback</h2><p>x</p>";
+const block = buildFeedbackBlock({
+  sessionId: "507f1f77bcf86cd799439abc",
+  date: new Date("2026-11-28T10:00:00Z"),
+  answers: [{ score: 4, feedback: "Missed rules", tip: "Review" }],
+})!;
+const WITH_FEEDBACK = upsertFeedbackBlock(HTML, block);
 const AT = new Date("2026-01-01T00:00:00.000Z");
 const LATER = new Date("2026-02-01T00:00:00.000Z");
 
@@ -35,10 +41,23 @@ describe("cvTopicEditReasons", () => {
     expect(reasons({ ...current, title })).toEqual(["title"]);
   });
 
-  it("reports an edited description but not an appended feedback section", () => {
+  it("reports an edited description but not a generated feedback block", () => {
     expect(reasons({ ...current, description: "<p>mine</p>" })).toEqual(["description"]);
-    expect(reasons({ ...current, description: HTML + FEEDBACK })).toEqual([]);
+    const cvFeedbackHash = sha256Hex(WITH_FEEDBACK);
+    expect(reasons({ ...current, description: WITH_FEEDBACK, cvFeedbackHash })).toEqual([]);
+    // Deleting the section again leaves the generated text.
+    expect(reasons({ ...current, cvFeedbackHash })).toEqual([]);
     expect(reasons({ ...current, cvDescriptionHash: undefined })).toEqual(["description"]);
+  });
+
+  it.each([
+    ["a paragraph after the last feedback list", `${WITH_FEEDBACK}<p>mine</p>`],
+    ["text inside a feedback list item", WITH_FEEDBACK.replace("Missed rules", "Missed rules, mine")],
+    ["their own feedback heading and notes", `${HTML}<h2>Interview feedback</h2><p>mine</p>`],
+  ])("reports %s as an edited description", (_name, description) => {
+    const doc = { ...current, description, cvFeedbackHash: sha256Hex(WITH_FEEDBACK) };
+    expect(reasons(doc)).toEqual(["description"]);
+    expect(reasons({ ...doc, cvFeedbackHash: undefined })).toEqual(["description"]);
   });
 
   it("reports a parent in string or ObjectId form, not null or empty", () => {
