@@ -48,20 +48,27 @@ export interface HomeSources {
   };
 }
 
+/** A readiness reload without an answer shows its error and Retry after this long. */
+export const READINESS_TIMEOUT_MS = 15_000;
+
 /**
  * One section's state. Fed by the aggregated dashboard call; `reload`
- * re-fetches just this section with its own fetcher.
+ * re-fetches just this section with its own fetcher. With `reloadTimeoutMs`
+ * a slow reload becomes "error"; its late answer still replaces that.
  */
 function useSection<T>(
   enabled: boolean,
   fetcher: () => Promise<T>,
-  empty: T
+  empty: T,
+  reloadTimeoutMs?: number
 ): [Source<T> & { apply: (r: SectionResult<T>) => void; fail: () => void }, Dispatch<SetStateAction<T>>] {
   const [status, setStatus] = useState<SourceStatus>(enabled ? "loading" : "idle");
   const [data, setData] = useState<T>(empty);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const runRef = useRef(0);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
   const apply = useCallback(
     (r: SectionResult<T>) => {
@@ -85,15 +92,24 @@ function useSection<T>(
   const reload = useCallback(() => {
     const run = ++runRef.current;
     setStatus("loading");
+    clearTimeout(timerRef.current);
+    if (reloadTimeoutMs !== undefined) {
+      timerRef.current = setTimeout(() => {
+        if (run === runRef.current) setStatus("error");
+      }, reloadTimeoutMs);
+    }
     fetcherRef
       .current()
       .then((value) => {
         if (run !== runRef.current) return;
+        clearTimeout(timerRef.current);
         setData(value ?? empty);
         setStatus("ready");
       })
       .catch(() => {
-        if (run === runRef.current) setStatus("error");
+        if (run !== runRef.current) return;
+        clearTimeout(timerRef.current);
+        setStatus("error");
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -133,7 +149,8 @@ export function useHomeData({ enabled }: HomeSources) {
   const [readiness] = useSection<ReadinessView>(
     Boolean(enabled.readiness),
     () => import("@/app/job-ready-actions").then((mod) => mod.getReadinessSummary()),
-    DISABLED_READINESS
+    DISABLED_READINESS,
+    READINESS_TIMEOUT_MS
   );
 
   const [dailyPractice, setDailyPractice] = useSection<DailyPracticeView | null>(

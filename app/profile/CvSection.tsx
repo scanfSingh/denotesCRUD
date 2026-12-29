@@ -10,6 +10,7 @@ import {
   setInterviewFeedbackAppend,
 } from "@/app/job-ready-actions";
 import { useFeatureFlags } from "@/app/components/FeatureFlagsProvider";
+import { getCvStopped } from "@/app/components/home/cvStopped";
 import { useCvUpload } from "@/app/components/home/useCvUpload";
 import type { JobReadyView } from "@/lib/jobReady/types";
 
@@ -132,7 +133,8 @@ export default function CvSection() {
   if (!view || !view.enabled) return null;
 
   const gen = view.generation;
-  const working = cv.phase !== "idle" || gen?.status === "planned" || gen?.status === "running";
+  const stopped = getCvStopped(cv, gen);
+  const working = cv.phase !== "idle" || (!stopped && (gen?.status === "planned" || gen?.status === "running"));
 
   const confirmDelete = async () => {
     setDeleting(true);
@@ -200,7 +202,7 @@ export default function CvSection() {
         {gen && gen.status === "done" && (
           <p className={bodyText}>{gen.done} topics created from your CV.</p>
         )}
-        {gen && (gen.status === "partial" || gen.status === "plan_failed") && !working && (
+        {gen && (gen.status === "partial" || gen.status === "plan_failed") && !working && !stopped && (
           <p role="alert" className="text-sm text-red-700 dark:text-red-300 mono:text-black">
             Topic creation didn&apos;t finish.{" "}
             <button type="button" onClick={() => void cv.retry()} className="underline font-medium">
@@ -213,7 +215,16 @@ export default function CvSection() {
             {gen && gen.total > 0 ? `Creating topics, ${gen.done} of ${gen.total}` : "Reading your CV and planning topics"}
           </p>
         )}
-        {cv.error && (
+        {stopped && (
+          <div id="cv-section-error" role="alert" className="text-sm text-red-700 dark:text-red-300 mono:text-black">
+            {stopped.text}
+            {stopped.saved && <span className="block">{stopped.saved}</span>}{" "}
+            <button type="button" onClick={() => void cv.retry()} className="underline font-medium">
+              Try again
+            </button>
+          </div>
+        )}
+        {cv.error && !stopped && (
           <p id="cv-section-error" role="alert" className="text-sm text-red-700 dark:text-red-300 mono:text-black">
             {cv.error}
           </p>

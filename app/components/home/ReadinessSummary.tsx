@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { ReadinessView } from "@/lib/jobReady/readiness";
 import { buildTopicsHref } from "@/lib/topics/mode";
 import type { SourceStatus } from "./useHomeData";
@@ -23,7 +23,11 @@ interface Props {
   verdict?: { status: SourceStatus; trend: TrendPoint[]; reload: () => void };
   /** "Share my report card" control; only passed when the verdict is "ready". */
   shareControl?: ReactNode;
+  /** Lets the card move focus to the heading after Retry. */
+  headingRef?: Ref<HTMLHeadingElement>;
 }
+
+export const PREPARING_SUMMARY = "Preparing your readiness summary...";
 
 const sectionCls =
   "rounded-2xl border border-slate-800 bg-slate-900 px-3.5 sm:px-5 py-3 sm:py-4 flex flex-col gap-3";
@@ -32,12 +36,6 @@ const linkCls =
   "text-[13px] font-medium text-indigo-300 hover:text-indigo-200 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400";
 const ctaCls =
   "inline-flex items-center justify-center min-h-11 rounded-lg bg-indigo-500 px-4 text-sm font-medium text-white hover:bg-indigo-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300";
-
-const heading = (
-  <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-    How job-ready am I?
-  </h2>
-);
 
 /** The home card's "done" state when the readiness summary flag is on. */
 export default function ReadinessSummary({
@@ -50,16 +48,28 @@ export default function ReadinessSummary({
   errorLine,
   verdict,
   shareControl,
+  headingRef,
 }: Props) {
+  const heading = (
+    <h2
+      id="job-ready-title"
+      ref={headingRef}
+      tabIndex={-1}
+      className="text-[15px] sm:text-base font-semibold text-slate-50 focus:outline-none"
+    >
+      How job-ready am I?
+    </h2>
+  );
+
   if (status === "idle" || status === "loading") {
     return (
       <section aria-labelledby="job-ready-title" aria-busy="true" className={sectionCls}>
         {heading}
+        <p className="text-sm text-slate-200">{PREPARING_SUMMARY}</p>
         <div data-testid="readiness-skeleton" className="space-y-3 animate-pulse motion-reduce:animate-none">
           <div className="h-12 rounded-lg bg-slate-800" />
           <div className="h-4 w-2/3 rounded bg-slate-800" />
         </div>
-        <span className="sr-only">Loading your readiness summary</span>
       </section>
     );
   }
