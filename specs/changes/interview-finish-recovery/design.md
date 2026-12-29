@@ -399,6 +399,14 @@ export function countsTowardVerdict(s: { mode?: "practice" | "real"; excludedFro
 - **A refused answer whose question is open again when read** returns `ANSWER_BLOCKED_BY_SCORING`, not `MOVED_ON`: a scoring that ended in between is the only cause.
 - **Final scoring always sends the session's own `difficulty`**, as "End interview" did. The last answer of an adaptive interview used the current level before.
 
+## Deviations made while building group B
+- **Two more files**, so that `MockInterviewApp.tsx` gets shorter: `InterviewReport.tsx` (feedback view, detail view, 9d note) and `LiveSlot.tsx` (the live message with its buttons and the feedback confirmation).
+- **`PastInterviews` has one more prop, `visible`:** it stays mounted while a report covers the list, so a running request is not forgotten.
+- **`liveNoticeFor`:** `CLOSE_FAILED` is treated like `SCORING_FAILED`, because its text says "try again". `SCORING_IN_PROGRESS` and "Others" also offer "Back to setup" once no answer can be added (6e).
+- **Time up during a request that already was a finishing attempt:** the page does not start a second one by itself, which would use another attempt. "Try again" is shown.
+- **After `ALREADY_FINISHED`** the interview counts as finished: no leave question, no automatic end, no "End interview", and the typed text stays.
+- **A practice retry without usable feedback** keeps the text in the box like a refused one, because the attempt was not stored.
+
 ## Release 2 (continue)
 The row already has the first button slot. A later action returns the saved turns, start time and settings of an unfinished interview whose time is not up. If the last question is answered, it uses the same "ask the next question" step as `submit`, so keep that step as its own function in `app/interview-actions.ts`. Question index, claim and conditional writes already make two tabs safe. Nothing here changes `createdAt`, or `turns` of an unfinished interview, on its own.
 
@@ -414,7 +422,7 @@ The row already has the first button slot. A later action returns the saved turn
 | `FEATURE_FLAGS.md`, `MOCK_INTERVIEW_SETUP.md` | modify | A |
 | `lib/interview/__testutils__/fakeSessions.ts` | add | A |
 | Tests in `lib/**/__tests__`, `app/__tests__`, `app/api/interview/__tests__` | add, modify | A |
-| `app/mock-interview/PastInterviews.tsx`, `InlineConfirm.tsx`, `MessageSlot.tsx`, `liveNotice.ts`, `LeaveGuard.tsx`, `app/components/leaveGuard.ts` | add | B |
+| `app/mock-interview/PastInterviews.tsx`, `InlineConfirm.tsx`, `MessageSlot.tsx`, `liveNotice.ts`, `LeaveGuard.tsx`, `LiveSlot.tsx`, `InterviewReport.tsx`, `app/components/leaveGuard.ts` | add | B |
 | `app/mock-interview/MockInterviewApp.tsx`, `AnswerFeedbackPanel.tsx` | modify | B |
 | `app/components/Navigation.tsx`, `app/admin/components/ConfirmDialog.tsx`, `app/reports/interview/[id]/page.tsx` | modify | B |
 | Tests in `app/mock-interview/__tests__` (except layout), `app/components/__tests__`, `app/admin/__tests__`, `app/reports/__tests__` | add, modify | B |

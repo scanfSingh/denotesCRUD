@@ -27,6 +27,7 @@ jest.mock("next/navigation", () => ({
   },
 }));
 
+import { MESSAGES } from "@/lib/interview/messages";
 import ReportsLayout from "../layout";
 import InterviewPage, { generateMetadata } from "../interview/[id]/page";
 import PlanPage from "../learning-plan/page";
@@ -137,4 +138,13 @@ it("has no report card page, and reads no card, when the gate is off", async () 
   mockCard.mockClear();
   await expect(CardPage()).rejects.toThrow("NOT_FOUND");
   expect(mockCard).not.toHaveBeenCalled();
+});
+
+it("notes on the interview report that it does not count, only when excluded", async () => {
+  const { unmount } = render(await interview());
+  expect(screen.queryByText(MESSAGES.notCounted)).toBeNull();
+  unmount();
+  mockDb.data.interviewSessions[0].excludedFromVerdict = true;
+  render(await interview());
+  expect(screen.getByText(MESSAGES.notCounted)).toBeInTheDocument();
 });

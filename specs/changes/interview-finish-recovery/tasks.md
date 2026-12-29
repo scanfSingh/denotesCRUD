@@ -20,13 +20,13 @@ Depends on nothing.
 
 ### Group B: interview page and leaving (owner: frontend-engineer)
 Depends on Group A. Uses only the types, actions and texts from A; if one is missing, ask instead of changing A's files.
-- [ ] B1 Add `InlineConfirm.tsx` and `MessageSlot.tsx`; use the strip for "End interview" (2a, 3)
-- [ ] B2 Add `PastInterviews.tsx` and move the list out of `MockInterviewApp.tsx`. Depends on B1 (1, 2, 3, F2)
-- [ ] B3 Show the detail view independently of the live phase, with focus and the 9d note; the same note in the feedback view and on `app/reports/interview/[id]/page.tsx` (2, 9d)
-- [ ] B4 Add `liveNotice.ts` and use it with the slot on the live page; send `{ text, turnIndex }`; wait for a running answer when time ends. Depends on B1 (5, 6e, 7a, 7b, 7d, 8a to 8c)
-- [ ] B5 Practice panel: stay in retry mode on refusal, inactive buttons while scoring, hidden buttons after time up. Depends on B4 (5d, 8d)
-- [ ] B6 Add `leaveGuard.ts` and `LeaveGuard.tsx`, the `cancelLabel` prop and the check in `handleLogout` (11)
-- [ ] B7 Update the existing page tests: mock `next/navigation`, and expect the object argument of `submitInterviewAnswer`
+- [x] B1 Add `InlineConfirm.tsx` and `MessageSlot.tsx`; use the strip for "End interview" (2a, 3)
+- [x] B2 Add `PastInterviews.tsx` and move the list out of `MockInterviewApp.tsx`. Depends on B1 (1, 2, 3, F2)
+- [x] B3 Show the detail view independently of the live phase, with focus and the 9d note; the same note in the feedback view and on `app/reports/interview/[id]/page.tsx` (2, 9d)
+- [x] B4 Add `liveNotice.ts` and use it with the slot on the live page; send `{ text, turnIndex }`; wait for a running answer when time ends. Depends on B1 (5, 6e, 7a, 7b, 7d, 8a to 8c)
+- [x] B5 Practice panel: stay in retry mode on refusal, inactive buttons while scoring, hidden buttons after time up. Depends on B4 (5d, 8d)
+- [x] B6 Add `leaveGuard.ts` and `LeaveGuard.tsx`, the `cancelLabel` prop and the check in `handleLogout` (11)
+- [x] B7 Update the existing page tests: mock `next/navigation`, and expect the object argument of `submitInterviewAnswer`
 
 ### After both groups
 - [ ] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`; the build output lists `maxDuration: 60` for `/mock-interview`

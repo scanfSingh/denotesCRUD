@@ -1,7 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { getWhatsNew } from "@/app/announcements-actions";
 import { isCurrentUserAdmin } from "@/app/actions";
 import Navigation from "@/app/components/Navigation";
+import { registerLeaveGuard } from "@/app/components/leaveGuard";
+import { signOut } from "next-auth/react";
 
 let mockStatus: "authenticated" | "unauthenticated" | "loading" = "authenticated";
 jest.mock("next-auth/react", () => ({
@@ -170,5 +172,36 @@ describe("Navigation", () => {
       await waitFor(() => expect(isCurrentUserAdmin).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole("link", { name: /admin/i })).toBeNull();
     });
+  });
+});
+
+describe("signing out with a leave question", () => {
+  const openMenu = {
+    "mobile menu": () => fireEvent.click(screen.getByRole("button", { name: /toggle|menu/i })),
+    "profile card": () => fireEvent.mouseEnter(screen.getByRole("link", { name: /profile/i })),
+  };
+  afterEach(() => (signOut as jest.Mock).mockClear());
+
+  it.each(Object.keys(openMenu) as (keyof typeof openMenu)[])("%s asks before the session ends", async (menu) => {
+    let answer!: (leave: boolean) => void;
+    const ask = jest.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    const remove = registerLeaveGuard(ask);
+    render(<Navigation />);
+    openMenu[menu]();
+    fireEvent.click(screen.getByRole("button", { name: /sign out|logout/i }));
+    expect(ask).toHaveBeenCalledTimes(1);
+    await act(async () => answer(false));
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /sign out|logout/i }));
+    await act(async () => answer(true));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
+  it("signs out at once when no page asks", async () => {
+    render(<Navigation />);
+    openMenu["mobile menu"]();
+    fireEvent.click(screen.getByRole("button", { name: /sign out|logout/i }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/" }));
   });
 });

@@ -116,3 +116,11 @@ describe("ConfirmDialog", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
   });
 });
+
+it("uses a custom cancel label", () => {
+  render(
+    <ConfirmDialog open title="Leave?" description="d" confirmLabel="Leave" cancelLabel="Stay" onConfirm={jest.fn()} onCancel={jest.fn()} />
+  );
+  expect(screen.getByRole("button", { name: "Stay" })).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+});
