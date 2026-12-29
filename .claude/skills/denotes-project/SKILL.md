@@ -26,6 +26,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run topics:duplicate-shares` (read-only report of topic ids stored more than once in a share, and of sharer and recipient pairs with more than one share record)
 - `npm run topics:merge-share-records` (owner-run merge of repeated share records; dry run by default, writes only with `-- --apply`)
 - `npm run friends:self` (read-only report of self friend requests and self friendships)
+- `npm run notes:oversize` (read-only report of notes with a field over the size limit or too large to edit)
 
 ## Layout
 - `app/<route>/page.tsx` + `layout.tsx`: pages (topics (edit + read-only modes; /topics-view redirects), friends, crud (tasks), audio-notes, mock-interview, profile, admin, login, forgot/reset-password). Topics also hosts the read-only "Shared with me" source (`?shared=1`); `/shared-topics` only redirects there

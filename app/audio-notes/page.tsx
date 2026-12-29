@@ -16,6 +16,7 @@ import AudioRecorder from "../components/AudioRecorder";
 import DownloadButton from "../components/DownloadButton";
 import ReportLink from "../components/ReportLink";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
+import { NOTE_TOO_LARGE, isNoteSaveTooLarge } from "@/lib/notes/limits";
 
 export default function AudioNotesPage() {
   // Fed from MongoDB via the root layout + FeatureFlagsProvider -
@@ -162,6 +163,12 @@ export default function AudioNotesPage() {
         noteContent = transcription;
       }
 
+      // Next.js refuses an over-sized request before the action runs, so check here.
+      if (isNoteSaveTooLarge([noteTitle || "Voice Note", noteContent, noteSummary, transcription])) {
+        setError(NOTE_TOO_LARGE);
+        return;
+      }
+
       // Save note to database
       const noteFormData = new FormData();
       noteFormData.append("title", noteTitle || "Voice Note");
@@ -199,6 +206,13 @@ export default function AudioNotesPage() {
     setSuccess(null);
 
     if (editingNote) {
+      // Next.js refuses an over-sized request before the action runs, so check here
+      // and keep the form open with the text intact.
+      if (isNoteSaveTooLarge([formData.title, formData.content, formData.summary])) {
+        setError(NOTE_TOO_LARGE);
+        return;
+      }
+
       // Update existing note
       const noteFormData = new FormData();
       noteFormData.append("title", formData.title);
@@ -206,7 +220,14 @@ export default function AudioNotesPage() {
       noteFormData.append("summary", formData.summary);
       noteFormData.append("topicId", formData.topicId);
 
-      const result = await updateNote(editingNote._id!, noteFormData);
+      let result: Awaited<ReturnType<typeof updateNote>>;
+      try {
+        result = await updateNote(editingNote._id!, noteFormData);
+      } catch (err) {
+        console.error("Failed to update note:", err);
+        setError("Failed to update note");
+        return;
+      }
       if (result.success) {
         setSuccess("Note updated successfully!");
         setEditingNote(null);

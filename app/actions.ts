@@ -23,6 +23,7 @@ import {
 } from "@/lib/topics/parent";
 import { normalizeShareIds } from "@/lib/topics/shareIds";
 import { normalizeAssigneeId } from "@/lib/tasks/assignee";
+import { NOTE_TOO_LARGE, isNoteFieldTooLarge } from "@/lib/notes/limits";
 import { ensureShareIndexes } from "@/lib/topics/shareIndexes";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
@@ -2079,13 +2080,19 @@ export async function createNote(formData: FormData) {
       return { success: false, error: "Unauthorized" };
     }
 
+    // Same per-field rule as Java, for both backends. A blank title is reported first, below.
+    const input = noteFormInput(formData, false);
+    if (input.title && [input.title, input.content, input.summary, input.transcription].some(isNoteFieldTooLarge)) {
+      return { success: false, error: NOTE_TOO_LARGE };
+    }
+
     if (isJavaNotesEnabled()) {
       const title = formData.get("title") as string;
       if (!title || title.trim() === "") {
         return { success: false, error: "Title is required" };
       }
       try {
-        const { id } = await javaCreateNote(userId, noteFormInput(formData, false));
+        const { id } = await javaCreateNote(userId, input);
         revalidatePath("/audio-notes");
         scheduleUserContentReindex(userId);
         return { success: true, id };
@@ -2094,6 +2101,9 @@ export async function createNote(formData: FormData) {
         if (!(e instanceof JavaApiNotSent)) {
           if (e instanceof JavaApiHttpError && e.status === 400 && e.message === "Title is required") {
             return { success: false, error: "Title is required" };
+          }
+          if (e instanceof JavaApiHttpError && e.status === 400 && e.message === NOTE_TOO_LARGE) {
+            return { success: false, error: NOTE_TOO_LARGE };
           }
           throw e;
         }
@@ -2239,13 +2249,18 @@ export async function updateNote(noteId: string, formData: FormData) {
       return { success: false, error: "Unauthorized" };
     }
 
+    const input = noteFormInput(formData, true);
+    if (input.title && [input.title, input.content, input.summary].some(isNoteFieldTooLarge)) {
+      return { success: false, error: NOTE_TOO_LARGE };
+    }
+
     if (isJavaNotesEnabled()) {
       const title = formData.get("title") as string;
       if (!title || title.trim() === "") {
         return { success: false, error: "Title is required" };
       }
       try {
-        await javaUpdateNote(userId, noteId, noteFormInput(formData, true));
+        await javaUpdateNote(userId, noteId, input);
         revalidatePath("/audio-notes");
         scheduleUserContentReindex(userId);
         return { success: true };
@@ -2255,6 +2270,9 @@ export async function updateNote(noteId: string, formData: FormData) {
             if (e.status === 404) return { success: false, error: "Note not found" };
             if (e.status === 400 && e.message === "Title is required") {
               return { success: false, error: "Title is required" };
+            }
+            if (e.status === 400 && e.message === NOTE_TOO_LARGE) {
+              return { success: false, error: NOTE_TOO_LARGE };
             }
           }
           throw e;
