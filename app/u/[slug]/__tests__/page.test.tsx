@@ -16,7 +16,8 @@ jest.mock("@/lib/reportCard/rateLimit", () => ({
   getRequestIp: () => "1.2.3.4",
   limitReportCardPage: (...a: unknown[]) => mockLimit(...a),
 }));
-jest.mock("@/lib/featureFlags", () => ({ featureFlags: { jobReady: { reportCard: true } } }));
+const mockFlags = jest.fn();
+jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
 
 import Page, { generateMetadata } from "../page";
 import NotFound from "../not-found";
@@ -26,6 +27,7 @@ const html = async () => renderToStaticMarkup(await Page({ params }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFlags.mockResolvedValue({ jobReady: { reportCard: true } });
   mockLimit.mockResolvedValue(true);
   mockGet.mockResolvedValue(card());
 });
@@ -97,4 +99,24 @@ describe("public page title", () => {
     mockGet.mockResolvedValue(null);
     expect((await generateMetadata({ params })).title).toEqual({ absolute: "Report card | denotes" });
   });
+});
+
+describe("Report Card off in the admin flags", () => {
+  beforeEach(() => mockFlags.mockResolvedValue({ jobReady: { reportCard: false } }));
+
+  it("calls notFound without reading a card", async () => {
+    await expect(Page({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+  it("has generic noindex metadata without reading a card", async () => {
+    const m = await generateMetadata({ params });
+    expect(m.title).toEqual({ absolute: "Report card | denotes" });
+    expect(m.robots).toMatchObject({ index: false, follow: false });
+    expect(mockGet).not.toHaveBeenCalled();
+  });
+});
+
+it("still renders with the interview flags off", async () => {
+  mockFlags.mockResolvedValue({ jobReady: { reportCard: true }, interview: { enabled: false, progressTracking: false, jobReadyVerdict: false } });
+  expect(await html()).toContain("Ada L.");
 });

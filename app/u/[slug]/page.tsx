@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { featureFlags } from "@/lib/featureFlags";
+import { isPublicReportCardEnabled } from "@/lib/reportCard/enabled";
 import { getRequestIp, limitReportCardPage } from "@/lib/reportCard/rateLimit";
 import { getActiveReportCardBySlug } from "@/lib/reportCard/store";
 import { ogImageUrl, profileUrl } from "@/lib/reportCard/urls";
@@ -12,7 +12,7 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const card = featureFlags.jobReady.reportCard ? await getActiveReportCardBySlug(slug).catch(() => null) : null;
+  const card = (await isPublicReportCardEnabled()) ? await getActiveReportCardBySlug(slug).catch(() => null) : null;
   if (!card) return { title: { absolute: "Report card | denotes" }, robots: { index: false, follow: false } };
   const title = `${card.displayName} is job ready | denotes`;
   const description = `${card.role}: verified average ${card.displayAverage}/10 across the last 5 mock interviews.`;
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 }
 
 export default async function ReportCardPage({ params }: Params) {
-  if (!featureFlags.jobReady.reportCard) notFound();
+  if (!(await isPublicReportCardEnabled())) notFound();
   const { slug } = await params;
   const ip = getRequestIp(await headers());
   const allowed = await limitReportCardPage(ip);
