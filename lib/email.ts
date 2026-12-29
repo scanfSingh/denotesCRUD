@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { logger, logError } from "@/lib/logger";
+import { parseSingleEmail } from "@/lib/security/emailAddress";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { buildReminderEmail } from "@/lib/dailyPractice/reminderEmail";
 import type { AnnouncementEmailContent } from "@/lib/announcements/email";
@@ -110,10 +111,16 @@ async function sendViaResend(apiKey: string, options: EmailOptions): Promise<boo
 }
 
 export async function sendEmail(options: EmailOptions): Promise<boolean> {
+  const to = parseSingleEmail(options.to);
+  if (to === null) {
+    logger.warn("lib/email", "Email not sent: recipient is not a single valid address", { operation: "send" });
+    return false;
+  }
+
   const resendKey = process.env.RESEND_API_KEY;
   if (resendKey) {
     try {
-      return await sendViaResend(resendKey, options);
+      return await sendViaResend(resendKey, { ...options, to });
     } catch (error) {
       logError("provider/resend", error, { provider: "resend", operation: "send" });
       return false;
@@ -126,7 +133,7 @@ export async function sendEmail(options: EmailOptions): Promise<boolean> {
 
     const mailOptions = {
       from: `"${DISPLAY_NAME}" <${emailFrom}>`,
-      to: options.to,
+      to,
       subject: options.subject,
       text: options.text || htmlToText(options.html), // Plain text fallback
       html: options.html,

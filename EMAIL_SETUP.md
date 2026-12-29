@@ -84,7 +84,7 @@ To use a different email service, update the `lib/email.ts` file with the approp
 2. **Use App Passwords**: Never use your main Gmail password
 3. **Rotate passwords**: Regularly update your app passwords
 4. **Monitor usage**: Check your Google Account for unusual activity
-5. **Rate limiting**: Consider implementing rate limiting for password reset requests
+5. **Rate limiting**: password reset requests are limited to 10 per hour per IP and 3 per hour per address
 
 ## Invite emails
 

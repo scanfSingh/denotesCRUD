@@ -19,6 +19,11 @@ jest.mock("@/lib/email", () => ({
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "hashed" } }));
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
+jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
+jest.mock("@/lib/security/authRateLimit", () => ({
+  consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
+  hashKey: (v: string) => v,
+}));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { social: { invites: true }, analytics: { enabled: true } } }));
 const trackEvent = jest.fn();
 jest.mock("@/lib/analytics/events", () => ({ trackEvent: (...a: unknown[]) => trackEvent(...a) }));
