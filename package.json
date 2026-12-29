@@ -13,6 +13,7 @@
     "topics:duplicate-shares": "node scripts/report-duplicate-shares.js",
     "topics:merge-share-records": "node scripts/merge-duplicate-share-records.js",
     "friends:self": "node scripts/report-self-friendships.js",
+    "notes:oversize": "node scripts/report-oversize-notes.js",
     "generate:brand": "node scripts/generate-brand-assets.js",
     "test": "jest",
     "test:watch": "jest --watch",

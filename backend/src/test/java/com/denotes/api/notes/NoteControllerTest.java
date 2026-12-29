@@ -63,6 +63,27 @@ class NoteControllerTest extends ApiTestBase {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Note is too large"));
     }
 
+    @Test void exactlyOneMebibyteAcceptedOnCreateAndUpdate() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any(), any())).thenReturn(new ObjectId(NID));
+        when(repo.update(any(), any(), any(), any(), any(), any())).thenReturn(true);
+        String max = "a".repeat(1024 * 1024);
+        String body = "{\"title\":\"t\",\"content\":\"" + max + "\"}";
+        mvc.perform(auth(post("/api/v1/notes")).content(body)).andExpect(status().isCreated());
+        mvc.perform(auth(put("/api/v1/notes/" + NID)).content(body)).andExpect(status().isNoContent());
+        verify(repo).insert(new ObjectId(USER_ID), "t", max, "", "", null);
+        verify(repo).update(new ObjectId(USER_ID), new ObjectId(NID), "t", max, "", null);
+    }
+
+    @Test void limitCountsUtf8BytesNotCharacters() throws Exception {
+        String body = "{\"title\":\"t\",\"content\":\"" + "\u00e9".repeat(512 * 1024 + 1) + "\"}";
+        byte[] utf8 = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        mvc.perform(auth(post("/api/v1/notes")).content(utf8))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Note is too large"));
+        mvc.perform(auth(put("/api/v1/notes/" + NID)).content(utf8))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Note is too large"));
+        verifyNoInteractions(repo);
+    }
+
     @Test void listMapsDocumentsWithDefaults() throws Exception {
         Document full = new Document("_id", new ObjectId(NID)).append("title", "T").append("content", "c")
                 .append("summary", "s").append("transcription", "tr").append("topicId", "tp")
