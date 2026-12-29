@@ -49,7 +49,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   flags = { jobReady: { cvOnboarding: true }, topics: { enabled: true } };
   getState.mockResolvedValue(base);
-  mockHook.mockImplementation((initial: JobReadyView | null) => ({ view: initial, phase: "idle", error: null, upload, retry, start: retry }));
+  mockHook.mockImplementation((initial: JobReadyView | null) => ({ view: initial, phase: "idle", error: null, stalled: false, upload, retry, start: retry }));
   del.mockResolvedValue({ success: true, removedTopics: 0, keptTopics: 5, scrubbedSessions: 0 });
   restorePrompt.mockResolvedValue({ success: true });
   restoreSkipped.mockResolvedValue({ success: true, cleared: 2 });
@@ -320,5 +320,58 @@ describe("interview feedback toggle", () => {
     await renderLoaded();
     fireEvent.click(screen.getByRole("button", { name: "Delete CV" }));
     expect(screen.queryByText(/Interview feedback added to those topics/)).toBeNull();
+  });
+});
+
+describe("AC-2.7 topic creation", () => {
+  const running: JobReadyView = { ...base, generation: { status: "running", done: 3, total: 6, failed: 0 } };
+  const hook = (state: object) =>
+    mockHook.mockImplementation((initial: JobReadyView | null) => ({
+      view: initial,
+      phase: "idle",
+      error: null,
+      stalled: false,
+      upload,
+      retry,
+      start: retry,
+      ...state,
+    }));
+
+  it("shows progress and holds back Replace CV while a run is active", async () => {
+    hook({ phase: "generating" });
+    await renderLoaded(running);
+    expect(screen.getByRole("status")).toHaveTextContent("Creating topics, 3 of 6");
+    expect(screen.getByLabelText("Replace CV")).toBeDisabled();
+  });
+
+  it.each([
+    ["an error", { error: "Server said no." }, "Server said no."],
+    [
+      "no progress",
+      { stalled: true },
+      "This is taking longer than expected. Try again to carry on from where it stopped.",
+    ],
+  ])("after %s says so, offers Try again and allows Replace CV", async (_name, state, text) => {
+    hook(state);
+    await renderLoaded(running);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveTextContent("3 of 6 topics created so far. They are saved.");
+    expect(screen.queryByText(/Creating topics/)).toBeNull();
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    const input = screen.getByLabelText("Replace CV");
+    expect(input).toBeEnabled();
+    const file = new File(["x"], "cv.pdf");
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(upload).toHaveBeenCalledWith(file);
+  });
+
+  it("still shows an upload error next to the CV on file", async () => {
+    hook({ error: "That file is too large (max 5 MB)." });
+    await renderLoaded();
+    expect(screen.getByRole("alert")).toHaveTextContent("too large");
+    expect(screen.getByText("5 topics created from your CV.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

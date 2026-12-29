@@ -12,6 +12,7 @@ jest.mock("@/lib/email", () => ({
   sendFriendRequestEmail: jest.fn(),
   sendTaskAssignedEmail: jest.fn(),
   sendVerificationEmail: jest.fn().mockResolvedValue(true),
+  sendAccountExistsEmail: jest.fn().mockResolvedValue(true),
 }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "hashed" } }));
@@ -71,11 +72,7 @@ beforeEach(() => {
 });
 
 const user = () => fake.data.users[0];
-const baseResponse = {
-  success: true,
-  needsVerification: true,
-  message: "Please check your email to verify your account before logging in.",
-};
+const baseResponse = { success: true, emailSent: true };
 
 it("stores only the token hash on a new user and leaves the response unchanged", async () => {
   expect(await registerUser(form({ invite: token }))).toEqual(baseResponse);
@@ -113,15 +110,14 @@ it("flag off stores nothing", async () => {
 
 it("the re-verification path (existing unverified user) also stores the hash", async () => {
   fake.data.users = [{ _id: new ObjectId(), email: "new@example.com", name: "New", emailVerified: false }];
-  const res: any = await registerUser(form({ invite: token }));
-  expect(res.success).toBe(true);
-  expect(res.message).toContain("A new verification email has been sent");
+  expect(await registerUser(form({ invite: token }))).toEqual(baseResponse);
   expect(user().pendingInviteHash).toBe(hashToken(token));
   expect(user().verificationToken).toBeDefined();
 });
 
-it("an already verified existing user is still refused and gets no hash", async () => {
-  fake.data.users = [{ _id: new ObjectId(), email: "new@example.com", emailVerified: true }];
-  expect(await registerUser(form({ invite: token }))).toEqual({ success: false, error: "User already exists" });
-  expect(user().pendingInviteHash).toBeUndefined();
+it("AC-3.5 a confirmed account gets the same response and its document is unchanged, also with an invite", async () => {
+  const before = { _id: new ObjectId(), email: "new@example.com", password: "original", emailVerified: true };
+  fake.data.users = [{ ...before }];
+  expect(await registerUser(form({ invite: token }))).toEqual(baseResponse);
+  expect(fake.data.users).toEqual([before]);
 });

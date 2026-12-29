@@ -26,11 +26,14 @@ const base: JobReadyView = {
   feedbackAppend: true,
 };
 
-function hookState(over: Partial<{ phase: string; error: string | null; view: JobReadyView | null }> = {}) {
+function hookState(
+  over: Partial<{ phase: string; error: string | null; stalled: boolean; view: JobReadyView | null }> = {}
+) {
   mockHook.mockImplementation((initial: JobReadyView | null) => ({
     view: over.view !== undefined ? over.view : initial,
     phase: over.phase ?? "idle",
     error: over.error ?? null,
+    stalled: over.stalled ?? false,
     upload,
     retry,
     start,
@@ -251,5 +254,88 @@ describe("done state with the readiness summary", () => {
     render(<Partial />);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByText("How job-ready am I?")).toBeNull();
+  });
+});
+
+describe("stopped part-way", () => {
+  const STALLED = "This is taking longer than expected. Try again to carry on from where it stopped.";
+  const at = (done: number, total = 10): JobReadyView => ({
+    ...base,
+    hasCv: true,
+    generation: { status: "running", done, total, failed: 0 },
+  });
+
+  it.each([
+    ["AC-2.5 error", { error: "Server said no." }, "Server said no."],
+    ["AC-2.6 stalled", { stalled: true }, STALLED],
+  ])("%s: the message and what is saved replace the progress bar", (_name, state, text) => {
+    hookState(state);
+    render(<Harness view={at(4)} />);
+    expect(screen.getByRole("heading", { name: "Get job ready" })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(text);
+    expect(alert).toHaveTextContent("4 of 10 topics created so far. They are saved.");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByText(/Creating topics/)).toBeNull();
+    // The alert is announced already.
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByLabelText("Replace CV")).toHaveAttribute("type", "file");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-2.6 is shown before every other state, also without a plan", () => {
+    hookState({ stalled: true });
+    render(<Harness view={{ ...base, hasCv: true, dismissed: true }} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(STALLED);
+    expect(screen.queryByText(/created so far/)).toBeNull();
+  });
+
+  it.each([
+    ["nothing is created yet", at(0)],
+    ["there is no total yet", at(0, 0)],
+  ])("AC-2.5 leaves out the saved line when %s", (_name, view) => {
+    hookState({ error: "Server said no." });
+    render(<Harness view={view} />);
+    expect(screen.queryByText(/created so far/)).toBeNull();
+  });
+
+  it("AC-2.5 focuses Try again when focus is nowhere, and not while the user types elsewhere", () => {
+    const Page = () => (
+      <>
+        <input aria-label="Elsewhere" />
+        <Harness view={at(4)} />
+      </>
+    );
+    const { rerender, unmount } = render(<Page />);
+    hookState({ error: "x" });
+    rerender(<Page />);
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+    unmount();
+
+    hookState();
+    const second = render(<Page />);
+    screen.getByLabelText("Elsewhere").focus();
+    hookState({ error: "x" });
+    second.rerender(<Page />);
+    expect(screen.getByLabelText("Elsewhere")).toHaveFocus();
+  });
+
+  it("AC-2.5 focuses the heading after Try again, because the button goes away", () => {
+    hookState({ error: "x" });
+    const { rerender } = render(<Harness view={at(4)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    hookState({ phase: "generating" });
+    rerender(<Harness view={at(4)} />);
+    expect(screen.getByRole("heading", { name: "Get job ready" })).toHaveFocus();
+    expect(screen.getByRole("status")).toHaveTextContent("Creating topics, 4 of 10");
+  });
+
+  it("AC-2.5 a failed replacement upload keeps the earlier card, with the error in it", () => {
+    hookState({ error: "That file is too large (max 5 MB)." });
+    render(<Harness view={{ ...at(10), generation: { status: "done", done: 10, total: 10, failed: 0 } }} />);
+    expect(screen.getByRole("heading", { name: "CV topics ready" })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("too large");
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 });

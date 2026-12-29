@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AdminUser } from "@/app/actions";
+import { formatJoined } from "@/lib/admin/users";
 
 const mockSetUserAdmin = jest.fn();
 jest.mock("@/app/actions", () => ({ setUserAdmin: (...a: unknown[]) => mockSetUserAdmin(...a) }));
@@ -124,7 +125,7 @@ describe("UsersClient details panel", () => {
     expect(terms).toEqual(["Name", "Email", "Status", "Role", "Sign-in method", "Joined", "Last login", "Topics", "Notes", "Tasks"]);
     const defs = within(panel).getAllByRole("definition").map((d) => d.textContent);
     expect(defs[1]).toBe("user3@example.com");
-    expect(defs[6]).toBe("Never");
+    expect(defs[6]).toBe("Not recorded");
     await userEvent.click(within(panel).getByRole("button", { name: "Close details" }));
     expect(screen.queryByRole("region", { name: "Plain Person" })).not.toBeInTheDocument();
     expect(btn).toHaveFocus();
@@ -230,5 +231,17 @@ describe("UsersClient role change", () => {
     expect(screen.getByRole("button", { name: "Admins 3" })).toBeInTheDocument();
     expect(within(screen.getByRole("row", { name: /Plain Person/ })).getByText("Admin")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove admin..." })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a recorded date", new Date("2026-03-04T12:00:00Z"), formatJoined(new Date("2026-03-04T12:00:00Z"))],
+    ["a missing date", undefined, "Not recorded"],
+    ["an invalid date", "not a date" as unknown as Date, "Not recorded"],
+  ])("AC-4.8 last login for %s", async (_name, lastLoginAt, shown) => {
+    render(<UsersClient users={[mk(1, { _id: "z", name: "Some One", lastLoginAt })]} currentUserId={null} />);
+    await userEvent.click(screen.getByRole("button", { name: /Some One/ }));
+    const panel = screen.getByRole("region", { name: "Some One" });
+    expect(within(panel).getAllByRole("definition")[6]).toHaveTextContent(shown);
+    expect(panel).not.toHaveTextContent("Never");
   });
 });

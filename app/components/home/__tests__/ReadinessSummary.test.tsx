@@ -96,8 +96,9 @@ describe("ReadinessSummary", () => {
     expect(screen.getByRole("link", { name: /React/ })).toHaveTextContent("Not practised yet");
   });
 
-  it("shows a skeleton while loading (idle counts as loading)", () => {
+  it("AC-2.3 shows visible text and a skeleton while loading (idle counts as loading)", () => {
     const { unmount } = renderIt({ status: "loading" });
+    expect(screen.getByText("Preparing your readiness summary...")).not.toHaveClass("sr-only");
     expect(screen.getByTestId("readiness-skeleton")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "How job-ready am I?" })).toBeInTheDocument();
     unmount();

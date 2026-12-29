@@ -1,3 +1,4 @@
+/** @jest-environment node */
 const mockLogError = jest.fn();
 jest.mock("@/lib/logger", () => ({
   logError: (...a: unknown[]) => mockLogError(...a),

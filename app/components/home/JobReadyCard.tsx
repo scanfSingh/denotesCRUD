@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import type { JobReadyView } from "@/lib/jobReady/types";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import type { ReadinessView } from "@/lib/jobReady/readiness";
 import type { SourceStatus } from "./useHomeData";
 import type { TrendPoint } from "@/lib/interview/progress";
-import ReadinessSummary from "./ReadinessSummary";
+import ReadinessSummary, { PREPARING_SUMMARY } from "./ReadinessSummary";
+import { getCvStopped } from "./cvStopped";
 import { useCvUpload } from "./useCvUpload";
 import ShareReportCardButton from "./ShareReportCardButton";
 import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
@@ -46,29 +47,47 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
     Boolean(flags.interview?.jobReadyVerdict) &&
     verdict?.status === "ready" &&
     computeJobReadyVerdict(verdict.trend).status === "ready";
-  const cv = useCvUpload(ready ? source.data : null, (next) => setView(next));
+  // Set by a run or Retry on this page, so a summary that was there at page load is not announced.
+  const [refreshed, setRefreshed] = useState(false);
+  const cv = useCvUpload(
+    ready ? source.data : null,
+    (next) => setView(next),
+    (next) => {
+      if (summaryOn && readiness && next.generation?.status === "done") {
+        // First: its status leaves "ready" in this same render, so earlier figures never show.
+        readiness.reload();
+        setRefreshed(true);
+      }
+      onTopicsChanged?.();
+    }
+  );
   const [dismissFailed, setDismissFailed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusHeadingRef = useRef(false);
 
   const view = cv.view ?? (ready ? source.data : null);
   const gen = view?.generation ?? null;
   const doneCount = gen?.done ?? 0;
-  const finished = gen?.status === "done" || gen?.status === "partial";
+  const stopped = getCvStopped(cv, gen);
 
-  // Tell the rest of home when topics appear so tiles and lists refresh.
-  const notifiedRef = useRef(0);
+  // Focus Try again, but not while the user is busy elsewhere on the page.
+  const canTryAgain =
+    Boolean(stopped) || (cv.phase === "idle" && (gen?.status === "partial" || gen?.status === "plan_failed"));
   useEffect(() => {
-    if (finished && doneCount > notifiedRef.current) {
-      notifiedRef.current = doneCount;
-      onTopicsChanged?.();
-    }
-  }, [finished, doneCount, onTopicsChanged]);
+    if (!canTryAgain) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || cardRef.current?.contains(active)) retryRef.current?.focus();
+  }, [canTryAgain]);
 
-  const failedState = cv.phase === "idle" && (gen?.status === "partial" || gen?.status === "plan_failed");
+  // Try again and Retry go away when used: the heading takes over focus.
   useEffect(() => {
-    if (failedState) retryRef.current?.focus();
-  }, [failedState]);
+    if (!focusHeadingRef.current) return;
+    focusHeadingRef.current = false;
+    headingRef.current?.focus();
+  });
 
   if (!flagOn) return null;
   if (source.status === "loading") {
@@ -84,7 +103,23 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
 
   const busy = cv.phase !== "idle";
   const active = gen?.status === "planned" || gen?.status === "running";
-  const working = busy || active;
+  const working = busy || (active && !stopped);
+  const uploading = cv.phase === "uploading";
+  const total = gen?.total ?? 0;
+  const workingText =
+    uploading || !gen || total === 0
+      ? "Reading your CV and planning topics"
+      : `Creating topics, ${doneCount} of ${total}`;
+  // Readiness summary replaces "CV topics ready" once it has CV topics to show.
+  const summary =
+    !working &&
+    !stopped &&
+    gen?.status === "done" &&
+    summaryOn &&
+    readiness &&
+    (readiness.status !== "ready" || (readiness.data.enabled && readiness.data.totalCvTopics > 0))
+      ? readiness
+      : null;
 
   const onFile = (file: File | undefined) => {
     if (file) void cv.upload(file);
@@ -117,153 +152,191 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
     </>
   );
 
+  const tryAgain = () => {
+    focusHeadingRef.current = true;
+    void cv.retry();
+  };
+
+  const title = (text: string) => (
+    <h2
+      id="job-ready-title"
+      ref={headingRef}
+      tabIndex={-1}
+      className="text-[15px] sm:text-base font-semibold text-slate-50 focus:outline-none"
+    >
+      {text}
+    </h2>
+  );
+
+  const retryControls = (
+    <div className="flex flex-wrap items-center gap-3">
+      <button ref={retryRef} type="button" onClick={tryAgain} className={primaryBtn}>
+        Try again
+      </button>
+      {fileInput("job-ready-replace", "Replace CV", "secondary")}
+    </div>
+  );
+
   const errorLine = cv.error && (
     <p id="job-ready-error" role="alert" className="text-sm text-red-300">
       {cv.error}
     </p>
   );
 
-  // 3. Working
-  if (working) {
-    const uploading = cv.phase === "uploading";
-    const total = gen?.total ?? 0;
-    const text = uploading || !gen || total === 0 ? "Reading your CV and planning topics" : `Creating topics, ${doneCount} of ${total}`;
-    return (
-      <section aria-labelledby="job-ready-title" className={sectionCls}>
-        <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-          Get job ready
-        </h2>
-        <p className="text-sm text-slate-200">{text}</p>
-        <div
-          role="progressbar"
-          aria-label="CV topic creation progress"
-          aria-valuemin={0}
-          aria-valuemax={uploading || total === 0 ? undefined : total}
-          aria-valuenow={uploading || total === 0 ? undefined : doneCount}
-          aria-valuetext={text}
-          className="h-2 w-full overflow-hidden rounded-full bg-slate-800"
-        >
-          <div
-            className="h-full rounded-full bg-indigo-400 transition-[width]"
-            style={{ width: uploading || total === 0 ? "15%" : `${Math.round((doneCount / total) * 100)}%` }}
-          />
-        </div>
-        <p role="status" aria-live="polite" className="sr-only">
-          {text}
-        </p>
-        <p className="text-xs text-slate-300">You can keep using Denotes while this finishes.</p>
-      </section>
-    );
-  }
-
-  // 4. Partial or failed
-  if (gen?.status === "partial" || gen?.status === "plan_failed") {
-    const planFailed = gen.status === "plan_failed";
-    return (
-      <section aria-labelledby="job-ready-title" className={sectionCls}>
-        <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-          Get job ready
-        </h2>
-        <div role="alert" className="text-sm text-red-300">
-          {planFailed
-            ? "We saved your CV but couldn't reach the AI to plan your topics."
-            : `Created ${gen.done} of ${gen.total} topics. ${gen.failed} didn't finish.`}
-          {cv.error && <span className="block">{cv.error}</span>}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button ref={retryRef} type="button" onClick={() => void cv.retry()} className={primaryBtn}>
-            Try again
-          </button>
-          {fileInput("job-ready-replace", "Replace CV", "secondary")}
-        </div>
-      </section>
-    );
-  }
-
-  // 5. Done
-  if (gen?.status === "done") {
-    // Readiness summary replaces "CV topics ready" once it has CV topics to show.
-    const showSummary =
-      summaryOn &&
-      readiness &&
-      (readiness.status !== "ready" || (readiness.data.enabled && readiness.data.totalCvTopics > 0));
-    if (showSummary && readiness) {
+  const renderState = (): ReactNode => {
+    // Stopped part-way: goes before every other state
+    if (stopped) {
       return (
-        <ReadinessSummary
-          status={readiness.status}
-          data={readiness.data}
-          onRetry={readiness.reload}
-          interviewEnabled={Boolean(flags.interview?.enabled)}
-          topicsCount={doneCount}
-          replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
-          errorLine={errorLine}
-          verdict={verdict}
-          shareControl={shareOn ? <ShareReportCardButton /> : undefined}
-        />
+        <section aria-labelledby="job-ready-title" className={sectionCls}>
+          {title("Get job ready")}
+          <div id="job-ready-error" role="alert" className="text-sm text-red-300">
+            {stopped.text}
+            {stopped.saved && <span className="block">{stopped.saved}</span>}
+          </div>
+          {retryControls}
+        </section>
       );
     }
-    return (
-      <section aria-labelledby="job-ready-title" className={`${sectionCls} sm:flex-row sm:items-center`}>
-        <div className="min-w-0 flex-1">
-          <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-            CV topics ready
-          </h2>
-          <p className="text-sm text-slate-200">
-            {doneCount} {doneCount === 1 ? "topic" : "topics"} in From my CV.{" "}
-            <Link href="/topics" className={linkCls}>
-              Open topics
-            </Link>
-          </p>
+
+    // 3. Working
+    if (working) {
+      return (
+        <section aria-labelledby="job-ready-title" className={sectionCls}>
+          {title("Get job ready")}
+          <p className="text-sm text-slate-200">{workingText}</p>
+          <div
+            role="progressbar"
+            aria-label="CV topic creation progress"
+            aria-valuemin={0}
+            aria-valuemax={uploading || total === 0 ? undefined : total}
+            aria-valuenow={uploading || total === 0 ? undefined : doneCount}
+            aria-valuetext={workingText}
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-800"
+          >
+            <div
+              className="h-full rounded-full bg-indigo-400 transition-[width]"
+              style={{ width: uploading || total === 0 ? "15%" : `${Math.round((doneCount / total) * 100)}%` }}
+            />
+          </div>
+          <p className="text-xs text-slate-300">You can keep using Denotes while this finishes.</p>
+        </section>
+      );
+    }
+
+    // 4. Partial or failed
+    if (gen?.status === "partial" || gen?.status === "plan_failed") {
+      const planFailed = gen.status === "plan_failed";
+      return (
+        <section aria-labelledby="job-ready-title" className={sectionCls}>
+          {title("Get job ready")}
+          <div id="job-ready-error" role="alert" className="text-sm text-red-300">
+            {planFailed
+              ? "We saved your CV but couldn't reach the AI to plan your topics."
+              : `Created ${gen.done} of ${gen.total} topics. ${gen.failed} didn't finish.`}
+            {cv.error && <span className="block">{cv.error}</span>}
+          </div>
+          {retryControls}
+        </section>
+      );
+    }
+
+    // 5. Done
+    if (gen?.status === "done") {
+      if (summary) {
+        return (
+          <ReadinessSummary
+            status={summary.status}
+            data={summary.data}
+            onRetry={() => {
+              focusHeadingRef.current = true;
+              setRefreshed(true);
+              summary.reload();
+            }}
+            headingRef={headingRef}
+            interviewEnabled={Boolean(flags.interview?.enabled)}
+            topicsCount={summary.status === "ready" ? summary.data.totalCvTopics : doneCount}
+            replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
+            errorLine={errorLine}
+            verdict={verdict}
+            shareControl={shareOn ? <ShareReportCardButton /> : undefined}
+          />
+        );
+      }
+      return (
+        <section aria-labelledby="job-ready-title" className={`${sectionCls} sm:flex-row sm:items-center`}>
+          <div className="min-w-0 flex-1">
+            {title("CV topics ready")}
+            <p className="text-sm text-slate-200">
+              {doneCount} {doneCount === 1 ? "topic" : "topics"} in From my CV.{" "}
+              <Link href="/topics" className={linkCls}>
+                Open topics
+              </Link>
+            </p>
+            {errorLine}
+          </div>
+          {fileInput("job-ready-replace", "Replace CV", "secondary")}
+        </section>
+      );
+    }
+
+    if (view.dismissed) return null;
+
+    // 2. CV stored, no topics yet
+    if (view.hasCv) {
+      return (
+        <section aria-labelledby="job-ready-title" className={sectionCls}>
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              {title("Turn your CV into study topics")}
+              <p className="text-sm text-slate-200">We&apos;ll create topics with short study notes from the CV you already uploaded.</p>
+            </div>
+            <DismissButton onClick={dismiss} />
+          </div>
           {errorLine}
-        </div>
-        {fileInput("job-ready-replace", "Replace CV", "secondary")}
-      </section>
-    );
-  }
+          {dismissFailed && <p role="alert" className="text-sm text-red-300">Couldn&apos;t dismiss this. Please try again.</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => void cv.start()} className={primaryBtn}>
+              Create topics
+            </button>
+            {fileInput("job-ready-replace", "Replace CV", "secondary")}
+          </div>
+        </section>
+      );
+    }
 
-  if (view.dismissed) return null;
-
-  // 2. CV stored, no topics yet
-  if (view.hasCv) {
+    // 1. No CV
     return (
       <section aria-labelledby="job-ready-title" className={sectionCls}>
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-              Turn your CV into study topics
-            </h2>
-            <p className="text-sm text-slate-200">We&apos;ll create topics with short study notes from the CV you already uploaded.</p>
+            {title("Get job ready: upload your CV")}
+            <p className="text-sm text-slate-200">We&apos;ll turn it into study topics and notes.</p>
           </div>
           <DismissButton onClick={dismiss} />
         </div>
         {errorLine}
         {dismissFailed && <p role="alert" className="text-sm text-red-300">Couldn&apos;t dismiss this. Please try again.</p>}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => void cv.start()} className={primaryBtn}>
-            Create topics
-          </button>
-          {fileInput("job-ready-replace", "Replace CV", "secondary")}
-        </div>
+        <div>{fileInput("job-ready-upload", "Upload CV (PDF or DOCX, up to 5 MB)", "primary")}</div>
       </section>
     );
-  }
+  };
 
-  // 1. No CV
+  const card = renderState();
+  if (!card) return null;
+
+  let announcement = "";
+  if (working) announcement = workingText;
+  else if (summary && (summary.status === "loading" || summary.status === "idle")) announcement = PREPARING_SUMMARY;
+  else if (summary?.status === "ready" && refreshed) announcement = "Your readiness summary is ready.";
+
+  // One live region for every state, so each change is read. Errors are alerts and are not repeated in it.
   return (
-    <section aria-labelledby="job-ready-title" className={sectionCls}>
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 id="job-ready-title" className="text-[15px] sm:text-base font-semibold text-slate-50">
-            Get job ready: upload your CV
-          </h2>
-          <p className="text-sm text-slate-200">We&apos;ll turn it into study topics and notes.</p>
-        </div>
-        <DismissButton onClick={dismiss} />
-      </div>
-      {errorLine}
-      {dismissFailed && <p role="alert" className="text-sm text-red-300">Couldn&apos;t dismiss this. Please try again.</p>}
-      <div>{fileInput("job-ready-upload", "Upload CV (PDF or DOCX, up to 5 MB)", "primary")}</div>
-    </section>
+    <div ref={cardRef} className="relative">
+      {card}
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+    </div>
   );
 }
 

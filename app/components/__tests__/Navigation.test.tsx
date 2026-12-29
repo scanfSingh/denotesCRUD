@@ -49,10 +49,14 @@ describe("Navigation", () => {
     expect(screen.queryByRole("button", { name: /logout/i })).toBeNull();
   });
 
-  it("shows a Login link to /login when unauthenticated", () => {
+  it("AC-1.2 shows a Login link to /login when unauthenticated, on desktop and mobile", () => {
     mockStatus = "unauthenticated";
     render(<Navigation />);
     expect(screen.getByRole("link", { name: /login/i })).toHaveAttribute("href", "/login");
+    fireEvent.click(screen.getByRole("button", { name: "Toggle menu" }));
+    const links = screen.getAllByRole("link", { name: /login/i });
+    expect(links).toHaveLength(2);
+    links.forEach((l) => expect(l).toHaveAttribute("href", "/login"));
   });
 
   it("hides Login when authenticated", () => {

@@ -1,6 +1,8 @@
 import NextAuth, { CredentialsSignin } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import GoogleProvider from "next-auth/providers/google";
+import { after } from "next/server";
+import { ObjectId } from "mongodb";
 import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
@@ -27,6 +29,24 @@ async function redeemInvitesForGoogleSignIn(userId: string, email: string) {
     logError("lib/auth/signIn", error, { operation: "redeem-invite-cookie" });
   }
   await redeemEmailInvitesForUser({ userId, email });
+}
+
+/** Saves the sign-in time after the response. Best-effort: a failure is only logged and never affects the sign-in. */
+function scheduleLastLogin(userId: string | undefined): void {
+  if (!userId) return;
+  const lastLoginAt = new Date();
+  try {
+    after(async () => {
+      try {
+        const mongoClient = await client.connect();
+        await mongoClient.db().collection("users").updateOne({ _id: new ObjectId(userId) }, { $set: { lastLoginAt } });
+      } catch (error) {
+        logError("lib/auth/events", error, { operation: "save-last-login" });
+      }
+    });
+  } catch (error) {
+    logError("lib/auth/events", error, { operation: "schedule-last-login" });
+  }
 }
 
 /** Thrown only after a correct password for an unverified account; the client reads `code`. */
@@ -204,6 +224,12 @@ export const authOptions = {
         session.user.emailVerified = token.emailVerified ?? true;
       }
       return session;
+    },
+  },
+  events: {
+    // Runs once per successful sign-in, for both providers; user.id is the Mongo id by then.
+    signIn({ user }: any) {
+      scheduleLastLogin(user?.id);
     },
   },
 };

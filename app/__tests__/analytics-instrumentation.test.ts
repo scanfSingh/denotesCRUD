@@ -15,6 +15,7 @@ jest.mock("@/lib/email", () => ({
   sendFriendRequestEmail: jest.fn(),
   sendTaskAssignedEmail: jest.fn(),
   sendVerificationEmail: jest.fn().mockResolvedValue(true),
+  sendAccountExistsEmail: jest.fn().mockResolvedValue(true),
 }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "hashed" } }));
@@ -57,11 +58,7 @@ beforeEach(() => {
 describe("analytics instrumentation", () => {
   it("registerUser tracks signup with the new user id and keeps its response", async () => {
     const res = await registerUser(form());
-    expect(res).toEqual({
-      success: true,
-      needsVerification: true,
-      message: "Please check your email to verify your account before logging in.",
-    });
+    expect(res).toEqual({ success: true, emailSent: true });
     expect(trackEvent).toHaveBeenCalledTimes(1);
     expect(trackEvent).toHaveBeenCalledWith(fake.data.users[0]._id.toString(), "signup");
   });
@@ -69,6 +66,7 @@ describe("analytics instrumentation", () => {
   it.each([
     ["lib/auth.ts", 'void trackEvent(user.id, "signup")'],
     ["app/api/job-ready/cv/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
+    ["app/api/interview/start/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
     ["app/report-card-actions.ts", 'void trackEvent(userId, "report_card_shared")'],
     ["app/daily-practice-actions.ts", 'void trackEvent(userId, "daily_practice_answered")'],
     ["app/actions.ts", 'void trackEvent(inserted?.insertedId?.toString(), "signup")'],
@@ -78,8 +76,8 @@ describe("analytics instrumentation", () => {
     expect(src).not.toMatch(/await trackEvent/);
   });
 
-  it("interview code is not instrumented", () => {
-    for (const f of ["lib/interview/generator.ts", "app/interview-actions.ts", "app/api/interview/start/route.ts", "lib/interview/store.ts"]) {
+  it("the other interview code is not instrumented", () => {
+    for (const f of ["lib/interview/generator.ts", "app/interview-actions.ts", "lib/interview/store.ts"]) {
       expect(read(f)).not.toContain("trackEvent");
     }
   });

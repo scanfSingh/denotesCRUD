@@ -13,6 +13,10 @@ export default function FunnelSection({ funnel }: { funnel: FunnelView }) {
       </h2>
       {!funnel.enabled ? (
         <p className="mt-2 text-sm text-slate-300">Analytics is off</p>
+      ) : funnel.failed ? (
+        <p className="mt-2 rounded-lg border border-red-400 bg-red-950 px-3 py-2 text-sm text-red-300">
+          Couldn&apos;t load the growth funnel. Reload the page to try again.
+        </p>
       ) : (
         <>
           <p className="mt-2 text-xs text-slate-300">

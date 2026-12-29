@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { useHomeData } from "../useHomeData";
+import { READINESS_TIMEOUT_MS, useHomeData } from "../useHomeData";
 
 jest.mock("@/app/actions", () => ({
   getTopics: jest.fn().mockResolvedValue([]),
@@ -77,5 +77,57 @@ describe("useHomeData readiness source", () => {
     await waitFor(() => expect(result.current.readiness.status).toBe("error"));
     act(() => result.current.readiness.reload());
     await waitFor(() => expect(result.current.readiness.status).toBe("ready"));
+  });
+});
+
+describe("AC-2.4 readiness reload without an answer", () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  const advance = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+  async function loaded() {
+    const hook = renderHook(() => useHomeData({ enabled: { ...enabled, readiness: true } }));
+    await advance(0);
+    expect(hook.result.current.readiness.status).toBe("ready");
+    return hook;
+  }
+
+  it("is an error after 15 seconds, not before, and a late answer still lands", async () => {
+    const { result } = await loaded();
+    let answer!: (v: unknown) => void;
+    jr.getReadinessSummary.mockReturnValue(new Promise((r) => (answer = r)));
+    act(() => result.current.readiness.reload());
+    await advance(READINESS_TIMEOUT_MS - 100);
+    expect(result.current.readiness.status).toBe("loading");
+    await advance(100);
+    expect(result.current.readiness.status).toBe("error");
+    expect(result.current.jobReady.status).toBe("ready");
+    const late = { ...readiness, coveredCount: 2 };
+    await act(async () => answer(late));
+    expect(result.current.readiness).toMatchObject({ status: "ready", data: late });
+  });
+
+  it("the time limit of an answered or repeated request does not touch the next one", async () => {
+    const { result } = await loaded();
+    jr.getReadinessSummary.mockRejectedValueOnce(new Error("x"));
+    act(() => result.current.readiness.reload());
+    await advance(0);
+    expect(result.current.readiness.status).toBe("error");
+    await advance(10_000);
+    jr.getReadinessSummary.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.readiness.reload());
+    await advance(10_000);
+    expect(result.current.readiness.status).toBe("loading");
+    expect(jr.getReadinessSummary).toHaveBeenCalledTimes(2);
+  });
+
+  it("other sections have no time limit", async () => {
+    const { result } = await loaded();
+    jr.getJobReadyState.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.jobReady.reload());
+    await advance(READINESS_TIMEOUT_MS * 2);
+    expect(result.current.jobReady.status).toBe("loading");
   });
 });

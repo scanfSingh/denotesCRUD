@@ -12,6 +12,7 @@ jest.mock("@/lib/email", () => ({
   sendFriendRequestEmail: jest.fn(),
   sendTaskAssignedEmail: jest.fn(),
   sendVerificationEmail: (...a: unknown[]) => mockSendMail(...a),
+  sendAccountExistsEmail: (...a: unknown[]) => mockSendMail(...a),
 }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
 jest.mock("@/lib/analytics/events", () => ({ trackEvent: jest.fn() }));
@@ -76,11 +77,7 @@ describe("signup address", () => {
     ["user@उदाहरण.भारत", "user@उदाहरण.भारत"],
   ])("looks up, stores and mails the parsed address for %j", async (entered, parsed) => {
     const res = await registerUser(form({ email: entered, name: "" }));
-    expect(res).toEqual({
-      success: true,
-      needsVerification: true,
-      message: "Please check your email to verify your account before logging in.",
-    });
+    expect(res).toEqual({ success: true, emailSent: true });
     expect(mockFindOne).toHaveBeenCalledWith({ email: parsed });
     expect(mockInsertOne.mock.calls[0][0]).toMatchObject({ email: parsed, name: parsed });
     expect(mockSendMail).toHaveBeenCalledWith(parsed, parsed, expect.stringMatching(/^[0-9a-f]{64}$/));

@@ -1,9 +1,10 @@
 /**
  * Growth funnel for the admin overview. Each step counts distinct users whose
  * first event for that step falls inside the window. Interview steps are derived
- * from `interviewSessions` at read time, so interview code writes no events.
+ * from `interviewSessions` at read time, so they need no events of their own.
  */
 import client from "@/lib/mongodb";
+import { logError } from "@/lib/logger";
 import { ANALYTICS_COLLECTION, isAnalyticsEnabled } from "./events";
 
 export const FUNNEL_WINDOWS = [7, 30] as const;
@@ -29,6 +30,8 @@ export interface FunnelWindow {
 export interface FunnelView {
   enabled: boolean;
   windows: FunnelWindow[];
+  /** Set when a read failed; `windows` is then empty. */
+  failed?: true;
 }
 
 /** First-occurrence dates per step (one entry per user). */
@@ -75,8 +78,9 @@ export function buildFunnel(input: FunnelInput, now: Date): FunnelView {
 }
 
 export const DISABLED_FUNNEL: FunnelView = { enabled: false, windows: [] };
+export const FAILED_FUNNEL: FunnelView = { enabled: true, windows: [], failed: true };
 
-/** Never throws: Mongo failures yield an all-zero funnel. */
+/** Never throws: when any read fails it is logged and the funnel is marked as failed. */
 export async function loadFunnel(now: Date = new Date()): Promise<FunnelView> {
   if (!isAnalyticsEnabled()) return DISABLED_FUNNEL;
   const maxDays = Math.max(...FUNNEL_WINDOWS);
@@ -127,7 +131,8 @@ export async function loadFunnel(now: Date = new Date()): Promise<FunnelView> {
       },
       now
     );
-  } catch {
-    return buildFunnel({ signup: [], cv_uploaded: [], interview_started: [], interview_completed: [] }, now);
+  } catch (error) {
+    logError("lib/analytics/funnel", error, { operation: "loadFunnel" });
+    return FAILED_FUNNEL;
   }
 }
