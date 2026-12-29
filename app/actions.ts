@@ -8,9 +8,10 @@ import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
 import crypto from "crypto";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
 import { parseSingleEmail } from "@/lib/security/emailAddress";
-import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail } from "@/lib/email";
+import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail, sendAccountExistsEmail } from "@/lib/email";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { collectSubtree, idForms } from "@/lib/topics/cascade";
@@ -130,8 +131,30 @@ async function withinMailLimits(kind: "signup" | "resend" | "reset", email: stri
   return emailLimit.allowed;
 }
 
+const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please try again.";
+
+export type RegisterResult = { success: true; emailSent: boolean } | { success: false; error: string };
+
+function newVerification() {
+  return {
+    verificationToken: crypto.randomBytes(32).toString("hex"),
+    verificationTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+  };
+}
+
+/** True only when the mail helper reports that the message was accepted. Never throws. */
+async function signupEmailSent(send: Promise<boolean>): Promise<boolean> {
+  try {
+    return (await send) === true;
+  } catch (error) {
+    logError("action/registerUser", error, { operation: "send" });
+    return false;
+  }
+}
+
 // REGISTER - Register a new user. The address and limits are checked before any database work.
-export async function registerUser(formData: FormData) {
+// Every accepted request does one hash and one send, and the result says only whether the send succeeded.
+export async function registerUser(formData: FormData): Promise<RegisterResult> {
   try {
     const emailField = formData.get("email");
     const password = formData.get("password");
@@ -146,6 +169,8 @@ export async function registerUser(formData: FormData) {
     if (!email) return { success: false, error: INVALID_EMAIL };
     if (!(await withinMailLimits("signup", email))) return { success: false, error: RESEND_RATE_LIMITED };
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const mongoClient = await client.connect();
     const db = mongoClient.db();
     const usersCollection = db.collection("users");
@@ -155,121 +180,82 @@ export async function registerUser(formData: FormData) {
     const pendingInviteHash =
       typeof inviteField === "string" && inviteField ? await resolveUsableInviteHash(db, inviteField) : null;
 
-    // Check if user already exists
-    const existingUser = await usersCollection.findOne({ email });
-    if (existingUser) {
-      // If user exists but is not verified, allow resending verification
-      if (!existingUser.emailVerified) {
-        // Generate new verification token
-        const verificationToken = crypto.randomBytes(32).toString("hex");
-        const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-        
-        await usersCollection.updateOne(
-          { _id: existingUser._id },
-          {
-            $set: {
-              verificationToken,
-              verificationTokenExpiry,
-              ...(pendingInviteHash ? { pendingInviteHash } : {}),
-            },
-          }
-        );
-        
-        // Send verification email
-        await sendVerificationEmail(
+    const verification = newVerification();
+    const pendingFields = { ...verification, ...(pendingInviteHash ? { pendingInviteHash } : {}) };
+
+    let existingUser = await usersCollection.findOne({ email });
+    if (!existingUser) {
+      const displayName = clampName(name) || email;
+      try {
+        const inserted = await usersCollection.insertOne({
           email,
-          existingUser.name || email,
-          verificationToken
-        );
-        
-        return { 
-          success: true, 
-          needsVerification: true,
-          message: "A new verification email has been sent. Please check your inbox." 
-        };
+          password: hashedPassword,
+          name: displayName,
+          emailVerified: false,
+          createdAt: new Date(),
+          ...pendingFields,
+        });
+        void trackEvent(inserted?.insertedId?.toString(), "signup");
+      } catch (error) {
+        if ((error as { code?: number } | null)?.code !== 11000) throw error;
+        // Another request stored this address in the meantime: continue with that account.
+        existingUser = await usersCollection.findOne({ email });
+        if (!existingUser) throw new Error("Account not found after a duplicate key error");
       }
-      return { success: false, error: "User already exists" };
+      if (!existingUser) {
+        const emailSent = await signupEmailSent(sendVerificationEmail(email, displayName, verification.verificationToken));
+        return { success: true, emailSent };
+      }
     }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
-    
-    // Generate verification token
-    const verificationToken = crypto.randomBytes(32).toString("hex");
-    const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+    if (existingUser.emailVerified) {
+      return { success: true, emailSent: await signupEmailSent(sendAccountExistsEmail(email)) };
+    }
 
-    const newUser = {
-      email,
-      password: hashedPassword,
-      name: clampName(name) || email,
-      emailVerified: false,
-      verificationToken,
-      verificationTokenExpiry,
-      createdAt: new Date(),
-      ...(pendingInviteHash ? { pendingInviteHash } : {}),
-    };
-
-    const inserted = await usersCollection.insertOne(newUser);
-    void trackEvent(inserted?.insertedId?.toString(), "signup");
-    
-    // Send verification email
-    await sendVerificationEmail(
-      email,
-      clampName(name) || email,
-      verificationToken
+    // Not confirmed yet: a new link.
+    await usersCollection.updateOne({ _id: existingUser._id }, { $set: pendingFields });
+    const emailSent = await signupEmailSent(
+      sendVerificationEmail(email, existingUser.name || email, verification.verificationToken)
     );
-    
-    return { 
-      success: true, 
-      needsVerification: true,
-      message: "Please check your email to verify your account before logging in." 
-    };
+    return { success: true, emailSent };
   } catch (error) {
     logError("action/registerUser", error);
-    return { success: false, error: "Failed to register user" };
+    return { success: false, error: SIGNUP_FAILED };
   }
 }
 
-// Resend verification email. Enumeration-safe: the same generic result for unknown, verified and unverified
-// addresses; rate limited per IP and per email (hashed counters) before the users collection is touched.
-const RESEND_GENERIC_MESSAGE = "If an account exists and is unverified, a verification email has been sent.";
+// Resend verification email. Rate limited per IP and per email (hashed counters) before anything is scheduled.
+// The reply is the same for every accepted request and does not wait for the send.
+const RESEND_ACCEPTED =
+  "Request received. We send a new link only if this address is waiting to be confirmed. If nothing arrives in a few minutes, check spam or try again later.";
 
-export async function resendVerificationEmail(email: string) {
+export type ResendResult = { success: true; message: string } | { success: false; error: string };
+
+export async function resendVerificationEmail(email: string): Promise<ResendResult> {
   try {
     const normalized = parseSingleEmail(email);
     if (!normalized) return { success: false, error: INVALID_EMAIL };
     if (!(await withinMailLimits("resend", normalized))) return { success: false, error: RESEND_RATE_LIMITED };
 
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const usersCollection = db.collection("users");
+    after(async () => {
+      try {
+        const mongoClient = await client.connect();
+        const usersCollection = mongoClient.db().collection("users");
+        const user = await usersCollection.findOne({ email: normalized });
+        if (!user || user.emailVerified === true) return;
 
-    const user = await usersCollection.findOne({ email: normalized });
-
-    if (!user || user.emailVerified === true) {
-      return { success: true, message: RESEND_GENERIC_MESSAGE };
-    }
-
-    // Generate new verification token
-    const verificationToken = crypto.randomBytes(32).toString("hex");
-    const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-
-    await usersCollection.updateOne(
-      { _id: user._id },
-      {
-        $set: {
-          verificationToken,
-          verificationTokenExpiry,
-        },
+        const verification = newVerification();
+        await usersCollection.updateOne({ _id: user._id }, { $set: verification });
+        await sendVerificationEmail(normalized, user.name || normalized, verification.verificationToken);
+      } catch (error) {
+        logError("action/resendVerificationEmail", error, { operation: "after-reply" });
       }
-    );
+    });
 
-    await sendVerificationEmail(normalized, user.name || normalized, verificationToken);
-
-    return { success: true, message: RESEND_GENERIC_MESSAGE };
+    return { success: true, message: RESEND_ACCEPTED };
   } catch (error) {
     logError("action/resendVerificationEmail", error);
-    return { success: false, error: "Failed to send verification email" };
+    return { success: false, error: "Something went wrong. Please try again." };
   }
 }
 

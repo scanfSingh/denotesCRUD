@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn(), refresh: jest.fn(), replace: jest.fn() }),
@@ -27,7 +27,7 @@ function submit() {
 
 beforeEach(() => jest.clearAllMocks());
 
-it("shows the verify message and resend button for email_not_verified", async () => {
+it("AC-3.12 shows the verify message and resend button for email_not_verified", async () => {
   mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "email_not_verified" });
   mockResend.mockResolvedValue({ success: true, message: "GENERIC-MSG" });
   render(<LoginPage />);
@@ -44,4 +44,63 @@ it("shows the generic error and no resend button for other failures", async () =
   submit();
   expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+});
+
+describe("resend from the sign-in error", () => {
+  const ACCEPTED =
+    "Request received. We send a new link only if this address is waiting to be confirmed. If nothing arrives in a few minutes, check spam or try again later.";
+  const resendButton = () => screen.getByRole("button", { name: "Resend verification email" });
+
+  async function showOffer() {
+    mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "email_not_verified" });
+    render(<LoginPage />);
+    submit();
+    await screen.findByText("Please verify your email first");
+  }
+  const clickResend = () =>
+    act(async () => {
+      fireEvent.click(resendButton());
+    });
+
+  it("AC-3.9 replaces the error with the accepted text, which does not pulse", async () => {
+    let finish!: (v: unknown) => void;
+    mockResend.mockReturnValue(new Promise((r) => (finish = r)));
+    await showOffer();
+    await clickResend();
+    expect(screen.getByRole("button", { name: "Sending..." })).toBeDisabled();
+    await act(async () => finish({ success: true, message: ACCEPTED }));
+    const box = screen.getByRole("status");
+    expect(box).toHaveTextContent(ACCEPTED);
+    expect(box.className).not.toContain("animate-pulse");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it.each([
+    [
+      "AC-3.8 limited",
+      () => mockResend.mockResolvedValue({ success: false, error: "Too many requests. Please try again later." }),
+      "Too many requests. Please try again later.",
+    ],
+    [
+      "AC-3.7 rejected",
+      () => mockResend.mockRejectedValue(new Error("offline")),
+      "Couldn't reach the server. Check your connection and try again.",
+    ],
+  ])("%s: shows the text and keeps the button", async (_name, arrange, text) => {
+    arrange();
+    await showOffer();
+    await clickResend();
+    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(resendButton()).toBeEnabled();
+  });
+
+  it("is not offered with a later wrong-details error, or after switching forms", async () => {
+    await showOffer();
+    mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "credentials" });
+    submit();
+    expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "create a new account" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 });

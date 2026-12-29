@@ -54,7 +54,7 @@ beforeEach(() => {
   mockSignIn.mockResolvedValue({ error: null });
   mockRedeem.mockResolvedValue({ success: true, outcome: "sent" });
   mockStash.mockResolvedValue({ success: true });
-  mockRegister.mockResolvedValue({ success: true, needsVerification: true, message: "ok" });
+  mockRegister.mockResolvedValue({ success: true, emailSent: true });
 });
 
 describe("banner", () => {

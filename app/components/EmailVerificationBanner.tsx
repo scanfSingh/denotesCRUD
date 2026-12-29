@@ -31,12 +31,12 @@ export default function EmailVerificationBanner() {
     try {
       const result = await resendVerificationEmail(user.email);
       if (result.success) {
-        setMessage({ type: "success", text: "Verification email sent! Check your inbox." });
+        setMessage({ type: "success", text: result.message });
       } else {
-        setMessage({ type: "error", text: result.error || "Failed to send verification email." });
+        setMessage({ type: "error", text: result.error || "Something went wrong. Please try again." });
       }
     } catch {
-      setMessage({ type: "error", text: "Something went wrong. Please try again." });
+      setMessage({ type: "error", text: "Couldn't reach the server. Check your connection and try again." });
     } finally {
       setResending(false);
     }
@@ -66,12 +66,6 @@ export default function EmailVerificationBanner() {
           </div>
           
           <div className="flex items-center gap-3">
-            {message && (
-              <span className={`text-sm ${message.type === "success" ? "text-green-100" : "text-red-100"}`}>
-                {message.text}
-              </span>
-            )}
-            
             <button
               onClick={handleResend}
               disabled={resending}
@@ -105,6 +99,19 @@ export default function EmailVerificationBanner() {
               </svg>
             </button>
           </div>
+        </div>
+
+        {/* Always present, so the result is announced. */}
+        <div role="status">
+          {message && (
+            <p
+              className={`mt-3 bg-white rounded-lg px-3 py-2 text-sm ${
+                message.type === "success" ? "text-gray-900" : "text-red-700"
+              }`}
+            >
+              {message.text}
+            </p>
+          )}
         </div>
       </div>
     </div>

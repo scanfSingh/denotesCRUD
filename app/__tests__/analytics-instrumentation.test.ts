@@ -15,6 +15,7 @@ jest.mock("@/lib/email", () => ({
   sendFriendRequestEmail: jest.fn(),
   sendTaskAssignedEmail: jest.fn(),
   sendVerificationEmail: jest.fn().mockResolvedValue(true),
+  sendAccountExistsEmail: jest.fn().mockResolvedValue(true),
 }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "hashed" } }));
@@ -57,11 +58,7 @@ beforeEach(() => {
 describe("analytics instrumentation", () => {
   it("registerUser tracks signup with the new user id and keeps its response", async () => {
     const res = await registerUser(form());
-    expect(res).toEqual({
-      success: true,
-      needsVerification: true,
-      message: "Please check your email to verify your account before logging in.",
-    });
+    expect(res).toEqual({ success: true, emailSent: true });
     expect(trackEvent).toHaveBeenCalledTimes(1);
     expect(trackEvent).toHaveBeenCalledWith(fake.data.users[0]._id.toString(), "signup");
   });

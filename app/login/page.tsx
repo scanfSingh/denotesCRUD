@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -10,10 +10,19 @@ import { featureFlags } from "@/lib/featureFlags";
 import { RETURN_PARAM, safeReturnPath } from "@/lib/security/returnPath";
 import Navigation from "../components/Navigation";
 import AuthLoader from "../components/AuthLoader";
+import InboxScreen, {
+  MessageBox,
+  OUTLINE_BUTTON,
+  PRIMARY_BUTTON,
+  RESEND_FAILED,
+  Spinner,
+  UNREACHABLE,
+} from "./InboxScreen";
 
 // Mirrors INVITE_TOKEN_RE in lib/invites/token.ts (that module is server-only: it uses node crypto).
 const INVITE_PARAM_RE = /^[A-Za-z0-9_-]{43}$/;
 
+const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please try again.";
 const EMPTY_FORM = { email: "", password: "", name: "" };
 
 type Mode = "signin" | "signup";
@@ -40,7 +49,37 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showResendVerification, setShowResendVerification] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+  // Set after an accepted sign-up: the inbox screen then replaces the form.
+  const [inbox, setInbox] = useState<{ email: string; emailSent: boolean } | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const focusNextRef = useRef<{ field: "email" | "password"; select?: boolean } | null>(null);
+  // Goes up when a request starts and when the form changes, so late replies can be ignored.
+  const attemptRef = useRef(0);
   const submitting = loading || googleLoading;
+
+  useEffect(() => {
+    attemptRef.current++;
+  }, [mode]);
+
+  // Moves focus once the field is on the page with its error text.
+  useEffect(() => {
+    const next = focusNextRef.current;
+    if (!next) return;
+    focusNextRef.current = null;
+    const input = next.field === "email" ? emailRef.current : passwordRef.current;
+    input?.focus();
+    if (next.select) input?.select();
+  });
+
+  // Back from Google can restore this page as it was left, with every button disabled.
+  useEffect(() => {
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) setGoogleLoading(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   // Lets the page hold off its signed-in redirect while a submit is in flight.
   useEffect(() => {
@@ -59,6 +98,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     setError(null);
     setSuccess(null);
     setShowResendVerification(false);
+    setResendLoading(false);
+    setLoading(false);
+    setInbox(null);
   };
 
   // A followed link changed the mode in the URL: show that form.
@@ -100,6 +142,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
     setError(null);
+    setShowResendVerification(false);
     try {
       if (invite) {
         // Best-effort: sign-in must proceed even if the invite cookie cannot be set.
@@ -150,6 +193,8 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     }
 
     setValidationErrors(errors);
+    if (errors.email) focusNextRef.current = { field: "email" };
+    else if (errors.password) focusNextRef.current = { field: "password" };
     return Object.keys(errors).length === 0;
   };
 
@@ -157,6 +202,10 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    setShowResendVerification(false);
+    setResendLoading(false);
+    const attempt = ++attemptRef.current;
 
     if (!validateForm()) {
       return;
@@ -170,10 +219,14 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         email: formData.email,
         password: formData.password,
         redirect: false,
-      });
+      }).catch(() => undefined);
 
-      if (result?.error) {
-        if (result.code === "email_not_verified") {
+      // No result means the server was not reached.
+      if (!result || result.error) {
+        if (attempt !== attemptRef.current) return;
+        if (!result) {
+          setError(UNREACHABLE);
+        } else if (result.code === "email_not_verified") {
           setError("Please verify your email first");
           setShowResendVerification(true);
         } else {
@@ -199,22 +252,31 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
       formDataObj.append("name", formData.name);
       if (invite) formDataObj.append("invite", invite);
 
-      const result = await registerUser(formDataObj);
-      if (result.success) {
-        setError(null);
-        if (result.needsVerification) {
-          setSuccess(result.message || "Please check your email to verify your account before logging in.");
-        } else {
-          setSuccess("Registration successful! Please login with your credentials.");
-        }
-        setMode("signin");
-        replaceUrlMode("signin");
-        setFormData({ email: formData.email, password: "", name: "" });
-        setValidationErrors({});
+      const result = await registerUser(formDataObj).catch(() => null);
+      // The user left the form in the meantime.
+      if (attempt !== attemptRef.current) return;
+      if (result?.success) {
+        setInbox({ email: formData.email.trim(), emailSent: result.emailSent });
+        setFormData((prev) => ({ ...prev, password: "" }));
       } else {
-        setError(result.error || "Failed to register");
+        setError(result ? result.error || SIGNUP_FAILED : UNREACHABLE);
       }
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    const attempt = attemptRef.current;
+    setResendLoading(true);
+    const result = await resendVerificationEmail(formData.email).catch(() => null);
+    if (attempt !== attemptRef.current) return;
+    setResendLoading(false);
+    if (result?.success) {
+      setError(null);
+      setShowResendVerification(false);
+      setSuccess(result.message);
+    } else {
+      setError(result ? result.error || RESEND_FAILED : UNREACHABLE);
     }
   };
 
@@ -226,6 +288,25 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     }
   };
 
+  if (inbox) {
+    return (
+      <InboxScreen
+        email={inbox.email}
+        emailSent={inbox.emailSent}
+        onUseDifferentEmail={() => {
+          setInbox(null);
+          focusNextRef.current = { field: "email", select: true };
+        }}
+        onSignIn={() => {
+          showForm("signin");
+          setFormData({ ...EMPTY_FORM, email: inbox.email });
+          replaceUrlMode("signin");
+          focusNextRef.current = { field: "password" };
+        }}
+      />
+    );
+  }
+
   return (
     <div className="max-w-md w-full space-y-8">
       <div>
@@ -236,12 +317,13 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
           {isLogin ? "Or " : "Already have an account? "}
           <button
             type="button"
+            disabled={submitting}
             onClick={() => {
               const next = isLogin ? "signup" : "signin";
               showForm(next);
               replaceUrlMode(next);
             }}
-            className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
+            className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isLogin ? "create a new account" : "sign in"}
           </button>
@@ -254,49 +336,15 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         </div>
       )}
 
-      {/* Success Toast */}
-      {success && (
-        <div className="rounded-lg bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 p-4 flex items-center gap-3 animate-pulse">
-          <div className="flex-shrink-0">
-            <svg className="h-5 w-5 text-green-500" viewBox="0 0 20 20" fill="currentColor">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-            </svg>
-          </div>
-          <div className="text-sm font-medium text-green-800 dark:text-green-200">
-            {success}
-          </div>
-        </div>
-      )}
+      {success && <MessageBox tone="success" role="status" text={success} />}
 
-      {/* Error Toast */}
       {error && (
-        <div className="rounded-lg bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex-shrink-0">
-              <svg className="h-5 w-5 text-red-500" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-              </svg>
-            </div>
-            <div className="text-sm font-medium text-red-800 dark:text-red-200">
-              {error}
-            </div>
-          </div>
+        <MessageBox tone="error" role="alert" text={error}>
           {showResendVerification && formData.email && (
             <div className="mt-3 flex justify-end">
               <button
                 type="button"
-                onClick={async () => {
-                  setResendLoading(true);
-                  const result = await resendVerificationEmail(formData.email);
-                  setResendLoading(false);
-                  if (result.success) {
-                    setError(null);
-                    setShowResendVerification(false);
-                    setSuccess(result.message || "If an account exists and is unverified, a verification email has been sent.");
-                  } else {
-                    setError(result.error || "Failed to send verification email");
-                  }
-                }}
+                onClick={handleResend}
                 disabled={resendLoading}
                 className="text-sm font-medium text-red-700 dark:text-red-300 hover:text-red-800 dark:hover:text-red-200 underline underline-offset-2 disabled:opacity-50"
               >
@@ -304,7 +352,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               </button>
             </div>
           )}
-        </div>
+        </MessageBox>
       )}
 
       <form className="mt-8 space-y-6" onSubmit={handleSubmit} noValidate>
@@ -337,6 +385,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               name="email"
               type="email"
               autoComplete="email"
+              ref={emailRef}
+              aria-invalid={Boolean(validationErrors.email)}
+              aria-describedby={validationErrors.email ? "email-error" : undefined}
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               className={`appearance-none relative block w-full px-4 py-3 border placeholder-gray-500 text-gray-900 dark:text-white bg-white dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all sm:text-sm ${
@@ -347,7 +398,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               placeholder="Enter your email"
             />
             {validationErrors.email && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
+              <p id="email-error" className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                 </svg>
@@ -366,6 +417,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               name="password"
               type="password"
               autoComplete={isLogin ? "current-password" : "new-password"}
+              ref={passwordRef}
+              aria-invalid={Boolean(validationErrors.password)}
+              aria-describedby={validationErrors.password ? "password-error" : isLogin ? undefined : "password-hint"}
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
               className={`appearance-none relative block w-full px-4 py-3 border placeholder-gray-500 text-gray-900 dark:text-white bg-white dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all sm:text-sm ${
@@ -376,7 +430,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               placeholder={isLogin ? "Enter your password" : "Create a strong password"}
             />
             {validationErrors.password && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
+              <p id="password-error" className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
                 </svg>
@@ -384,7 +438,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               </p>
             )}
             {!isLogin && !validationErrors.password && (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p id="password-hint" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 Must be at least 8 characters with one uppercase letter and one number
               </p>
             )}
@@ -407,15 +461,12 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         <div>
           <button
             type="submit"
-            disabled={loading}
-            className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl"
+            disabled={submitting}
+            className={PRIMARY_BUTTON}
           >
             {loading ? (
               <span className="flex items-center gap-2">
-                <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
+                <Spinner className="h-4 w-4" />
                 Please wait...
               </span>
             ) : isLogin ? (
@@ -443,14 +494,11 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            disabled={googleLoading}
-            className="w-full flex items-center justify-center gap-3 py-3 px-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
+            disabled={submitting}
+            className={OUTLINE_BUTTON}
           >
             {googleLoading ? (
-              <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-              </svg>
+              <Spinner className="h-5 w-5" />
             ) : (
               <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
