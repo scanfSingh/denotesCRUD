@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 
 /**
- * READ-ONLY report of shares that list the same topic more than once. It only
- * reads. To clear an entry, share any topic with that friend again from the app
- * (the merge rewrites the list without repeats). This sends the usual email.
+ * READ-ONLY report of shares that list the same topic more than once, and of
+ * (sharer, recipient) pairs that have more than one share record. It only reads.
+ * To clear a repeated topic id, share any topic with that friend again from the
+ * app (the merge rewrites the list without repeats). This sends the usual email.
+ * To combine repeated pairs, use `npm run topics:merge-share-records`.
  *
  * Reports, per sharer (ids only, never titles or names), each share with a
- * repeated topic id and how many times it appears.
+ * repeated topic id and how many times it appears, then each recipient with
+ * more than one share record and the record ids.
  *
  * Usage:
  *   npm run topics:duplicate-shares
@@ -48,6 +51,39 @@ function formatReport(report) {
   return lines.join("\n");
 }
 
+/** (sharer, recipient) pairs with more than one share record, grouped by sharer. */
+function findDuplicateShareRecords(shares) {
+  const pairs = new Map();
+  for (const share of shares) {
+    const sharedBy = String(share.sharedBy).toLowerCase();
+    const sharedWith = String(share.sharedWith).toLowerCase();
+    const key = `${sharedBy} ${sharedWith}`;
+    if (!pairs.has(key)) pairs.set(key, { sharedBy, sharedWith, shareIds: [] });
+    pairs.get(key).shareIds.push(String(share._id).toLowerCase());
+  }
+  const report = {};
+  for (const { sharedBy, sharedWith, shareIds } of pairs.values()) {
+    if (shareIds.length > 1) {
+      (report[sharedBy] ??= []).push({ sharedWith, shareIds: shareIds.sort() });
+    }
+  }
+  return report;
+}
+
+function formatRecordReport(report) {
+  const users = Object.keys(report).sort();
+  if (users.length === 0) return "No duplicate share records found.";
+  const lines = [];
+  for (const userId of users) {
+    lines.push(`user ${userId}`);
+    lines.push(`  duplicatePairs: ${report[userId].length}`);
+    report[userId].forEach(({ sharedWith, shareIds }) =>
+      lines.push(`    sharedWith ${sharedWith} shares ${shareIds.join(" ")}`)
+    );
+  }
+  return lines.join("\n");
+}
+
 async function main() {
   loadDotEnvLocal();
   const uri = process.env.MONGODB_URI;
@@ -72,15 +108,16 @@ async function main() {
     const shares = await client
       .db()
       .collection("sharedTopics")
-      .find(filter, { projection: { sharedBy: 1, topicIds: 1 } })
+      .find(filter, { projection: { sharedBy: 1, sharedWith: 1, topicIds: 1 } })
       .toArray();
     console.log(formatReport(findDuplicateShares(shares)));
+    console.log(formatRecordReport(findDuplicateShareRecords(shares)));
   } finally {
     await client.close();
   }
 }
 
-module.exports = { findDuplicateShares, formatReport };
+module.exports = { findDuplicateShares, formatReport, findDuplicateShareRecords, formatRecordReport };
 
 if (require.main === module) {
   main().catch((err) => {

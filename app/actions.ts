@@ -22,6 +22,7 @@ import {
   normalizeParentId,
 } from "@/lib/topics/parent";
 import { normalizeShareIds } from "@/lib/topics/shareIds";
+import { ensureShareIndexes } from "@/lib/topics/shareIndexes";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
@@ -1812,40 +1813,27 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
       sharedWithNames[user._id.toString()] = publicDisplayName(user);
     });
 
-    // Create or update shared topic record for each recipient
-    const sharePromises = recipientIds.map(async (recipientId) => {
-      // Check if there's an existing share from this user to this recipient
-      const existingShare = await sharedTopicsCollection.findOne({
-        sharedBy: new ObjectId(userId),
-        sharedWith: new ObjectId(recipientId),
-      });
+    await ensureShareIndexes(db);
 
-      if (existingShare) {
-        // Update existing share - add new topic IDs if not already present
-        const existingTopicIds = (existingShare.topicIds || []).map((id: ObjectId) => id.toString().toLowerCase());
-        const newTopicIds = Array.from(new Set([...existingTopicIds, ...uniqueTopicIds]));
-        
-        await sharedTopicsCollection.updateOne(
-          { _id: existingShare._id },
+    // One atomic upsert per recipient: the union happens in the database, so
+    // concurrent shares cannot drop each other's topics. $literal stops a name
+    // starting with "$" being read as a field path.
+    const sharePromises = recipientIds.map((recipientId) =>
+      sharedTopicsCollection.updateOne(
+        { sharedBy: new ObjectId(userId), sharedWith: new ObjectId(recipientId) },
+        [
           {
             $set: {
-              topicIds: newTopicIds.map((id) => new ObjectId(id)),
-              updatedAt: new Date(),
+              topicIds: { $setUnion: [{ $ifNull: ["$topicIds", []] }, uniqueTopicIds.map((id) => new ObjectId(id))] },
+              sharedByName: { $ifNull: ["$sharedByName", { $literal: sharedByName }] },
+              createdAt: { $ifNull: ["$createdAt", "$$NOW"] },
+              updatedAt: "$$NOW",
             },
-          }
-        );
-      } else {
-        // Create new share
-        await sharedTopicsCollection.insertOne({
-          sharedBy: new ObjectId(userId),
-          sharedByName,
-          sharedWith: new ObjectId(recipientId),
-          topicIds: uniqueTopicIds.map((id) => new ObjectId(id)),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        });
-      }
-    });
+          },
+        ],
+        { upsert: true }
+      )
+    );
 
     await Promise.all(sharePromises);
 
