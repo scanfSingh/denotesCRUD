@@ -16,13 +16,13 @@ Depends on nothing.
 
 ### Group B: interview page (owner: frontend-engineer)
 Depends on Group A.
-- [ ] B1 Use `remainingMs` and `receivedAt` for the row confirmation instead of `createdAt` (13a, R1-2a, R1-3)
-- [ ] B2 Add the Continue button to `PastInterviews.tsx`: countdown, pending state, messages, focus and layout. Depends on B1 (12, 12b, 12f to 12h, 13b, 13c, 15b to 15d, 17a)
-- [ ] B3 Add `openInterview`, the shared lock with Start, and the reset of what was left behind. Depends on B2 (12c, 12d, 12g, 12h, 13)
-- [ ] B4 Add the clock note, the description of the answer box, and the log's focus and jump. Depends on B3 (13, UX)
-- [ ] B5 Fetch a missing question after opening; loading text; `result.turns`; no open question after time ran out. Depends on B3 (13d, 14, 14c, 14e)
-- [ ] B6 Header text, typing dots, voice only for an open question, `canReplay`. Depends on B5 (14, UX)
-- [ ] B7 Update the existing page tests for the new row fields and the header text
+- [x] B1 Use `remainingMs` and `receivedAt` for the row confirmation instead of `createdAt` (13a, R1-2a, R1-3)
+- [x] B2 Add the Continue button to `PastInterviews.tsx`: countdown, pending state, messages, focus and layout. Depends on B1 (12, 12b, 12f to 12h, 13b, 13c, 15b to 15d, 17a)
+- [x] B3 Add `openInterview`, the shared lock with Start, and the reset of what was left behind. Depends on B2 (12c, 12d, 12g, 12h, 13)
+- [x] B4 Add the clock note, the description of the answer box, and the log's focus and jump. Depends on B3 (13, UX)
+- [x] B5 Fetch a missing question after opening; loading text; `result.turns`; no open question after time ran out. Depends on B3 (13d, 14, 14c, 14e)
+- [x] B6 Header text, typing dots, voice only for an open question, `canReplay`. Depends on B5 (14, UX)
+- [x] B7 Update the existing page tests for the new row fields and the header text
 
 ### After both groups
 - [ ] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`

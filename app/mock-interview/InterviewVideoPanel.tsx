@@ -13,6 +13,8 @@ interface Props {
   muted: boolean;
   onToggleMute: () => void;
   onReplay: () => void;
+  /** False while no question is open. */
+  canReplay: boolean;
   /** False when neither Kokoro nor speechSynthesis exists: voice controls are hidden. */
   voiceSupported: boolean;
 }
@@ -29,6 +31,7 @@ export default function InterviewVideoPanel({
   muted,
   onToggleMute,
   onReplay,
+  canReplay,
   voiceSupported,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -75,7 +78,7 @@ export default function InterviewVideoPanel({
                 <button type="button" aria-pressed={muted} onClick={onToggleMute} className={btn}>
                   Mute interviewer
                 </button>
-                <button type="button" onClick={onReplay} disabled={muted} className={btn}>
+                <button type="button" onClick={onReplay} disabled={muted || !canReplay} className={btn}>
                   Replay question
                 </button>
               </>

@@ -271,3 +271,10 @@ As in CLAUDE.md: `npx tsc --noEmit`, `npm test -- <files>`, `npm run build`. No 
 - **Rollback** needs no data change. A leftover `questionClaim` is ignored by the earlier version.
 - **Requests of one page wait for each other,** so "Opening..." can last as long as an AI request that is still running in the same page, such as a learning plan.
 - **The claim filter** (`$not` with `$gt` on a missing field, simultaneous claims) is confirmed against a real database in test.md.
+
+## Deviations
+Page:
+- `openInterview` also returns null, and changes nothing, when the page was left during "Opening...". Otherwise the row would read the list again for a page that is gone.
+- The end of `openInterview` and a reply with `turns` share one small helper, `showSavedTurns`. When time ran out during the request, it gets the answered turns only.
+- `sendAnswer` checks `busyRef` itself, so the effect and "Try again" need no check of their own.
+- The focus ring of the log is drawn inside (`ring-inset`), because the card around it cuts off anything outside.
