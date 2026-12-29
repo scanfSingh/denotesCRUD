@@ -30,8 +30,8 @@ Two engineers work at the same time on separate files (design.md, "Impacted File
 - [x] B12 `FunnelSection` failed state and "Not recorded" (AC-4.3, 4.4, 4.8)
 
 ### After both groups (owner: backend-engineer)
-- [ ] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`
-- [ ] C2 The browser check in test.md
+- [x] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`
+- [x] C2 The browser check in test.md
 
 ## Commits
 One per part, by the files in "Impacted Files" and their tests. The spec was committed first, on its own. Two sets of files serve two parts. Copy them to a folder outside the repo at the checkpoint, use the copy for the earlier commit and the final files for the later one:
