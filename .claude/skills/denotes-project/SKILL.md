@@ -25,6 +25,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run topics:parent-cycles` (read-only report of self-parented topics and parent loops)
 - `npm run topics:duplicate-shares` (read-only report of topic ids stored more than once in a share, and of sharer and recipient pairs with more than one share record)
 - `npm run topics:merge-share-records` (owner-run merge of repeated share records; dry run by default, writes only with `-- --apply`)
+- `npm run topics:untrimmed` (read-only report of topics whose title or description has leading or trailing whitespace)
 - `npm run friends:self` (read-only report of self friend requests and self friendships)
 - `npm run notes:oversize` (read-only report of notes with a field over the size limit or too large to edit)
 

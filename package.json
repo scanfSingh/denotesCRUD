@@ -8,6 +8,7 @@
     "start": "next start",
     "rag:ingest": "node scripts/ingest-rag-content.js",
     "topics:orphans": "node scripts/report-orphan-topics.js",
+    "topics:untrimmed": "node scripts/report-untrimmed-topics.js",
     "topics:self-links": "node scripts/report-topic-self-links.js",
     "topics:parent-cycles": "node scripts/report-topic-parent-cycles.js",
     "topics:duplicate-shares": "node scripts/report-duplicate-shares.js",

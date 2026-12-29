@@ -25,6 +25,7 @@ import { normalizeShareIds } from "@/lib/topics/shareIds";
 import { normalizeAssigneeId } from "@/lib/tasks/assignee";
 import { NOTE_TOO_LARGE, isNoteFieldTooLarge } from "@/lib/notes/limits";
 import { ensureShareIndexes } from "@/lib/topics/shareIndexes";
+import { canonicalDescription, canonicalSubjectId, canonicalTitle } from "@/lib/topics/fields";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
@@ -939,15 +940,19 @@ function topicFormInput(formData: FormData): TopicInput {
     return v === null ? undefined : (v as string);
   };
   const input: TopicInput = {
-    title: (formData.get("title") as string) ?? "",
-    description: sanitizeHtml(((formData.get("description") as string) || "").trim()),
+    title: canonicalTitle(formData.get("title")),
+    description: canonicalDescription(formData.get("description")),
   };
   const parent = str("parentTopicId");
   if (parent !== undefined) {
     input.parentTopicId = parent.trim() !== "" ? normalizeParentId(parent) : parent;
   }
   const subject = str("subjectId");
-  if (subject !== undefined) input.subjectId = subject;
+  if (subject !== undefined) {
+    // "" clears; a whitespace-only value is left out, so the subject stays as it is.
+    const canonical = canonicalSubjectId(subject);
+    if (subject === "" || canonical) input.subjectId = canonical;
+  }
   return input;
 }
 
@@ -998,8 +1003,8 @@ export async function createTopic(formData: FormData) {
     }
 
     const newTopic: any = {
-      title: title.trim(),
-      description: sanitizeHtml(description?.trim() || ""),
+      title: canonicalTitle(title),
+      description: canonicalDescription(description),
       linkedTopics: [],
       userId: new ObjectId(userId),
       createdAt: new Date(),
@@ -1010,8 +1015,9 @@ export async function createTopic(formData: FormData) {
       newTopic.parentTopicId = normalizeParentId(parentTopicId);
     }
 
-    if (subjectId && subjectId.trim() !== "") {
-      newTopic.subjectId = subjectId.trim();
+    const subject = canonicalSubjectId(subjectId);
+    if (subject) {
+      newTopic.subjectId = subject;
     }
 
     const result = await collection.insertOne(newTopic);
@@ -1171,8 +1177,8 @@ export async function updateTopic(topicId: string, formData: FormData) {
     }
 
     const updateData: any = {
-      title: title.trim(),
-      description: sanitizeHtml(description?.trim() || ""),
+      title: canonicalTitle(title),
+      description: canonicalDescription(description),
       updatedAt: new Date(),
     };
 
@@ -1214,8 +1220,9 @@ export async function updateTopic(topicId: string, formData: FormData) {
       updateData.parentTopicId = null;
     }
 
-    if (subjectId && subjectId.trim() !== "") {
-      updateData.subjectId = subjectId.trim();
+    const subject = canonicalSubjectId(subjectId);
+    if (subject) {
+      updateData.subjectId = subject;
     } else if (subjectId === "") {
       updateData.subjectId = null;
     }

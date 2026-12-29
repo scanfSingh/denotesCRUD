@@ -52,6 +52,92 @@ class TopicControllerTest extends ApiTestBase {
         verifyNoInteractions(repo);
     }
 
+    @Test void createTrimsTextAsJavaScriptDoes() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(A);
+        mvc.perform(auth(post("/api/v1/topics")).content(
+                        "{\"title\":\"\\u00a0\\u3000Go\\ufeff\",\"description\":\"\\u202f<p>a</p>\\u00a0\\n\"}"))
+                .andExpect(status().isCreated());
+        verify(repo).insert(U, "Go", "<p>a</p>", null, null);
+    }
+
+    @Test void createNbspOnlyTitle400() throws Exception {
+        mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"\\u00a0\\u2007\\ufeff\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Title is required"));
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"\\u00a0\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Title is required"));
+        verifyNoInteractions(repo);
+    }
+
+    @Test void createKeepsTitlesThatJavaScriptDoesNotTrim() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(A);
+        for (char c : new char[] {0x1C, 0x01, 0x85, 0x200B}) {
+            clearInvocations(repo);
+            String escaped = String.format("\\u%04x", (int) c);
+            mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"" + escaped + "\"}"))
+                    .andExpect(status().isCreated());
+            verify(repo).insert(U, String.valueOf(c), "", null, null);
+        }
+    }
+
+    @Test @SuppressWarnings("unchecked") void updateTrimsTitleAndDescription() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        mvc.perform(auth(put("/api/v1/topics/" + TID)).content(
+                        "{\"title\":\"\\u00a0Go\\u00a0\",\"description\":\"\\u3000d\\ufeff\"}"))
+                .andExpect(status().isNoContent());
+        ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
+        verify(repo).update(eq(U), eq(A), cap.capture());
+        assertEquals("Go", cap.getValue().get("title"));
+        assertEquals("d", cap.getValue().get("description"));
+    }
+
+    @Test void descriptionCapAppliesAfterTrimming() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(A);
+        String max = "a".repeat(TopicService.MAX_DESCRIPTION_BYTES);
+        mvc.perform(auth(post("/api/v1/topics"))
+                        .content("{\"title\":\"t\",\"description\":\"\\u00a0\\u3000" + max + "\\u00a0\"}"))
+                .andExpect(status().isCreated());
+        verify(repo).insert(U, "t", max, null, null);
+        clearInvocations(repo);
+        mvc.perform(auth(post("/api/v1/topics"))
+                        .content("{\"title\":\"t\",\"description\":\"\\u00a0" + max + "a\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Description is too large"));
+        verifyNoInteractions(repo);
+    }
+
+    @Test void createSubjectUsesJavaScriptTrim() throws Exception {
+        when(repo.insert(any(), any(), any(), any(), any())).thenReturn(A);
+        Map<String, String> cases = new java.util.LinkedHashMap<>();
+        cases.put("\\u00a0", null);
+        cases.put("", null);
+        cases.put("\\u3000s1\\u00a0", "s1");
+        cases.put("\\u001c", "\u001c");
+        for (Map.Entry<String, String> c : cases.entrySet()) {
+            clearInvocations(repo);
+            mvc.perform(auth(post("/api/v1/topics")).content("{\"title\":\"t\",\"subjectId\":\"" + c.getKey() + "\"}"))
+                    .andExpect(status().isCreated());
+            verify(repo).insert(U, "t", "", null, c.getValue());
+        }
+    }
+
+    @Test @SuppressWarnings("unchecked") void updateSubjectUsesJavaScriptTrim() throws Exception {
+        when(repo.update(any(), any(), any())).thenReturn(true);
+        assertParentNotWritten(put("/api/v1/topics/" + TID), "{\"title\":\"t\",\"subjectId\":\" \\u00a0 \"}");
+
+        Map<String, String> cases = new java.util.LinkedHashMap<>();
+        cases.put("", null);
+        cases.put("\\u3000s1\\u00a0", "s1");
+        cases.put("\\u001c", "\u001c");
+        for (Map.Entry<String, String> c : cases.entrySet()) {
+            clearInvocations(repo);
+            mvc.perform(auth(put("/api/v1/topics/" + TID)).content("{\"title\":\"t\",\"subjectId\":\"" + c.getKey() + "\"}"))
+                    .andExpect(status().isNoContent());
+            ArgumentCaptor<Map<String, Object>> cap = ArgumentCaptor.forClass(Map.class);
+            verify(repo).update(eq(U), eq(A), cap.capture());
+            org.junit.jupiter.api.Assertions.assertTrue(cap.getValue().containsKey("subjectId"));
+            assertEquals(c.getValue(), cap.getValue().get("subjectId"));
+        }
+    }
+
     @Test void malformedBody400WithoutDetail() throws Exception {
         mvc.perform(auth(post("/api/v1/topics")).content("{nope"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("Invalid request body"));
