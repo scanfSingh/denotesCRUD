@@ -128,7 +128,23 @@ describe("tasks area on", () => {
     expect(mockSendTaskEmail).not.toHaveBeenCalled();
   });
 
-  it("sends the assignee as the raw form string and the deadline as epoch ms", async () => {
+  it("sends the normalised assignee id on create and update, and omits it when blank", async () => {
+    const id = "507f1f77bcf86cd7994390ab";
+    const padded = ` \u00a0${id.toUpperCase()} `;
+    fetchMock.mockResolvedValue(resp(201, { id: "j1" }));
+    await createTask(form({ title: "t", assignedTo: padded }));
+    expect(sentBody().assignedTo).toBe(id);
+    await createTask(form({ title: "t", assignedTo: " \u00a0 " }));
+    expect(sentBody(1)).not.toHaveProperty("assignedTo");
+    fetchMock.mockResolvedValue(resp(200, {}));
+    await updateTask(TID, form({ title: "t", assignedTo: padded }));
+    expect(sentBody(2).assignedTo).toBe(id);
+    await updateTask(TID, form({ title: "t", assignedTo: "  " }));
+    expect(sentBody(3)).not.toHaveProperty("assignedTo");
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("sends the assignee id and the deadline as epoch ms", async () => {
     fetchMock.mockResolvedValue(resp(201, { id: "j1" }));
     await createTask(form({ title: "t", assignedTo: FRIEND, deadline: "2025-03-04T05:06:07Z" }));
     expect(sentBody()).toEqual({ title: "t", description: "", assignedTo: FRIEND, deadlineMs: Date.parse("2025-03-04T05:06:07Z") });

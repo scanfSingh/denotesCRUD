@@ -22,6 +22,7 @@ import {
   normalizeParentId,
 } from "@/lib/topics/parent";
 import { normalizeShareIds } from "@/lib/topics/shareIds";
+import { normalizeAssigneeId } from "@/lib/tasks/assignee";
 import { ensureShareIndexes } from "@/lib/topics/shareIndexes";
 import { logger, logError } from "@/lib/logger";
 import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
@@ -399,8 +400,8 @@ function taskFormInput(formData: FormData, forUpdate: boolean): TaskInput {
     description: ((formData.get("description") as string | null)?.trim() || ""),
   };
   if (forUpdate) input.completed = formData.get("completed") === "true";
-  const assignedToId = formData.get("assignedTo") as string;
-  if (assignedToId && assignedToId.trim() !== "") input.assignedTo = assignedToId;
+  const assignedToId = normalizeAssigneeId(formData.get("assignedTo"));
+  if (assignedToId) input.assignedTo = assignedToId;
   const deadlineStr = formData.get("deadline") as string;
   if (deadlineStr && deadlineStr.trim() !== "") {
     const ms = new Date(deadlineStr).getTime();
@@ -455,7 +456,7 @@ export async function createTask(formData: FormData) {
 
     const title = formData.get("title") as string;
     const description = formData.get("description") as string;
-    const assignedToId = formData.get("assignedTo") as string;
+    const assignedToId = normalizeAssigneeId(formData.get("assignedTo"));
     const deadlineStr = formData.get("deadline") as string;
 
     if (!title || title.trim() === "") {
@@ -469,7 +470,7 @@ export async function createTask(formData: FormData) {
     // Get assigned user info if assigned (only friends can be assigned)
     let assignedToName: string | undefined;
     let assignedToObjId: ObjectId | undefined;
-    if (assignedToId && assignedToId.trim() !== "") {
+    if (assignedToId) {
       // Verify the assigned user is a friend
       const friendRequestsCollection = db.collection("friendRequests");
       const friendship = await friendRequestsCollection.findOne({
@@ -519,7 +520,7 @@ export async function createTask(formData: FormData) {
     const result = await collection.insertOne(newTask);
 
     // Send email notification if task is assigned to someone else
-    if (assignedToObjId && assignedToId !== userId) {
+    if (assignedToObjId && assignedToId !== normalizeAssigneeId(userId)) {
       const assignedUser = await usersCollection.findOne({ _id: assignedToObjId });
       if (assignedUser?.email) {
         sendTaskAssignedEmail(
@@ -669,7 +670,7 @@ export async function updateTask(taskId: string, formData: FormData) {
     const title = formData.get("title") as string;
     const description = formData.get("description") as string;
     const completed = formData.get("completed") === "true";
-    const assignedToId = formData.get("assignedTo") as string;
+    const assignedToId = normalizeAssigneeId(formData.get("assignedTo"));
     const deadlineStr = formData.get("deadline") as string;
 
     if (!title || title.trim() === "") {
@@ -694,7 +695,7 @@ export async function updateTask(taskId: string, formData: FormData) {
     // Get assigned user info if assigned (only friends can be assigned)
     let assignedToName: string | undefined;
     let assignedToObjId: ObjectId | undefined;
-    if (assignedToId && assignedToId.trim() !== "") {
+    if (assignedToId) {
       // Verify the assigned user is a friend
       const friendRequestsCollection = db.collection("friendRequests");
       const friendship = await friendRequestsCollection.findOne({
@@ -759,8 +760,8 @@ export async function updateTask(taskId: string, formData: FormData) {
     }
 
     // Send email notification if task is newly assigned to someone (different from before)
-    const previousAssignee = task.assignedTo?.toString();
-    if (assignedToObjId && assignedToId !== userId && assignedToId !== previousAssignee) {
+    const previousAssignee = normalizeAssigneeId(task.assignedTo);
+    if (assignedToObjId && assignedToId !== normalizeAssigneeId(userId) && assignedToId !== previousAssignee) {
       const assignedUser = await usersCollection.findOne({ _id: assignedToObjId });
       const updater = await usersCollection.findOne({ _id: new ObjectId(userId) });
       const updaterName = updater ? publicDisplayName(updater) : "Someone";
