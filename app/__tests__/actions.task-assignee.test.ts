@@ -140,3 +140,91 @@ describe("blank and malformed assignee", () => {
     expect(mockSendTaskEmail).not.toHaveBeenCalled();
   });
 });
+
+// The caller is the assignee and somebody else created the task. No friendship exists with yourself.
+const assignedToMe = (assignedTo: unknown = new ObjectId(UID)) =>
+  tasks.findOne.mockResolvedValue({ _id: new ObjectId(TID), createdBy: new ObjectId(PAL), userId: new ObjectId(PAL), assignedTo, assignedToName: "Me" });
+
+describe("assignee who did not create the task", () => {
+  beforeEach(() => friendRequests.findOne.mockResolvedValue(null));
+
+  it.each(spellings(UID))("saves content with own id %j, without a friend check or email", async (sent) => {
+    assignedToMe();
+    const f = form(sent);
+    f.set("completed", "true");
+    f.set("deadline", "2025-03-04T05:06:07Z");
+    expect(await updateTask(TID, f)).toEqual({ success: true });
+    expect(updated().$set).toEqual({
+      title: "T",
+      description: "D",
+      completed: true,
+      deadline: new Date("2025-03-04T05:06:07Z"),
+      updatedAt: expect.any(Date),
+    });
+    expect(updated()).not.toHaveProperty("$unset");
+    expect(tasks.updateOne.mock.calls[0][0]).toEqual({ _id: new ObjectId(TID), assignedTo: new ObjectId(UID) });
+    expect(friendRequests.findOne).not.toHaveBeenCalled();
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("removes the deadline only, and filters on the assignment as stored", async () => {
+    assignedToMe(UID);
+    expect(await updateTask(TID, form(UID))).toEqual({ success: true });
+    expect(updated().$unset).toEqual({ deadline: "" });
+    expect(updated().$set).not.toHaveProperty("assignedTo");
+    expect(updated().$set).not.toHaveProperty("assignedToName");
+    expect(tasks.updateOne.mock.calls[0][0]).toEqual({ _id: new ObjectId(TID), assignedTo: UID });
+  });
+
+  it("reports Task not found when the assignment moved before the write", async () => {
+    assignedToMe();
+    tasks.updateOne.mockResolvedValue({ matchedCount: 0 });
+    expect(await updateTask(TID, form(UID))).toEqual({ success: false, error: "Task not found" });
+  });
+
+  it.each([PAL, OTHER, "", "  ", "nope"])("cannot change the assignee to %j", async (sent) => {
+    assignedToMe();
+    friendRequests.findOne.mockResolvedValue({ status: "accepted" });
+    expect(await updateTask(TID, form(sent))).toEqual({ success: false, error: "Only the task creator can change the assignee" });
+    expect(tasks.updateOne).not.toHaveBeenCalled();
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("still refuses a user who is neither creator nor assignee", async () => {
+    assignedToMe(new ObjectId(OTHER));
+    expect(await updateTask(TID, form(OTHER))).toEqual({ success: false, error: "You don't have permission to update this task" });
+    expect(tasks.updateOne).not.toHaveBeenCalled();
+  });
+});
+
+describe("creator keeping an assignee who is no longer a friend", () => {
+  beforeEach(() => friendRequests.findOne.mockResolvedValue(null));
+
+  it("keeps the assignment and sends no email", async () => {
+    stored(new ObjectId(PAL));
+    expect(await updateTask(TID, form(PAL))).toEqual({ success: true });
+    expectStoredId(updated().$set.assignedTo, PAL);
+    expect(updated().$set.assignedToName).toBe("Pal");
+    expect(friendRequests.findOne).not.toHaveBeenCalled();
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("keeps the id and stored name when the user record is gone", async () => {
+    stored(new ObjectId(PAL));
+    users.findOne.mockResolvedValue(null);
+    expect(await updateTask(TID, form(PAL))).toEqual({ success: true });
+    expectStoredId(updated().$set.assignedTo, PAL);
+    expect(updated().$set).not.toHaveProperty("assignedToName");
+    expect(updated().$unset).not.toHaveProperty("assignedTo");
+    expect(updated().$unset).not.toHaveProperty("assignedToName");
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("still needs a friendship for a new assignee, and can unassign", async () => {
+    stored(new ObjectId(PAL));
+    expect(await updateTask(TID, form(OTHER))).toEqual({ success: false, error: "You can only assign tasks to your friends" });
+    expect(tasks.updateOne).not.toHaveBeenCalled();
+    expect(await updateTask(TID, form(""))).toEqual({ success: true });
+    expect(updated().$unset).toMatchObject({ assignedTo: "", assignedToName: "" });
+  });
+});

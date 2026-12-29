@@ -87,7 +87,7 @@ public class MongoTaskRepository implements TaskRepository {
         updates.add(Updates.set("updatedAt", new Date()));
         if (assignedTo != null) {
             updates.add(Updates.set("assignedTo", assignedTo));
-            updates.add(Updates.set("assignedToName", assignedToName));
+            if (assignedToName != null) updates.add(Updates.set("assignedToName", assignedToName));
         }
         if (deadline != null) updates.add(Updates.set("deadline", deadline));
         // Updates.combine merges every unset into one $unset document.
@@ -97,6 +97,19 @@ public class MongoTaskRepository implements TaskRepository {
         }
         if (deadline == null) updates.add(Updates.unset("deadline"));
         return tasks().updateOne(and(eq("_id", id), participant(userId)), Updates.combine(updates))
+                .getMatchedCount() > 0;
+    }
+
+    @Override
+    public boolean updateAsAssignee(ObjectId userId, ObjectId id, String title, String description, boolean completed,
+                                    Date deadline) {
+        List<Bson> updates = new ArrayList<>();
+        updates.add(Updates.set("title", title));
+        updates.add(Updates.set("description", description));
+        updates.add(Updates.set("completed", completed));
+        updates.add(Updates.set("updatedAt", new Date()));
+        updates.add(deadline != null ? Updates.set("deadline", deadline) : Updates.unset("deadline"));
+        return tasks().updateOne(and(eq("_id", id), eq("assignedTo", userId)), Updates.combine(updates))
                 .getMatchedCount() > 0;
     }
 

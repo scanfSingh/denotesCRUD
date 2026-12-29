@@ -69,6 +69,7 @@ export interface Task {
   assignedToName?: string; // Name of the assigned user
   createdBy?: string; // User ID of the creator
   createdByName?: string; // Name of the creator
+  isCreator?: boolean; // Whether the current user created the task (set by getTasks)
   deadline?: Date; // Optional deadline for the task
   createdAt?: Date;
   updatedAt?: Date;
@@ -411,6 +412,7 @@ function taskFormInput(formData: FormData, forUpdate: boolean): TaskInput {
 }
 
 const TASK_FRIEND_ERROR = "You can only assign tasks to your friends";
+const TASK_CREATOR_ONLY_ERROR = "Only the task creator can change the assignee";
 
 // CREATE - Add a new task
 export async function createTask(formData: FormData) {
@@ -560,6 +562,7 @@ export async function getTasks(): Promise<Task[]> {
           ...t,
           assignedToName: t.assignedToName ? sanitizeStoredName(t.assignedToName) : t.assignedToName,
           createdByName: sanitizeStoredName(t.createdByName) || "Unknown",
+          isCreator: t.createdBy === userId,
         }));
       } catch (e) {
         if (!(e instanceof JavaApiNotSent)) logError("action/getTasks", e, { userId, step: "java-fallback" });
@@ -601,6 +604,8 @@ export async function getTasks(): Promise<Task[]> {
           assignedToName = assigned ? publicDisplayName(assigned) : undefined;
         }
 
+        const createdBy = task.createdBy?.toString() || task.userId?.toString();
+
         return {
           _id: task._id.toString(),
           title: task.title,
@@ -608,8 +613,9 @@ export async function getTasks(): Promise<Task[]> {
           completed: task.completed,
           assignedTo: task.assignedTo?.toString(),
           assignedToName: assignedToName ? sanitizeStoredName(assignedToName) : assignedToName,
-          createdBy: task.createdBy?.toString() || task.userId?.toString(),
+          createdBy,
           createdByName: sanitizeStoredName(createdByName) || "Unknown",
+          isCreator: createdBy === userId,
           deadline: task.deadline,
           createdAt: task.createdAt,
           updatedAt: task.updatedAt,
@@ -654,7 +660,9 @@ export async function updateTask(taskId: string, formData: FormData) {
           if (e instanceof JavaApiHttpError) {
             if (e.status === 404) return { success: false, error: "Task not found" };
             if (e.status === 409) return { success: false, error: "You don't have permission to update this task" };
-            if (e.status === 422) return { success: false, error: TASK_FRIEND_ERROR };
+            if (e.status === 422) {
+              return { success: false, error: e.message === TASK_CREATOR_ONLY_ERROR ? TASK_CREATOR_ONLY_ERROR : TASK_FRIEND_ERROR };
+            }
             if (e.status === 400 && e.message === "Title is required") return { success: false, error: "Title is required" };
           }
           throw e;
@@ -692,26 +700,40 @@ export async function updateTask(taskId: string, formData: FormData) {
       return { success: false, error: "You don't have permission to update this task" };
     }
 
-    // Get assigned user info if assigned (only friends can be assigned)
+    // Only the creator may change the assignment
+    const callerId = normalizeAssigneeId(userId);
+    const isCreator = [task.userId, task.createdBy].some((id) => normalizeAssigneeId(id) === callerId);
+    const previousAssignee = normalizeAssigneeId(task.assignedTo);
+    const unchanged = assignedToId === previousAssignee;
+    if (!isCreator && !unchanged) {
+      return { success: false, error: TASK_CREATOR_ONLY_ERROR };
+    }
+
+    // Get assigned user info if assigned (only friends can be newly assigned)
     let assignedToName: string | undefined;
     let assignedToObjId: ObjectId | undefined;
-    if (assignedToId) {
-      // Verify the assigned user is a friend
-      const friendRequestsCollection = db.collection("friendRequests");
-      const friendship = await friendRequestsCollection.findOne({
-        $or: [
-          { from: new ObjectId(userId), to: new ObjectId(assignedToId), status: "accepted" },
-          { to: new ObjectId(userId), from: new ObjectId(assignedToId), status: "accepted" },
-        ],
-      });
+    if (isCreator && assignedToId) {
+      if (!unchanged) {
+        // Verify the assigned user is a friend
+        const friendRequestsCollection = db.collection("friendRequests");
+        const friendship = await friendRequestsCollection.findOne({
+          $or: [
+            { from: new ObjectId(userId), to: new ObjectId(assignedToId), status: "accepted" },
+            { to: new ObjectId(userId), from: new ObjectId(assignedToId), status: "accepted" },
+          ],
+        });
 
-      if (!friendship) {
-        return { success: false, error: "You can only assign tasks to your friends" };
+        if (!friendship) {
+          return { success: false, error: TASK_FRIEND_ERROR };
+        }
       }
 
       const assignedUser = await usersCollection.findOne({ _id: new ObjectId(assignedToId) });
       if (assignedUser) {
         assignedToName = publicDisplayName(assignedUser);
+      }
+      // An unchanged assignee is kept even without a user record (the stored name stays)
+      if (assignedUser || unchanged) {
         assignedToObjId = new ObjectId(assignedToId);
       }
     }
@@ -731,7 +753,7 @@ export async function updateTask(taskId: string, formData: FormData) {
 
     if (assignedToObjId) {
       updateData.assignedTo = assignedToObjId;
-      updateData.assignedToName = assignedToName;
+      if (assignedToName) updateData.assignedToName = assignedToName;
     }
 
     if (deadline) {
@@ -740,8 +762,8 @@ export async function updateTask(taskId: string, formData: FormData) {
 
     const updateQuery: any = { $set: updateData };
     
-    // Remove assignment if empty
-    if (!assignedToObjId) {
+    // Remove assignment if empty (an assignee never writes the assignment)
+    if (isCreator && !assignedToObjId) {
       updateQuery.$unset = { assignedTo: "", assignedToName: "" };
     }
 
@@ -750,8 +772,9 @@ export async function updateTask(taskId: string, formData: FormData) {
       updateQuery.$unset = { ...updateQuery.$unset, deadline: "" };
     }
 
+    // An assignee's write only applies while the task is still assigned to them
     const result = await collection.updateOne(
-      { _id: new ObjectId(taskId) },
+      isCreator ? { _id: new ObjectId(taskId) } : { _id: new ObjectId(taskId), assignedTo: task.assignedTo },
       updateQuery
     );
 
@@ -760,8 +783,7 @@ export async function updateTask(taskId: string, formData: FormData) {
     }
 
     // Send email notification if task is newly assigned to someone (different from before)
-    const previousAssignee = normalizeAssigneeId(task.assignedTo);
-    if (assignedToObjId && assignedToId !== normalizeAssigneeId(userId) && assignedToId !== previousAssignee) {
+    if (assignedToObjId && assignedToId !== callerId && !unchanged) {
       const assignedUser = await usersCollection.findOne({ _id: assignedToObjId });
       const updater = await usersCollection.findOne({ _id: new ObjectId(userId) });
       const updaterName = updater ? publicDisplayName(updater) : "Someone";

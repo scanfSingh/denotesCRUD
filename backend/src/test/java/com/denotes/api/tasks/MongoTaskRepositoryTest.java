@@ -180,6 +180,36 @@ class MongoTaskRepositoryTest {
         assertFalse(repo.update(user, task, "t", "d", false, null, null, null));
     }
 
+    @Test void assigneeUpdateFiltersOnAssignmentAndNeverTouchesIt() {
+        when(coll.updateOne(any(Bson.class), any(Bson.class))).thenReturn(UpdateResult.acknowledged(1, 1L, null));
+        assertTrue(repo.updateAsAssignee(user, task, "t", "d", true, new Date(5)));
+        assertTrue(repo.updateAsAssignee(user, task, "t", "d", false, null));
+        ArgumentCaptor<Bson> f = ArgumentCaptor.forClass(Bson.class);
+        ArgumentCaptor<Bson> u = ArgumentCaptor.forClass(Bson.class);
+        verify(coll, times(2)).updateOne(f.capture(), u.capture());
+        assertEquals(task, idPart(f.getValue()).getObjectId("_id").getValue());
+        assertTrue(bson(f.getValue()).toJson().contains("\"assignedTo\": {\"$oid\": \"" + user.toHexString()));
+        assertFalse(bson(f.getValue()).toJson().contains("$or"));
+        BsonDocument with = bson(u.getAllValues().get(0));
+        assertEquals(java.util.Set.of("$set"), with.keySet());
+        assertEquals(java.util.Set.of("title", "description", "completed", "updatedAt", "deadline"),
+                with.getDocument("$set").keySet());
+        BsonDocument without = bson(u.getAllValues().get(1));
+        assertEquals(java.util.Set.of("title", "description", "completed", "updatedAt"), without.getDocument("$set").keySet());
+        assertEquals(java.util.Set.of("deadline"), without.getDocument("$unset").keySet());
+    }
+
+    @Test void updateKeepsStoredNameWhenNameIsNull() {
+        when(coll.updateOne(any(Bson.class), any(Bson.class))).thenReturn(UpdateResult.acknowledged(1, 1L, null));
+        repo.update(user, task, "t", "d", false, friend, null, new Date(5));
+        ArgumentCaptor<Bson> u = ArgumentCaptor.forClass(Bson.class);
+        verify(coll).updateOne(any(Bson.class), u.capture());
+        BsonDocument upd = bson(u.getValue());
+        assertEquals(java.util.Set.of("$set"), upd.keySet());
+        assertTrue(upd.getDocument("$set").containsKey("assignedTo"));
+        assertFalse(upd.getDocument("$set").containsKey("assignedToName"));
+    }
+
     @Test void toggleSetsOnlyCompletedAndUpdatedAt() {
         when(coll.updateOne(any(Bson.class), any(Bson.class))).thenReturn(UpdateResult.acknowledged(1, 1L, null));
         assertTrue(repo.setCompleted(user, task, true));

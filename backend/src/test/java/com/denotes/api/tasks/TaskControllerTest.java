@@ -249,6 +249,63 @@ class TaskControllerTest extends ApiTestBase {
         mvc.perform(auth(put("/api/v1/tasks/" + TID)).content("{\"title\":\"t\"}")).andExpect(status().isNotFound());
     }
 
+    // ---- assignee who did not create the task ----
+
+    final ObjectId boss = new ObjectId("507f1f77bcf86cd799439033");
+    static final String CREATOR_ONLY = "Only the task creator can change the assignee";
+
+    private Document assignedToMe() {
+        return new Document("_id", task).append("title", "T").append("userId", boss).append("createdBy", boss)
+                .append("assignedTo", user).append("assignedToName", "Me");
+    }
+
+    @Test void assigneeSavesContentWithoutFriendCheckOrNotify() throws Exception {
+        when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(assignedToMe()));
+        when(repo.updateAsAssignee(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(true);
+        for (String sent : List.of(USER_ID, USER_ID.toUpperCase())) {
+            mvc.perform(auth(put("/api/v1/tasks/" + TID))
+                            .content("{\"title\":\"t\",\"description\":\"d\",\"completed\":true,\"deadlineMs\":5,\"assignedTo\":\"" + sent + "\"}"))
+                    .andExpect(status().isOk()).andExpect(content().json("{}", true));
+        }
+        verify(repo, times(2)).updateAsAssignee(user, task, "t", "d", true, new Date(5));
+        verify(repo, never()).update(any(), any(), any(), any(), anyBoolean(), any(), any(), any());
+        verifyNoInteractions(friends);
+    }
+
+    @Test void assigneeCannotReassignOrUnassign() throws Exception {
+        when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(assignedToMe()));
+        when(friends.areAcceptedFriends(any(), any())).thenReturn(true);
+        for (String sent : List.of(FRIEND, boss.toHexString(), "", "nope")) {
+            mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(sent)))
+                    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error").value(CREATOR_ONLY));
+        }
+        mvc.perform(auth(put("/api/v1/tasks/" + TID)).content("{\"title\":\"t\"}"))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error").value(CREATOR_ONLY));
+        verify(repo, never()).update(any(), any(), any(), any(), anyBoolean(), any(), any(), any());
+        verify(repo, never()).updateAsAssignee(any(), any(), any(), any(), anyBoolean(), any());
+    }
+
+    @Test void assigneeSaveAfterReassignmentIs404() throws Exception {
+        when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(assignedToMe()));
+        when(repo.updateAsAssignee(any(), any(), any(), any(), anyBoolean(), any())).thenReturn(false);
+        mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(USER_ID))).andExpect(status().isNotFound());
+    }
+
+    @Test void creatorKeepsUnchangedAssigneeWithoutFriendship() throws Exception {
+        when(repo.findAccessible(user, task, true))
+                .thenReturn(Optional.of(taskDoc().append("assignedTo", friend).append("assignedToName", "Old")));
+        when(repo.update(any(), any(), any(), any(), anyBoolean(), any(), any(), any())).thenReturn(true);
+        when(users.find(friend)).thenReturn(Optional.of(new UserInfo("Pal", "pal@x.org")));
+        mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(FRIEND)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notify").doesNotExist());
+        verify(repo).update(user, task, "t", "", false, friend, "Pal", null);
+        when(users.find(friend)).thenReturn(Optional.empty());
+        mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(FRIEND)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notify").doesNotExist());
+        verify(repo).update(user, task, "t", "", false, friend, "Old", null);
+        verifyNoInteractions(friends);
+    }
+
     // ---- toggle ----
 
     @Test void toggleSetsTargetValue() throws Exception {
@@ -327,7 +384,8 @@ class TaskControllerTest extends ApiTestBase {
         when(friends.areAcceptedFriends(me, me)).thenReturn(true);
         when(users.find(me)).thenReturn(Optional.of(new UserInfo("Me", "me@x.org")));
         when(repo.insert(any(), any(), any(), any(), any(), any(), any())).thenReturn(task);
-        when(repo.findAccessible(me, task, true)).thenReturn(Optional.of(taskDoc()));
+        when(repo.findAccessible(me, task, true))
+                .thenReturn(Optional.of(taskDoc().append("userId", me).append("createdBy", me)));
         when(repo.update(any(), any(), any(), any(), anyBoolean(), any(), any(), any())).thenReturn(true);
         for (String sent : List.of(UPPER, PADDED)) {
             mvc.perform(post("/api/v1/tasks").header("Authorization", "Bearer " + bearer)

@@ -109,6 +109,16 @@ describe("tasks area off", () => {
   });
 });
 
+describe("getTasks isCreator in Mongo mode", () => {
+  it("is true for the creator, including a legacy task with only userId", async () => {
+    const doc = (over: object) => ({ _id: "x", title: "A", completed: false, createdByName: "N", ...over });
+    coll.find.mockReturnValue({
+      sort: () => ({ toArray: async () => [doc({ createdBy: UID }), doc({ userId: UID }), doc({ createdBy: FRIEND })] }),
+    });
+    expect((await getTasks()).map((t) => t.isCreator)).toEqual([true, true, false]);
+  });
+});
+
 describe("tasks area on", () => {
   beforeEach(on);
 
@@ -172,6 +182,24 @@ describe("tasks area on", () => {
     expect(await updateTask(TID, form({ title: "t", assignedTo: FRIEND }))).toEqual(friends);
     expect(mockRevalidate).not.toHaveBeenCalled();
     expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("maps the Java creator-only 422 on update", async () => {
+    const error = "Only the task creator can change the assignee";
+    fetchMock.mockResolvedValue(resp(422, { error }));
+    expect(await updateTask(TID, form({ title: "t", assignedTo: FRIEND }))).toEqual({ success: false, error });
+    expect(mockRevalidate).not.toHaveBeenCalled();
+    expect(mockSendTaskEmail).not.toHaveBeenCalled();
+  });
+
+  it("getTasks sets isCreator from createdBy", async () => {
+    fetchMock.mockResolvedValue(
+      resp(200, [
+        { _id: "a", title: "A", completed: false, createdBy: UID },
+        { _id: "b", title: "B", completed: false, createdBy: FRIEND, assignedTo: UID },
+      ])
+    );
+    expect((await getTasks()).map((t) => t.isCreator)).toEqual([true, false]);
   });
 
   it("create sends the assignment email from notify, fire-and-forget, with trimmed text", async () => {

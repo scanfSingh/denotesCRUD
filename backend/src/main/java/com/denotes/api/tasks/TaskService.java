@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.bson.Document;
@@ -29,6 +30,7 @@ public class TaskService {
 
     static final int MAX_FIELD_BYTES = 1024 * 1024;
     static final String NOT_FRIEND = "You can only assign tasks to your friends";
+    static final String CREATOR_ONLY = "Only the task creator can change the assignee";
     private final TaskRepository repo;
     private final UserNameLookup users;
     private final FriendshipLookup friends;
@@ -90,21 +92,31 @@ public class TaskService {
         ObjectId caller = oid(userId);
         ObjectId taskId = oid(id);
         Document task = repo.findAccessible(caller, taskId, true).orElseThrow(() -> missOrForbidden(taskId, "update"));
-        Assignee assignee = resolveAssignee(caller, req.assignedTo());
+        boolean completed = Boolean.TRUE.equals(req.completed());
         Date deadline = req.deadlineMs() == null ? null : new Date(req.deadlineMs());
+        String submitted = normalizeStoredId(req.assignedTo());
+        String previous = normalizeStoredId(task.get("assignedTo"));
+        boolean unchanged = Objects.toString(submitted, "").equals(Objects.toString(previous, ""));
 
-        if (!repo.update(caller, taskId, title, description, Boolean.TRUE.equals(req.completed()),
+        if (!isCaller(task.get("userId"), caller) && !isCaller(task.get("createdBy"), caller)) {
+            if (!unchanged) throw new ApiException(422, CREATOR_ONLY);
+            if (!repo.updateAsAssignee(caller, taskId, title, description, completed, deadline)) throw notFound();
+            return new TaskWriteResponse(null, null);
+        }
+
+        Assignee assignee = unchanged && submitted != null && !submitted.isEmpty()
+                ? keepAssignee(submitted, task.get("assignedToName"))
+                : resolveAssignee(caller, req.assignedTo());
+
+        if (!repo.update(caller, taskId, title, description, completed,
                 assignee == null ? null : assignee.id(), assignee == null ? null : assignee.name(), deadline)) {
             throw notFound();
         }
 
         Notify notify = null;
-        if (assignee != null && !assignee.id().equals(caller) && hasEmail(assignee)) {
-            String previous = normalizeStoredId(task.get("assignedTo"));
-            if (!assignee.id().toHexString().equals(previous)) {
-                String fromName = users.find(caller).map(u -> publicDisplayName(u.name(), u.email())).orElse("Someone");
-                notify = new Notify(assignee.email(), assignee.name(), fromName);
-            }
+        if (!unchanged && assignee != null && !assignee.id().equals(caller) && hasEmail(assignee)) {
+            String fromName = users.find(caller).map(u -> publicDisplayName(u.name(), u.email())).orElse("Someone");
+            notify = new Notify(assignee.email(), assignee.name(), fromName);
         }
         return new TaskWriteResponse(null, notify);
     }
@@ -140,6 +152,18 @@ public class TaskService {
         return users.find(other)
                 .map(u -> new Assignee(other, publicDisplayName(u.name(), u.email()), u.email()))
                 .orElse(null);
+    }
+
+    /** An unchanged assignee needs no friendship and survives a missing user document (stored name kept). */
+    private Assignee keepAssignee(String id, Object storedName) {
+        ObjectId other = oid(id);
+        return users.find(other)
+                .map(u -> new Assignee(other, publicDisplayName(u.name(), u.email()), u.email()))
+                .orElseGet(() -> new Assignee(other, storedName instanceof String s ? s : null, null));
+    }
+
+    private static boolean isCaller(Object stored, ObjectId caller) {
+        return caller.toHexString().equals(normalizeStoredId(stored));
     }
 
     /** The stored assignee (ObjectId or string) in the spelling of {@link ObjectId#toHexString()}. */
