@@ -1,7 +1,8 @@
 /**
  * Pure helpers for mock interview sessions: answered-turn counting,
- * id validation, and mapping a stored session to the client detail shape.
+ * id validation, and mapping a stored session to the client shapes.
  */
+import type { SavedTurn } from "@/types/interview";
 import type { InterviewTurn } from "./generator";
 import type { InterviewFeedback, InterviewSessionDoc } from "./store";
 import { normalizeSessionSettings, type InterviewMode, type InterviewRound } from "./rounds";
@@ -24,6 +25,11 @@ export interface InterviewDetailView {
 /** Number of turns with a non-blank answer. */
 export function countAnsweredTurns(turns: Pick<InterviewTurn, "answer">[]): number {
   return turns.filter((t) => typeof t.answer === "string" && t.answer.trim().length > 0).length;
+}
+
+/** The saved questions and answers only; levels, scores and feedback are never included. */
+export function toSavedTurns(turns: InterviewTurn[]): SavedTurn[] {
+  return turns.map(({ question, answer }) => ({ question, ...(answer?.trim() ? { answer } : {}) }));
 }
 
 /** True only for a 24-character hex string (a valid ObjectId). */

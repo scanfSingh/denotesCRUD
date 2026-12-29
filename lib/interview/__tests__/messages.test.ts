@@ -1,7 +1,9 @@
 import {
   MESSAGES,
   answersSaved,
+  continueLabel,
   feedbackButtonLabel,
+  noMoreQuestions,
   questionBudget,
   questionLimit,
   retryBudget,
@@ -10,6 +12,7 @@ import {
   scoringFailed,
   scoringFailedAfterFree,
   scoringLimit,
+  timeUpForInterview,
 } from "../messages";
 
 const MAY = new Date(Date.UTC(2026, 4, 1));
@@ -54,5 +57,33 @@ describe("interview messages", () => {
     expect(MESSAGES.scoringInProgress).toBe(
       "Your feedback is already being prepared. Check the Report tab in a minute."
     );
+  });
+
+  it.each([
+    [24 * 60_000 + 59_000, "Continue (24 min left)"],
+    [60_000, "Continue (1 min left)"],
+    [59_999, "Continue (less than 1 min left)"],
+    [1_000, "Continue (less than 1 min left)"],
+  ])("rounds the time left down: %d ms", (left, label) => {
+    expect(continueLabel(left)).toBe(label);
+  });
+
+  it("explains why an interview cannot be continued", () => {
+    expect(timeUpForInterview(1)).toBe("Time is up for this interview. You can get feedback on your 1 answer.");
+    expect(timeUpForInterview(4)).toBe("Time is up for this interview. You can get feedback on your 4 answers.");
+    expect(timeUpForInterview(0)).toBe(
+      "Time is up for this interview. There are no saved answers, so you can close it."
+    );
+    expect(noMoreQuestions(40)).toBe(
+      "There are no more questions in this interview. You can get feedback on your 40 answers."
+    );
+    expect(MESSAGES).toMatchObject({
+      opening: "Opening...",
+      openFailed: "We couldn't open this interview just now. Please try again.",
+      clockKeptRunning: "The clock kept running while you were away.",
+      questionPending: "Your next question is already being prepared. Try again in a moment.",
+      gettingQuestion: "Getting your next question...",
+      practiceNotContinued: "Practice interviews can't be continued. You can still finish this one here.",
+    });
   });
 });

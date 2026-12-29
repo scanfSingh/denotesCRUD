@@ -31,10 +31,11 @@ describe("interview.finishRecovery flag", () => {
 
   it("has its admin label and need, and is documented", () => {
     expect(FLAG_META["interview.finishRecovery"]).toEqual({
-      label: "Finish interrupted interviews",
+      label: "Finish or continue interrupted interviews",
       needs: ["interview.enabled"],
     });
     const docs = readFileSync(join(process.cwd(), "FEATURE_FLAGS.md"), "utf8");
-    expect(docs).toContain("NEXT_PUBLIC_FF_INTERVIEW_FINISH_RECOVERY");
+    const entry = docs.split("\n").find((l) => l.includes("NEXT_PUBLIC_FF_INTERVIEW_FINISH_RECOVERY"));
+    expect(entry).toContain('"Continue (M min left)"');
   });
 });

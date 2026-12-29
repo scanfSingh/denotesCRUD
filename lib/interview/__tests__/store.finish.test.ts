@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { ObjectId } from "mongodb";
 import { fakeSessions } from "../__testutils__/fakeSessions";
 
 const mockDb = fakeSessions();
@@ -7,12 +8,16 @@ jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logg
 
 import {
   appendNextQuestion,
+  claimQuestion,
   claimScoring,
   closeWithoutAnswers,
   createInterviewSession,
   getCompletedSessionScores,
   hasLiveClaim,
+  isInterviewTimeUp,
+  releaseQuestion,
   releaseScoring,
+  remainingMs,
   saveAnswer,
   saveRetry,
   storeReport,
@@ -78,11 +83,11 @@ describe("saveAnswer", () => {
 });
 
 describe("appendNextQuestion", () => {
-  const answered = { turns: [{ question: "Q1", answer: "a" }] };
+  const answered = { turns: [{ question: "Q1", answer: "a" }], questionClaim: { token: "q", startedAt: NOW } };
 
   it("adds the question once, with its level", async () => {
     const id = mockDb.add(USER, answered);
-    const add = () => appendNextQuestion({ userId: USER, sessionId: id, turnIndex: 0, question: "Q2", level: "hard" });
+    const add = () => appendNextQuestion({ userId: USER, sessionId: id, turnIndex: 0, token: "q", question: "Q2", level: "hard" });
     expect((await Promise.all([add(), add()])).sort()).toEqual([false, true]);
     expect(mockDb.read(id).turns).toEqual([{ question: "Q1", answer: "a" }, { question: "Q2", level: "hard" }]);
   });
@@ -90,19 +95,103 @@ describe("appendNextQuestion", () => {
   it("stores the practice feedback with it; the best score only with feedback", async () => {
     const a = mockDb.add(USER, answered);
     const b = mockDb.add(USER, answered);
-    await appendNextQuestion({ userId: USER, sessionId: a, turnIndex: 0, question: "Q2", practice: { feedback: fb(6) } });
-    await appendNextQuestion({ userId: USER, sessionId: b, turnIndex: 0, question: "Q2", practice: { feedback: null } });
+    await appendNextQuestion({ userId: USER, sessionId: a, turnIndex: 0, token: "q", question: "Q2", practice: { feedback: fb(6) } });
+    await appendNextQuestion({ userId: USER, sessionId: b, turnIndex: 0, token: "q", question: "Q2", practice: { feedback: null } });
     expect(mockDb.read(a).turns[0]).toEqual({ question: "Q1", answer: "a", feedback: fb(6), attempts: 1, bestScore: 6 });
     expect(mockDb.read(b).turns[0]).toEqual({ question: "Q1", answer: "a", feedback: null, attempts: 1 });
   });
 
   it("adds nothing to a finished interview or after an open question", async () => {
     const done = mockDb.add(USER, { ...answered, status: "completed" });
-    const open = mockDb.add(USER);
+    const open = mockDb.add(USER, { questionClaim: answered.questionClaim });
     for (const sessionId of [done, open]) {
-      expect(await appendNextQuestion({ userId: USER, sessionId, turnIndex: 0, question: "Q2" })).toBe(false);
+      expect(await appendNextQuestion({ userId: USER, sessionId, turnIndex: 0, token: "q", question: "Q2" })).toBe(false);
       expect(mockDb.read(sessionId).turns).toHaveLength(1);
     }
+  });
+
+  it("stores only with the current token, and removes the claim", async () => {
+    const id = mockDb.add(USER, answered);
+    const before = mockDb.read(id);
+    const add = (token: string) => appendNextQuestion({ userId: USER, sessionId: id, turnIndex: 0, token, question: "Q2" });
+    expect(await add("late")).toBe(false);
+    expect(mockDb.read(id)).toEqual(before);
+    expect(await add("q")).toBe(true);
+    expect(mockDb.read(id)).not.toHaveProperty("questionClaim");
+  });
+});
+
+describe("question claim", () => {
+  const answered = { turns: [{ question: "Q1", answer: "a" }] };
+  const claim = (sessionId: string, token = "new", turnIndex = 0) =>
+    claimQuestion({ userId: USER, sessionId, turnIndex, token, now: NOW });
+
+  it("gives one of several simultaneous callers the claim and the document after it", async () => {
+    const id = mockDb.add(USER, answered);
+    const won = (await Promise.all(["a", "b", "c", "d", "e"].map((t) => claim(id, t)))).filter(Boolean);
+    expect(won).toHaveLength(1);
+    expect(won[0]).toEqual(mockDb.read(id));
+    expect(won[0]?.questionClaim?.startedAt).toEqual(NOW);
+  });
+
+  it("can be replaced after 2 minutes and not just before", async () => {
+    const live = mockDb.add(USER, { ...answered, questionClaim: { token: "old", startedAt: ago(119_999) } });
+    const expired = mockDb.add(USER, { ...answered, questionClaim: { token: "old", startedAt: ago(120_000) } });
+    expect(await claim(live)).toBeNull();
+    expect((await claim(expired))?.questionClaim?.token).toBe("new");
+  });
+
+  it.each([
+    ["the index is behind", { turns: [{ question: "Q1", answer: "a" }, { question: "Q2" }] }, 0],
+    ["the index is ahead", answered, 1],
+    ["the question is open", { turns: [{ question: "Q1", answer: " " }] }, 0],
+    ["the interview is finished", { ...answered, status: "completed" }, 0],
+    ["it belongs to another user", { ...answered, userId: new ObjectId(OTHER) }, 0],
+    ["scoring is running", { ...answered, scoringClaim: { token: "t", startedAt: ago(119_999) } }, 0],
+  ])("is refused when %s", async (_name, over, index) => {
+    const id = mockDb.add(USER, over);
+    const before = mockDb.read(id);
+    expect(await claim(id, "new", index)).toBeNull();
+    expect(mockDb.read(id)).toEqual(before);
+  });
+
+  it("ignores an expired scoring claim, and does not hold up a new one", async () => {
+    const id = mockDb.add(USER, { ...answered, scoringClaim: { token: "t", startedAt: ago(120_000) } });
+    expect(await claim(id)).not.toBeNull();
+    expect(await claimScoring({ userId: USER, sessionId: id, token: "s", now: NOW })).not.toBeNull();
+  });
+
+  it("is released only by its owner; a failing release does not throw", async () => {
+    const id = mockDb.add(USER, answered);
+    await claim(id);
+    await releaseQuestion({ userId: USER, sessionId: id, token: "other" });
+    expect(mockDb.read(id).questionClaim.token).toBe("new");
+    mockDb.failNext("updateOne");
+    await expect(releaseQuestion({ userId: USER, sessionId: id, token: "new" })).resolves.toBeUndefined();
+    await releaseQuestion({ userId: USER, sessionId: id, token: "new" });
+    expect(mockDb.read(id)).not.toHaveProperty("questionClaim");
+  });
+
+  it("is removed when an answer or the report is stored", async () => {
+    const questionClaim = { token: "q", startedAt: NOW };
+    const open = mockDb.add(USER, { questionClaim });
+    await saveAnswer({ userId: USER, sessionId: open, turnIndex: 0, answer: "a" });
+    const scored = mockDb.add(USER, { ...answered, questionClaim, scoringClaim: { token: "t", startedAt: NOW } });
+    await storeReport({ userId: USER, sessionId: scored, token: "t", feedback: report, completedAt: NOW, excluded: false });
+    for (const id of [open, scored]) expect(mockDb.read(id)).not.toHaveProperty("questionClaim");
+  });
+});
+
+describe("remainingMs", () => {
+  it("is the chosen duration minus the time since the start, never below 0", () => {
+    const at = (ms: number) => ({ createdAt: ago(ms), durationMinutes: 30 as const });
+    expect(remainingMs(at(0))).toBe(1_800_000);
+    expect(remainingMs(at(1_799_999))).toBe(1);
+    expect(remainingMs(at(1_800_000))).toBe(0);
+    expect(remainingMs(at(9_000_000))).toBe(0);
+    expect(remainingMs(at(0), NOW.getTime() + 60_000)).toBe(1_740_000);
+    expect(isInterviewTimeUp(at(1_799_999))).toBe(false);
+    expect(isInterviewTimeUp(at(1_800_000))).toBe(true);
   });
 });
 

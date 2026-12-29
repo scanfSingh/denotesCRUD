@@ -6,7 +6,7 @@
 import { ObjectId, type Collection, type Filter } from "mongodb";
 import client from "@/lib/mongodb";
 import { logError } from "@/lib/logger";
-import { SCORING_LEASE_MS } from "./finishConfig";
+import { QUESTION_LEASE_MS, SCORING_LEASE_MS } from "./finishConfig";
 import type { InterviewTurn } from "./generator";
 import {
   normalizeSessionSettings,
@@ -57,6 +57,8 @@ export interface InterviewSessionDoc {
   schemaVersion?: number;
   /** Present while a scoring attempt runs. */
   scoringClaim?: { token: string; startedAt: Date };
+  /** Present while the question after the last answer is being fetched. */
+  questionClaim?: { token: string; startedAt: Date };
   /** Final-scoring attempts used. Missing = 0. */
   scoringAttempts?: number;
   /** Stored with the result; only ever true. Left out of the Job ready verdict. */
@@ -113,11 +115,17 @@ export async function createInterviewSession(input: {
   return { ...doc, _id: result.insertedId };
 }
 
+type Timed = Pick<InterviewSessionDoc, "createdAt" | "durationMinutes">;
+
+/** Time left of the chosen duration, never below 0. */
+export function remainingMs(doc: Timed, now: number = Date.now()): number {
+  return Math.max(0, doc.createdAt.getTime() + doc.durationMinutes * 60_000 - now);
+}
+
 /** True once the session's allotted time has elapsed - used to force a
  * final evaluation even if the turn-count cap hasn't been hit yet. */
-export function isInterviewTimeUp(doc: Pick<InterviewSessionDoc, "createdAt" | "durationMinutes">): boolean {
-  const deadline = doc.createdAt.getTime() + doc.durationMinutes * 60_000;
-  return Date.now() >= deadline;
+export function isInterviewTimeUp(doc: Timed): boolean {
+  return remainingMs(doc) === 0;
 }
 
 /** Only ever returns a session belonging to the given user - callers
@@ -184,7 +192,7 @@ export async function saveAnswer(
     } as Filter<InterviewSessionDoc>,
     {
       $set: { [`turns.${input.turnIndex}.answer`]: input.answer, updatedAt: now },
-      $unset: { scoringClaim: "" },
+      $unset: { scoringClaim: "", questionClaim: "" },
     },
     { returnDocument: "after" }
   );
@@ -192,12 +200,50 @@ export async function saveAnswer(
 }
 
 /**
+ * Claims fetching the question after the answered last question `turnIndex`.
+ * Returns the document after it, or null when refused.
+ */
+export async function claimQuestion(
+  input: SessionRef & { turnIndex: number; token: string; now: Date }
+): Promise<Session | null> {
+  const collection = await getCollection();
+  const { turnIndex: i, token, now } = input;
+  const doc = await collection.findOneAndUpdate(
+    {
+      ...own(input),
+      turns: { $size: i + 1 },
+      [`turns.${i}.answer`]: ANSWERED,
+      ...noLiveClaim(now),
+      // Also matches when there is no claim.
+      "questionClaim.startedAt": { $not: { $gt: new Date(now.getTime() - QUESTION_LEASE_MS) } },
+    } as Filter<InterviewSessionDoc>,
+    { $set: { questionClaim: { token, startedAt: now } } },
+    { returnDocument: "after" }
+  );
+  return doc as Session | null;
+}
+
+/** Gives the question claim back. Never throws: a claim left behind expires. */
+export async function releaseQuestion(input: SessionRef & { token: string }): Promise<void> {
+  try {
+    const collection = await getCollection();
+    await collection.updateOne(
+      { ...own(input), "questionClaim.token": input.token },
+      { $unset: { questionClaim: "" } }
+    );
+  } catch (error) {
+    logError("lib/interview/store", error, { operation: "releaseQuestion", sessionId: input.sessionId });
+  }
+}
+
+/**
  * Adds the question that follows the answered question `turnIndex`, at most
- * once. In practice mode the feedback on that answer is stored with it.
+ * once and only for the caller that holds the question claim. In practice mode the feedback on that answer is stored with it.
  */
 export async function appendNextQuestion(
   input: SessionRef & {
     turnIndex: number;
+    token: string;
     question: string;
     level?: InterviewLevel;
     practice?: { feedback: AnswerFeedback | null };
@@ -210,6 +256,7 @@ export async function appendNextQuestion(
       ...own(input),
       turns: { $size: i + 1 },
       [`turns.${i}.answer`]: ANSWERED,
+      "questionClaim.token": input.token,
     } as Filter<InterviewSessionDoc>,
     {
       // Setting the next index appends; $push would conflict with turns.<i>.*.
@@ -224,6 +271,7 @@ export async function appendNextQuestion(
           : {}),
         updatedAt: new Date(),
       },
+      $unset: { questionClaim: "" },
     }
   );
   return result.matchedCount > 0;
@@ -318,7 +366,7 @@ export async function storeReport(
         completedAt: input.completedAt,
         ...(input.excluded ? { excludedFromVerdict: true as const } : {}),
       },
-      $unset: { scoringClaim: "" },
+      $unset: { scoringClaim: "", questionClaim: "" },
     }
   );
   return result.matchedCount > 0;

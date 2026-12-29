@@ -39,6 +39,8 @@ function matchesValue(value: unknown, condition: unknown): boolean {
         return !same(value, arg);
       case "$lte":
         return value instanceof Date && arg instanceof Date && value.getTime() <= arg.getTime();
+      case "$gt":
+        return value instanceof Date && arg instanceof Date && value.getTime() > arg.getTime();
       case "$size":
         return Array.isArray(value) && value.length === arg;
       case "$not":

@@ -67,7 +67,7 @@ export const FLAG_META: Record<string, FlagMeta> = {
     needs: ["interview.enabled", "interview.progressTracking"],
   },
   "interview.roundsPractice": { label: "Interview rounds and practice mode", needs: ["interview.enabled"] },
-  "interview.finishRecovery": { label: "Finish interrupted interviews", needs: ["interview.enabled"] },
+  "interview.finishRecovery": { label: "Finish or continue interrupted interviews", needs: ["interview.enabled"] },
 
   "dailyPractice.enabled": { label: "Daily practice", needsEnv: "GEMINI_API_KEY or GROQ_API_KEY" },
   "dailyPractice.reminders": {

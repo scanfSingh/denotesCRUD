@@ -229,7 +229,7 @@ describe("an answer belongs to its question", () => {
 });
 
 describe("simultaneous requests", () => {
-  it("two submits of one answer give one next question to both", async () => {
+  it("two submits of one answer: one gets the next question, the other is told it is being prepared, one AI call", async () => {
     const id = add();
     let n = 0;
     ask.mockImplementation(async () => {
@@ -240,7 +240,13 @@ describe("simultaneous requests", () => {
     });
     const answer = { text: "A2", turnIndex: 1 };
     const [a, b] = await Promise.all([submitInterviewAnswer(id, answer), submitInterviewAnswer(id, answer)]);
-    expect(a).toEqual(b);
+    const [won, lost] = a.success ? [a, b] : [b, a];
+    expect(won).toEqual({ success: true, done: false, question: "Next 1" });
+    expect(lost).toEqual({
+      success: false, code: "QUESTION_FAILED", error: MESSAGES.questionPending, stage: "question", answerSaved: true, answeredCount: 2,
+    });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(enforce).toHaveBeenCalledTimes(1);
     expect(mockDb.read(id).turns).toHaveLength(3);
   });
 
@@ -395,6 +401,7 @@ describe("ownership and input", () => {
     ["endInterviewEarly", endInterviewEarly],
     ["finishPastInterview", finishPastInterview],
     ["closePastInterview", closePastInterview],
+    ["continueInterview", (id) => interviewActions.continueInterview(id)],
   ];
 
   it.each(calls)("%s finds only the user's own interviews", async (_name, call) => {

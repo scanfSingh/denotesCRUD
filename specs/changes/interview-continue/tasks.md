@@ -6,13 +6,13 @@ One engineer builds both groups: Group A first, then Group B. The file lists are
 
 ### Group A: server, flag and docs (owner: backend-engineer)
 Depends on nothing.
-- [ ] A1 Add the types, the lease constant and every new text (12, 12b, 12h, 13, 13c, 14c, 15d)
-- [ ] A2 Add `$gt` to `fakeSessions.ts`, then `claimQuestion`, `releaseQuestion`, `remainingMs`, and the claim handling in `appendNextQuestion`, `saveAnswer` and `storeReport` (13, 14b, 14d)
-- [ ] A3 Take, use and release the claim in `askNextQuestion`; share the re-read helper with `explainRefusedAnswer`. Depends on A2 (14a to 14g)
-- [ ] A4 Return `turns` from `storedStep` when the interview moved further. Depends on A3 (14c)
-- [ ] A5 Add `continueInterview`, and `remainingMs` and `canContinue` in the list. Depends on A2 (12, 13, 15, 16)
-- [ ] A6 Update the existing test for two simultaneous submits (R1-8f): one gets the question, the other the 14c reply, one AI call. Say so in the test name
-- [ ] A7 Update the flag label with its test, `FEATURE_FLAGS.md`, `MOCK_INTERVIEW_SETUP.md` ("Finishing an interview": continuing and the question claim) and the action list in `roadmap.md` (17)
+- [x] A1 Add the types, the lease constant and every new text (12, 12b, 12h, 13, 13c, 14c, 15d)
+- [x] A2 Add `$gt` to `fakeSessions.ts`, then `claimQuestion`, `releaseQuestion`, `remainingMs`, and the claim handling in `appendNextQuestion`, `saveAnswer` and `storeReport` (13, 14b, 14d)
+- [x] A3 Take, use and release the claim in `askNextQuestion`; share the re-read helper with `explainRefusedAnswer`. Depends on A2 (14a to 14g)
+- [x] A4 Return `turns` from `storedStep` when the interview moved further. Depends on A3 (14c)
+- [x] A5 Add `continueInterview`, and `remainingMs` and `canContinue` in the list. Depends on A2 (12, 13, 15, 16)
+- [x] A6 Update the existing test for two simultaneous submits (R1-8f): one gets the question, the other the 14c reply, one AI call. Say so in the test name
+- [x] A7 Update the flag label with its test, `FEATURE_FLAGS.md`, `MOCK_INTERVIEW_SETUP.md` ("Finishing an interview": continuing and the question claim) and the action list in `roadmap.md` (17)
 
 ### Group B: interview page (owner: frontend-engineer)
 Depends on Group A.
