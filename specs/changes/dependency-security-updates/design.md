@@ -97,7 +97,7 @@ Remove the next-auth override if the app ever adds an email sign-in provider, or
   - Tests mock the driver and no MongoDB server was available, so connection and BSON behaviour cannot be proven here. That fails the "tests show it is safe" rule.
   - Owner action: test 7.10.1 against a staging cluster, then upgrade. Until then, a standard `mongodb://` URI avoids the SRV lookup.
 - **cheerio > domutils** (GHSA-42h4, GHSA-67qx, <=4.0.2). No fixed 3.x exists.
-  - `removeSubsets` is reachable: a signed-in user's saved note goes through `lib/rag/notesLoader.ts` to `htmlToPlainText` in `lib/rag/loader.ts`, when Upstash is configured. A 160 KB note of short paragraphs took 3.8 s and 320 KB took 16.7 s. `getFeed` is not called.
+  - `removeSubsets` is reachable: a signed-in user's saved note goes through `lib/rag/notesLoader.ts` to `htmlToPlainText` in `lib/rag/loader.ts`. This does not depend on whether Upstash is configured. A 160 KB note of short paragraphs took 3.8 s and 320 KB took 16.7 s. `getFeed` is not called.
   - Overriding domutils to 4 breaks cheerio: `adapter.isTag is not a function`.
   - domutils is only part of the cost; cheerio's own `.map()` takes a similar share. The follow-up is to rewrite `extractBlockText` or cap its input.
 - **cheerio > parse5** (GHSA-wp8c, <8.1.1). Not reachable: it needs two unpaired low surrogates, and note content is read back from MongoDB, whose UTF-8 encoding replaces them (checked with BSON). An override to 8 works in Node, but goes outside cheerio's range, needs a Jest config change and leaves cheerio flagged through domutils.

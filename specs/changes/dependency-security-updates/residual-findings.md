@@ -28,11 +28,12 @@ Reachable entries come first. "Production" means the package is in the `--omit=d
 
 ### 1. domutils `removeSubsets`: reachable
 
-- **Who and effect:** a signed-in user who saves a large note made of many short paragraphs. The re-index after the save blocks the Node process, which can delay other requests on the same instance. No data is exposed. It applies only when Upstash Vector is configured.
+- **Who and effect:** a signed-in user who saves a large note made of many short paragraphs. The re-index after the save blocks the Node process, which can delay other requests on the same instance. No data is exposed. The cost adds up over all of the user's notes and recurs on every re-index.
+- **When it applies:** whether or not Upstash Vector is configured. Details were given to the owner privately, because this repository is public.
 - **Path:** saving a note calls `scheduleUserContentReindex` (`app/actions.ts:2150`, `lib/rag/ingest.ts:79-84`). That loads all the user's notes and runs `htmlToPlainText` on each (`lib/rag/notesLoader.ts:32`). `extractBlockText` then calls cheerio's `.find()` and wraps every block (`lib/rag/loader.ts:85-90`), which reaches `removeSubsets` through `prepareContext` in css-select. A note field may be up to 1 MB (`lib/notes/limits.ts:6`).
 - **Measured** with the installed packages and the same cheerio calls: 40 KB took 0.3 s, 80 KB 0.9 s and 160 KB 3.8 s. One `removeSubsets` call on the 160 KB note's paragraphs took 1.9 s.
 - **Why not fixed:** cheerio 1.2.0 is the latest version and needs domutils 3, which has no fixed release. Forcing domutils 4 breaks cheerio (`adapter.isTag is not a function`, found during design). npm suggests cheerio 0.22, a downgrade.
-- **Owner action:** in a follow-up, rewrite `extractBlockText` or cap its input. Upgrading domutils alone would remove only part of the cost. **Not done in this change.**
+- **Owner action:** in a follow-up, rewrite `extractBlockText` or cap its input, and rate-limit re-indexing. Upgrading domutils alone would remove only part of the cost. **Not done in this change.**
 
 ### 2. mongodb SRV validation: unknown
 
@@ -53,7 +54,7 @@ Reachable entries come first. "Production" means the package is in the `--omit=d
 - **Condition:** the flaw needs unpaired low surrogates in the parsed string.
 - **Evidence, production:** cheerio is used in two files, and neither can receive such a string.
   - `lib/rag/loader.ts:116` and `lib/export/markdown.ts:251` parse content read back from MongoDB (`lib/rag/notesLoader.ts:24-27`, `lib/export/data.ts:88` and `:121`). A BSON round trip with the installed driver turned each unpaired surrogate into U+FFFD.
-  - `lib/rag/loader.ts:48` parses a fetched page. `res.text()` decodes UTF-8, which cannot produce surrogates on their own. The route also needs the ingest secret (`app/api/rag/ingest/route.ts:30-34`).
+  - `lib/rag/loader.ts:48` parses a fetched page. `res.text()` decodes UTF-8, which cannot produce surrogates on their own. The route also needs the ingest secret (`app/api/rag/ingest/route.ts:30-34`); the other caller, `adminIngestRagUrls`, needs an admin (`app/rag-actions.ts:42-49`).
   - Numeric entities such as `&#xDC00;` also became U+FFFD, in both cheerio and sanitize-html.
 - **Evidence, dev:** jsdom is only the Jest environment (`jest.config.ts:6`) and parses the repo's own test markup.
 - **Why not fixed:** cheerio 1.2.0 and jsdom 26 need parse5 7, which has no fixed release.
@@ -101,5 +102,5 @@ IDs, all high:
 
 ## Suggested follow-ups, not done here
 
-- **Signup input:** `registerUser` checks only that the email is not empty (`app/actions.ts:124-130`), then passes it to the mailer. Add a format and length check like the one in `resendVerificationEmail` (`app/actions.ts:221-224`). nodemailer 10 clears the known advisories, but a very long address list is still slow to parse.
+- **Signup input:** add server-side validation and rate limits to `registerUser`, matching `resendVerificationEmail`. This gap existed before this change. Details were given to the owner privately, because this repository is public.
 - **Note indexing cost:** see entry 1.
