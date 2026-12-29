@@ -31,8 +31,8 @@ Depends on nothing in A. Owns the files marked B in design.md.
 - [x] B10 Use the default name when the profile name is in the form of an email address (3.9)
 
 ### After both packages
-- [ ] C1 Run `npx tsc --noEmit`, the full Jest suite and `npm run build`
-- [ ] C2 Run the end-to-end check in test.md on that build
+- [x] C1 Run `npx tsc --noEmit`, the full Jest suite and `npm run build`
+- [x] C2 Run the end-to-end check in test.md on that build
 
 ## Notes
 - A and B share no files and can run at the same time. `tsc` covers the whole tree, so an error in the other package's files may be work in progress.
