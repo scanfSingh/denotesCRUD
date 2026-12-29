@@ -4,7 +4,7 @@ import path from "path";
 import { ObjectId } from "mongodb";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { findDuplicateShares, formatReport } = require("../report-duplicate-shares");
+const { findDuplicateShares, formatReport, findDuplicateShareRecords, formatRecordReport } = require("../report-duplicate-shares");
 
 const U1 = new ObjectId("507f1f77bcf86cd799439011");
 const U2 = new ObjectId("507f1f77bcf86cd799439022");
@@ -48,5 +48,25 @@ describe("findDuplicateShares", () => {
     const source = fs.readFileSync(path.join(__dirname, "..", "report-duplicate-shares.js"), "utf8");
     expect(source).not.toMatch(/\.\s*(insert|update|delete|drop|bulkWrite|replace|rename|save|remove)\w*\s*\(/i);
     expect(source).not.toMatch(/findOneAnd|createIndex|aggregate|\$set|\$unset|\$out|\$merge/i);
+  });
+});
+
+describe("findDuplicateShareRecords", () => {
+  it("lists pairs with more than one record across string and ObjectId forms, ids only", () => {
+    const report = findDuplicateShareRecords([
+      { _id: S2, sharedBy: U1.toString().toUpperCase(), sharedWith: U2.toString(), sharedByName: "private" },
+      { _id: S1, sharedBy: U1, sharedWith: U2 },
+      { _id: S3, sharedBy: U2, sharedWith: U1 }, // reversed direction, single record
+    ]);
+    expect(report).toEqual({
+      [U1.toString()]: [{ sharedWith: U2.toString(), shareIds: [S1.toString(), S2.toString()] }],
+    });
+    const output = formatRecordReport(report);
+    expect(output).toBe(`user ${U1}\n  duplicatePairs: 1\n    sharedWith ${U2} shares ${S1} ${S2}`);
+  });
+
+  it("reports nothing for single records", () => {
+    expect(findDuplicateShareRecords([{ _id: S1, sharedBy: U1, sharedWith: U2 }])).toEqual({});
+    expect(formatRecordReport({})).toBe("No duplicate share records found.");
   });
 });

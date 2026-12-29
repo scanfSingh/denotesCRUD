@@ -36,6 +36,7 @@ jest.mock("@/lib/email", () => ({
   sendVerificationEmail: jest.fn(),
 }));
 jest.mock("@/lib/rag/ingest", () => ({ scheduleUserContentReindex: jest.fn() }));
+jest.mock("@/lib/topics/shareIndexes", () => ({ ensureShareIndexes: jest.fn() }));
 
 // ---- in-memory Mongo fake (supports only the operators the actions use) ----
 type Doc = Record<string, any>;
@@ -323,7 +324,8 @@ describe("persisted names are never raw emails", () => {
     const res = await actions.shareTopics([TOPIC], [U1]);
     expect(res.success).toBe(true);
     const w = writes.find((x) => x.collection === "sharedTopics")!;
-    expect(w.doc.sharedByName).toBe("m***@m***.com");
+    // the write is a pipeline update; the name is the $ifNull fallback
+    expect(w.doc[0].$set.sharedByName).toEqual({ $ifNull: ["$sharedByName", { $literal: "m***@m***.com" }] });
     noRaw(w.doc);
     await new Promise((r) => setImmediate(r));
     expect(mockSendTopic.mock.calls[0][0]).toBe(SENT);

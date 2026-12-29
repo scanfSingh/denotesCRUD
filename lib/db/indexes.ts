@@ -8,8 +8,8 @@ interface IndexDef {
 }
 
 /**
- * Hot-path indexes. `ai_usage`, `ai_spend`, `auth_rate_limits` and `invites` create their
- * own indexes in their stores and are intentionally not repeated here.
+ * Hot-path indexes. `ai_usage`, `ai_spend`, `auth_rate_limits`, `invites` and `sharedTopics`
+ * create their own indexes (in their stores or helpers) and are intentionally not repeated here.
  */
 export const APP_INDEXES: IndexDef[] = [
   { collection: "interviewAnswerScores", keys: { userId: 1, createdAt: -1 } },
