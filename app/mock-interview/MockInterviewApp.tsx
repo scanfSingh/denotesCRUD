@@ -22,7 +22,7 @@ import LeaveGuard from "./LeaveGuard";
 import { liveNoticeFor, type NoticeAction } from "./liveNotice";
 import LiveSlot from "./LiveSlot";
 import PastInterviews, { pastInterviewId } from "./PastInterviews";
-import type { InterviewFailure } from "@/types/interview";
+import type { InterviewFailure, SavedTurn } from "@/types/interview";
 import { MESSAGES, questionFailed, scoringFailed } from "@/lib/interview/messages";
 import {
   DEFAULT_MODE,
@@ -40,6 +40,7 @@ import {
 } from "@/lib/interview/rounds";
 import {
   submitInterviewAnswer,
+  continueInterview,
   retryInterviewAnswer,
   endInterviewEarly,
   getMyInterviewSessions,
@@ -127,6 +128,9 @@ export default function MockInterviewApp() {
   const [adaptive, setAdaptive] = useState(true);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [starting, setStarting] = useState(false);
+  const [opening, setOpening] = useState(false);
+  // Set at once and shared by Start and Continue, so only one of them opens an interview.
+  const enteringRef = useRef(false);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -134,7 +138,11 @@ export default function MockInterviewApp() {
   const [pastLoaded, setPastLoaded] = useState(false);
   const [pastError, setPastError] = useState<string | null>(null);
   const [detail, setDetail] = useState<InterviewDetail | null>(null);
-  const [pastSessions, setPastSessions] = useState<InterviewSummary[]>([]);
+  // The time left in the rows counts from `receivedAt`, so a wrong device clock doesn't matter.
+  const [{ rows: pastSessions, receivedAt }, setPast] = useState<{ rows: InterviewSummary[]; receivedAt: number }>({
+    rows: [],
+    receivedAt: 0,
+  });
   // The resume saved from a previous visit, if any - lets the setup
   // screen skip asking for an upload every time. "Replace" swaps this
   // out for a fresh upload, which also updates what's saved for next time.
@@ -155,6 +163,10 @@ export default function MockInterviewApp() {
   // Interview
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+  // Opened with Continue: the clock kept running while the user was away.
+  const [continued, setContinued] = useState(false);
+  // The last question on screen is answered and the one after it is to be requested.
+  const [fetchNext, setFetchNext] = useState(false);
   const [answer, setAnswer] = useState("");
   const [submitting, setSubmitting] = useState(false);
   // The answer currently being sent. Rendered as a chat bubble but only
@@ -209,16 +221,23 @@ export default function MockInterviewApp() {
   const [feedback, setFeedback] = useState<(Feedback & { excluded: boolean }) | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // The next scroll of the conversation goes to its end without animation.
+  const jumpRef = useRef(false);
+  const mountedRef = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  // Continue has just opened the interview: show its top, so focus must not scroll the page.
+  const justOpenedRef = useRef(false);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const endButtonRef = useRef<HTMLButtonElement>(null);
   // Moves focus after the next render, when the target exists.
-  const [focusNext, setFocusNext] = useState<{ el: () => HTMLElement | null } | null>(null);
+  const [focusNext, setFocusNext] = useState<{ el: () => HTMLElement | null; preventScroll?: boolean } | null>(null);
   const answerOrSlotRef = useMemo(() => ({ get current() { return answerRef.current ?? slotRef.current; } }), []);
 
   const lastTurn = turns[turns.length - 1];
   // Practice: the next question is held back, so the interview can go on.
   const questionOpen = practiceFb !== null || (lastTurn !== undefined && lastTurn.answer === undefined);
+  const answeredOnScreen = turns.filter((t) => t.answer).length;
   const liveNotice = failure && liveNoticeFor(failure, { questionOpen, timeUp });
   const finishedElsewhere = failure?.code === "ALREADY_FINISHED";
   const formHidden = !questionOpen || liveNotice?.form === "hidden";
@@ -243,12 +262,19 @@ export default function MockInterviewApp() {
     if (prefill.skills.length > 0) setSkills(prefill.skills.join(", "));
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const pastRequestRef = useRef(0);
   const refreshPast = useCallback(async () => {
     const request = ++pastRequestRef.current;
     try {
       const rows = await getMyInterviewSessions();
-      if (request === pastRequestRef.current) setPastSessions(rows);
+      if (request === pastRequestRef.current) setPast({ rows, receivedAt: Date.now() });
     } catch {
       // Keep the list that is shown.
     }
@@ -289,12 +315,14 @@ export default function MockInterviewApp() {
   }, [cvFeedbackOn]);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    const behavior = jumpRef.current ? "auto" : "smooth";
+    jumpRef.current = false;
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior });
   }, [turns, submitting]);
 
   useEffect(() => {
-    if (phase === "interview") answerRef.current?.focus();
-  }, [phase, turns.length]);
+    if (phase === "interview") answerRef.current?.focus({ preventScroll: justOpenedRef.current });
+  }, [phase, turns.length, sessionId]);
 
   // After "Retry this question" the answer box replaces the feedback panel: focus it.
   useEffect(() => {
@@ -305,7 +333,7 @@ export default function MockInterviewApp() {
   useEffect(() => {
     if (!focusNext) return;
     // A question about leaving keeps focus; it gives it back itself.
-    if (!document.querySelector('[aria-modal="true"]')) focusNext.el()?.focus();
+    if (!document.querySelector('[aria-modal="true"]')) focusNext.el()?.focus({ preventScroll: focusNext.preventScroll });
     setFocusNext(null);
   }, [focusNext]);
 
@@ -330,21 +358,37 @@ export default function MockInterviewApp() {
     return () => clearInterval(interval);
   }, [phase, deadline]);
 
+  // After the countdown, so nothing is requested when time is already up.
+  // An effect does not run after the page was left.
+  useEffect(() => {
+    if (!fetchNext) return;
+    setFetchNext(false);
+    if (sessionId && lastTurn?.answer) void sendAnswer(sessionId, lastTurn.answer, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetchNext]);
+
+  // After the effects above, which still need to know that the interview has just opened.
+  useEffect(() => {
+    if (!justOpenedRef.current) return;
+    justOpenedRef.current = false;
+    cardRef.current?.scrollIntoView({ block: "start" });
+  }, [phase, sessionId]);
+
   // Level 1 video interview (camera self-view + spoken questions). Hooks
   // are always called, but do nothing unless the flag is on.
   const videoOn = Boolean(interview.video);
   const media = useInterviewMedia(videoOn && phase === "interview");
   const voice = useInterviewerVoice();
   const { speakQuestion, cancel: cancelVoice } = voice;
-  const latestQuestion = turns.length > 0 ? turns[turns.length - 1].question : "";
+  const openQuestion = lastTurn && lastTurn.answer === undefined ? lastTurn.question : "";
 
-  // Speak each new question (first + follow-ups) unless muted.
+  // Speak each new question (first + follow-ups) unless muted. Answered ones are never spoken.
   useEffect(() => {
-    if (!videoOn || phase !== "interview" || !latestQuestion || timeUp) return;
-    speakQuestion(latestQuestion);
+    if (!videoOn || phase !== "interview" || !openQuestion || timeUp) return;
+    speakQuestion(openQuestion);
     // Keyed on the question count so re-renders never re-speak.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoOn, phase, turns.length]);
+  }, [videoOn, phase, turns.length, sessionId]);
 
   // Silence the interviewer once the interview is over / left, or no answer is possible.
   useEffect(() => {
@@ -364,6 +408,7 @@ export default function MockInterviewApp() {
 
   async function handleStart(e: React.FormEvent) {
     e.preventDefault();
+    if (enteringRef.current) return;
     setSetupError(null);
     setResumeError(null);
     setNotice(null);
@@ -384,6 +429,7 @@ export default function MockInterviewApp() {
     // so the browser allows audio playback for the first question.
     if (videoOn) tts.prime();
 
+    enteringRef.current = true;
     setStarting(true);
     try {
       const formData = new FormData();
@@ -435,8 +481,52 @@ export default function MockInterviewApp() {
     } catch (err) {
       setSetupError(err instanceof Error ? err.message : "Failed to start the interview");
     } finally {
+      enteringRef.current = false;
       setStarting(false);
     }
+  }
+
+  /** Continue in the list. Returns the failure to show there, or null. */
+  async function openInterview(id: string): Promise<InterviewFailure | null> {
+    if (enteringRef.current) return null;
+    enteringRef.current = true;
+    setOpening(true);
+    // Inside the click handler, as in handleStart.
+    if (videoOn) tts.prime();
+    const result = await continueInterview(id).catch(
+      (): InterviewFailure => ({ success: false, code: "OPEN_FAILED", error: MESSAGES.openFailed })
+    );
+    const repliedAt = Date.now();
+    enteringRef.current = false;
+    setOpening(false);
+    if (!mountedRef.current) return null;
+    if (!result.success) return result;
+    // A report opened meanwhile stays.
+    if (screenRef.current.detail || screenRef.current.phase === "feedback") return null;
+
+    clearLiveState();
+    setStartInfo(null);
+    setNotice(null);
+    setSetupError(null);
+    setResumeError(null);
+    setPastError(null);
+    setSessionId(id);
+    showSavedTurns(result.turns);
+    setSession({ round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false });
+    setDeadline(repliedAt + result.remainingMs);
+    setContinued(true);
+    justOpenedRef.current = true;
+    setPhase("interview");
+    setActiveTab("interview");
+    void refreshPast();
+    return null;
+  }
+
+  /** Replaces the conversation with what is saved, and requests the next question if none is open. */
+  function showSavedTurns(saved: SavedTurn[]) {
+    jumpRef.current = true;
+    setTurns(saved);
+    if (saved[saved.length - 1]?.answer) setFetchNext(true);
   }
 
   /** Clears the message for a new try. A finished interview stays finished. */
@@ -497,17 +587,22 @@ export default function MockInterviewApp() {
   }
 
   /** `resend`: the answer is already saved and only its next question is missing. */
-  async function sendAnswer(id: string, text: string, resend?: InterviewFailure) {
+  async function sendAnswer(id: string, text: string, resend = false) {
+    if (busyRef.current) return;
     beginRequest();
     setPendingAnswer(text);
-    if (resend) setFocusNext({ el: () => slotRef.current });
+    if (resend) {
+      setSlotText(MESSAGES.gettingQuestion);
+      setFocusNext({ el: () => slotRef.current, preventScroll: justOpenedRef.current });
+    }
     // Without a reply, or when saving again failed, the first answer is still saved.
     const lost: InterviewFailure = resend
-      ? { ...resend, error: questionFailed() }
+      ? { success: false, code: "QUESTION_FAILED", stage: "question", answerSaved: true, error: questionFailed() }
       : { success: false, code: "ANSWER_NOT_SAVED", error: MESSAGES.sendFailed };
     let scored = false;
     try {
       const result = await submitInterviewAnswer(id, { text, turnIndex: turns.length - 1 }).catch(() => lost);
+      if (resend) setSlotText(null);
       if (!result.success) {
         const refusal = result.code === "ANSWER_NOT_SAVED" ? lost : result;
         scored = refusal.stage === "scoring" || refusal.code === "ALREADY_FINISHED";
@@ -522,6 +617,11 @@ export default function MockInterviewApp() {
       if (result.done) {
         scored = true;
         showFeedback(result);
+      } else if (result.turns) {
+        // Time ran out meanwhile: a question that is still open is not shown.
+        showSavedTurns(finishWhenIdleRef.current ? result.turns.filter((t) => t.answer) : result.turns);
+        setPracticeFb(null);
+        if (result.nextLevel) setCurrentLevel(result.nextLevel);
       } else if (practiceActive && result.feedback !== undefined) {
         setLastAnswer(text);
         setPracticeFb({
@@ -534,7 +634,7 @@ export default function MockInterviewApp() {
           nextLevel: result.nextLevel,
         });
       } else {
-        setLastAnswer(text, result.question);
+        setLastAnswer(text, finishWhenIdleRef.current ? undefined : result.question);
       }
     } finally {
       setPendingAnswer(null);
@@ -644,7 +744,7 @@ export default function MockInterviewApp() {
 
   function handleNoticeAction(action: NoticeAction) {
     if (!failure || !sessionId) return;
-    if (action === "retry-question") void sendAnswer(sessionId, lastTurn?.answer ?? "", failure);
+    if (action === "retry-question") void sendAnswer(sessionId, lastTurn?.answer ?? "", true);
     else if (action === "setup") {
       resetToSetup("interview");
       setFocusNext({ el: selectedTab });
@@ -708,6 +808,8 @@ export default function MockInterviewApp() {
   function clearLiveState() {
     clearLiveTexts();
     setTimeUp(false);
+    setContinued(false);
+    setFetchNext(false);
     setRemainingSeconds(null);
     autoEndedRef.current = false;
     finishWhenIdleRef.current = false;
@@ -958,7 +1060,8 @@ export default function MockInterviewApp() {
                 <button
                   type="submit"
                   disabled={starting}
-                  className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors disabled:opacity-50"
+                  aria-disabled={opening || undefined}
+                  className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors disabled:opacity-50 aria-disabled:opacity-50"
                 >
                   {starting
                     ? "Analysing your resume…"
@@ -972,10 +1075,15 @@ export default function MockInterviewApp() {
           )}
 
           {phase === "interview" && (
-            <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent overflow-hidden">
+            <div
+              ref={cardRef}
+              className="scroll-mt-20 rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent overflow-hidden"
+            >
               <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-purple-600 to-indigo-600">
                 <div className="flex items-center gap-3">
-                  <p className="text-sm font-semibold text-white">Question {turns.length}</p>
+                  <p className="text-sm font-semibold text-white">
+                    {questionOpen ? `Question ${turns.length}` : `${answeredOnScreen} answered`}
+                  </p>
                   {practiceActive && (
                     <span className="text-xs px-2 py-0.5 rounded-full bg-black/20 text-purple-100">
                       {ROUNDS[session.round].label} · Practice mode
@@ -1016,6 +1124,12 @@ export default function MockInterviewApp() {
                 )}
               </div>
 
+              {continued && (
+                <p id="clock-note" className="px-5 pt-3 text-xs text-slate-300">
+                  {MESSAGES.clockKeptRunning}
+                </p>
+              )}
+
               {startInfo?.source === "upload" && startInfo.fileName && (
                 <p className="px-5 pt-3 text-xs text-slate-300">Using uploaded file: {startInfo.fileName}</p>
               )}
@@ -1045,6 +1159,7 @@ export default function MockInterviewApp() {
                   muted={voice.muted}
                   onToggleMute={() => voice.setMuted(!voice.muted)}
                   onReplay={voice.replay}
+                  canReplay={questionOpen}
                   voiceSupported={voice.isSupported()}
                 />
               )}
@@ -1054,14 +1169,18 @@ export default function MockInterviewApp() {
                 role="log"
                 aria-live="polite"
                 aria-label="Interview conversation"
-                className="max-h-[28rem] min-h-[16rem] space-y-4 overflow-y-auto px-5 py-4"
+                tabIndex={0}
+                className="max-h-[28rem] min-h-[16rem] space-y-4 overflow-y-auto px-5 py-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-purple-500"
               >
                 {turns.map((t, i) => {
                   const shownAnswer = t.answer ?? (i === turns.length - 1 ? pendingAnswer ?? undefined : undefined);
                   return (
                   <div key={i} className="space-y-2">
                     <div className="flex justify-start">
-                      <div className="max-w-[85%] rounded-lg bg-white/[0.06] px-3 py-2 text-sm text-slate-100">
+                      <div
+                        id={i === turns.length - 1 ? "current-question" : undefined}
+                        className="max-w-[85%] rounded-lg bg-white/[0.06] px-3 py-2 text-sm text-slate-100"
+                      >
                         {t.question}
                       </div>
                     </div>
@@ -1075,7 +1194,7 @@ export default function MockInterviewApp() {
                   </div>
                   );
                 })}
-                {submitting && !scoring && (
+                {submitting && !scoring && questionOpen && (
                   <div className="flex justify-start">
                     <div className="flex items-center gap-1 rounded-lg bg-white/[0.06] px-3 py-2.5">
                       <span className="sr-only">Interviewer is typing</span>
@@ -1094,7 +1213,7 @@ export default function MockInterviewApp() {
                 failure={failure}
                 notice={liveNotice}
                 text={slotText}
-                answeredOnScreen={turns.filter((t) => t.answer).length}
+                answeredOnScreen={answeredOnScreen}
                 onAction={handleNoticeAction}
               />
 
@@ -1173,6 +1292,8 @@ export default function MockInterviewApp() {
                   onChange={(e) => setAnswer(e.target.value)}
                   onKeyDown={handleAnswerKeyDown}
                   aria-label="Your answer"
+                  // A log that appears already filled is not read out.
+                  aria-describedby={continued ? "clock-note current-question" : undefined}
                   placeholder={answerMode === "speak" ? "Your transcribed answer will appear here - edit if needed..." : "Type your answer..."}
                   // Read-only instead of disabled, so focus stays in the box.
                   readOnly={submitting}
@@ -1217,6 +1338,7 @@ export default function MockInterviewApp() {
           <PastInterviews
             visible={listVisible}
             sessions={pastSessions}
+            receivedAt={receivedAt}
             openSessionId={phase === "interview" && !finishedElsewhere ? sessionId : null}
             recoveryOn={Boolean(interview.finishRecovery)}
             roundsOn={roundsOn}
@@ -1224,6 +1346,8 @@ export default function MockInterviewApp() {
             onOpen={openDetail}
             onDetail={showDetail}
             onRefresh={refreshPast}
+            continueOn={!starting && (phase !== "interview" || finishedElsewhere)}
+            onContinue={openInterview}
           />
           {listVisible && (
             <>

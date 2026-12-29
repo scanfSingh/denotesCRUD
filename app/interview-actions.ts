@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "crypto";
 import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
@@ -9,21 +10,26 @@ import { finishInterview } from "@/lib/interview/finish";
 import { AI_DEADLINE_MS } from "@/lib/interview/finishConfig";
 import {
   MESSAGES,
+  noMoreQuestions,
   questionBudget,
   questionFailed,
   questionLimit,
   retryBudget,
   retryLimit,
   scoringFailed,
+  timeUpForInterview,
 } from "@/lib/interview/messages";
 import {
   appendNextQuestion,
+  claimQuestion,
   closeWithoutAnswers,
   getInterviewSession,
   hasLiveClaim,
   listInterviewSessions,
   isInterviewTimeUp,
   getCompletedInterviewFeedbacks,
+  releaseQuestion,
+  remainingMs,
   saveAnswer,
   saveRetry,
   type InterviewFeedback,
@@ -44,18 +50,18 @@ import {
   type LevelTrend,
   type SessionSettings,
 } from "@/lib/interview/rounds";
-import { countAnsweredTurns, isValidSessionId, toInterviewDetail } from "@/lib/interview/sessionView";
+import { countAnsweredTurns, isValidSessionId, toInterviewDetail, toSavedTurns } from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/interview/insightsStore";
-import type { AnswerInput, InterviewFailure, InterviewFailureCode } from "@/types/interview";
+import type { AnswerInput, InterviewFailure, InterviewFailureCode, SavedTurn } from "@/types/interview";
 
 /**
  * Server actions backing the /mock-interview page. Resume upload +
  * session creation is a plain route (app/api/interview/start) since it
  * needs multipart/form-data; everything after that - submitting an
- * answer, ending early, listing past interviews - is a normal action.
+ * answer, continuing, ending early, listing past interviews - is a normal action.
  */
 
 /** Round/mode/adaptive of a session; forced to the defaults while the flag is off. */
@@ -99,6 +105,8 @@ export type InterviewStepResult =
       success: true;
       done: false;
       question: string;
+      /** Set when the interview has moved past `question`: everything that is saved now. */
+      turns?: SavedTurn[];
       /** Practice mode only: null when the model gave no usable feedback. */
       feedback?: AnswerFeedback | null;
       /** Practice + adaptive only: level of the answered question, and how the next one moves. */
@@ -123,19 +131,44 @@ const doneStep = (doc: InterviewSessionDoc & { feedback: InterviewFeedback }): I
 async function storedStep(doc: Session, turnIndex: number): Promise<InterviewStepResult> {
   const turn = doc.turns[turnIndex];
   const next = doc.turns[turnIndex + 1];
+  const last = doc.turns[doc.turns.length - 1];
+  const step = {
+    success: true,
+    done: false,
+    question: next.question,
+    ...(next.answer?.trim() ? { turns: toSavedTurns(doc.turns) } : {}),
+  } as const;
   const settings = sessionSettings(doc, await isRoundsPracticeEnabled());
-  if (settings.mode !== "practice") return { success: true, done: false, question: next.question };
+  if (settings.mode !== "practice") return step;
   const level = parseLevel(turn.level) ?? doc.difficulty;
   const following = parseLevel(next.level) ?? level;
   const trend: LevelTrend =
     following === level ? "same" : nextLevel(level, 10) === following ? "harder" : "easier";
   return {
-    success: true,
-    done: false,
-    question: next.question,
+    ...step,
     feedback: turn.feedback ?? null,
-    ...(settings.adaptive ? { level, nextLevel: following, levelTrend: trend } : {}),
+    ...(settings.adaptive
+      ? { level, nextLevel: parseLevel(last.level) ?? following, levelTrend: trend }
+      : {}),
   };
+}
+
+/** The step for the saved answer `turnIndex` when no question is to be fetched, else null. */
+async function settledStep(doc: Session, turnIndex: number): Promise<InterviewStepResult | null> {
+  if (doc.status === "completed") {
+    return doc.feedback
+      ? doneStep({ ...doc, feedback: doc.feedback })
+      : fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
+  }
+  if (doc.turns[turnIndex + 1]) return await storedStep(doc, turnIndex);
+  if (hasLiveClaim(doc)) {
+    return fail("SCORING_IN_PROGRESS", MESSAGES.scoringInProgress, {
+      stage: "scoring",
+      answerSaved: true,
+      answeredCount: countAnsweredTurns(doc.turns),
+    });
+  }
+  return null;
 }
 
 /** Why saveAnswer refused; `doc` when this answer is stored and only the next step is missing. */
@@ -148,27 +181,11 @@ async function explainRefusedAnswer(
   const doc = await getInterviewSession(sessionId, userId);
   if (!doc) return { result: fail("NOT_FOUND", MESSAGES.notFound) };
   const turn = doc.turns[turnIndex];
-  const same = turn?.answer?.trim() === text;
-
-  if (doc.status === "completed") {
-    return {
-      result:
-        same && doc.feedback
-          ? doneStep({ ...doc, feedback: doc.feedback })
-          : fail("ALREADY_FINISHED", MESSAGES.alreadyFinished),
-    };
+  if (turn?.answer?.trim() === text) {
+    const result = await settledStep(doc, turnIndex);
+    return result ? { result } : { doc };
   }
-  if (same && doc.turns[turnIndex + 1]) return { result: await storedStep(doc, turnIndex) };
-  if (same && hasLiveClaim(doc)) {
-    return {
-      result: fail("SCORING_IN_PROGRESS", MESSAGES.scoringInProgress, {
-        stage: "scoring",
-        answerSaved: true,
-        answeredCount: countAnsweredTurns(doc.turns),
-      }),
-    };
-  }
-  if (same) return { doc };
+  if (doc.status === "completed") return { result: fail("ALREADY_FINISHED", MESSAGES.alreadyFinished) };
   // A question that is open again was refused because of a scoring that has just ended.
   const openAgain = turnIndex === doc.turns.length - 1 && !turn?.answer?.trim();
   if (hasLiveClaim(doc) || openAgain) {
@@ -177,15 +194,39 @@ async function explainRefusedAnswer(
   return { result: fail("MOVED_ON", MESSAGES.movedOn) };
 }
 
-/** Asks for the question after the saved answer `turnIndex` and stores it once. Never throws. */
-async function askNextQuestion(userId: string, doc: Session, turnIndex: number): Promise<InterviewStepResult> {
-  const sessionId = doc._id.toString();
-  const answeredCount = countAnsweredTurns(doc.turns);
+/** The reply when the next question is not this request's to fetch or store. */
+async function notOurQuestion(userId: string, sessionId: string, turnIndex: number): Promise<InterviewStepResult> {
+  const doc = await getInterviewSession(sessionId, userId);
+  if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);
+  return (
+    (await settledStep(doc, turnIndex)) ??
+    fail("QUESTION_FAILED", MESSAGES.questionPending, {
+      stage: "question",
+      answerSaved: true,
+      answeredCount: countAnsweredTurns(doc.turns),
+    })
+  );
+}
+
+/**
+ * Asks for the question after the saved answer `turnIndex` and stores it once.
+ * The claim comes before the daily limit, so one fetch runs per question.
+ * Never throws.
+ */
+async function askNextQuestion(userId: string, session: Session, turnIndex: number): Promise<InterviewStepResult> {
+  const sessionId = session._id.toString();
+  const token = randomUUID();
+  const release = () => releaseQuestion({ userId, sessionId, token });
+  const answeredCount = countAnsweredTurns(session.turns);
   const saved = { stage: "question", answerSaved: true, answeredCount } as const;
   try {
     const roundsOn = await isRoundsPracticeEnabled();
-    const settings = sessionSettings(doc, roundsOn);
+    const settings = sessionSettings(session, roundsOn);
     const practice = settings.mode === "practice";
+
+    const now = new Date();
+    const doc = await claimQuestion({ userId, sessionId, turnIndex, token, now });
+    if (!doc) return await notOurQuestion(userId, sessionId, turnIndex);
     const currentLevel: InterviewLevel = parseLevel(doc.turns[turnIndex]?.level) ?? doc.difficulty;
 
     await enforceAiUse(userId, "interview");
@@ -200,10 +241,13 @@ async function askNextQuestion(userId: string, doc: Session, turnIndex: number):
         ...(roundsOn ? settings : {}),
       },
       false,
-      { deadlineAt: Date.now() + AI_DEADLINE_MS }
+      { deadlineAt: now.getTime() + AI_DEADLINE_MS }
     );
     // Every ending goes through finishInterview, so a report is no answer here.
-    if (result.type !== "question") return fail("QUESTION_FAILED", questionFailed(), saved);
+    if (result.type !== "question") {
+      await release();
+      return fail("QUESTION_FAILED", questionFailed(), saved);
+    }
 
     // Practice: feedback and the next question came from this one call.
     // Real + adaptive: the model's hidden score only moves the level; it is
@@ -217,21 +261,13 @@ async function askNextQuestion(userId: string, doc: Session, turnIndex: number):
       userId,
       sessionId,
       turnIndex,
+      token,
       question: result.question,
       ...(settings.adaptive ? { level: next } : {}),
       ...(practice ? { practice: { feedback: answerFeedback } } : {}),
     });
-    if (!added) {
-      // Another request finished the interview or stored its question first.
-      const current = await getInterviewSession(sessionId, userId);
-      if (current?.status === "completed" && current.feedback) {
-        return doneStep({ ...current, feedback: current.feedback });
-      }
-      if (current?.status === "in_progress" && current.turns[turnIndex + 1]) {
-        return await storedStep(current, turnIndex);
-      }
-      return fail("QUESTION_FAILED", questionFailed(), saved);
-    }
+    // Another request finished the interview or took over the question.
+    if (!added) return await notOurQuestion(userId, sessionId, turnIndex);
 
     if (!practice) return { success: true, done: false, question: result.question };
     return {
@@ -248,6 +284,7 @@ async function askNextQuestion(userId: string, doc: Session, turnIndex: number):
         : {}),
     };
   } catch (error) {
+    await release();
     if (error instanceof AiLimitError) return fail("AI_LIMIT_REACHED", questionLimit(), saved);
     if (error instanceof AiBudgetError) {
       return fail("AI_BUDGET_REACHED", questionBudget(answeredCount, error.resetsAt), saved);
@@ -382,6 +419,54 @@ export async function retryInterviewAnswer(
   }
 }
 
+export type ContinueInterviewResult =
+  | {
+      success: true;
+      /** In order. `answer` is left out when blank. Only the last one can be open. */
+      turns: SavedTurn[];
+      /** Server's time left, > 0. */
+      remainingMs: number;
+    }
+  | InterviewFailure;
+
+/** The maximum number of questions is reached and the last one is answered. */
+function noQuestionLeft({ turns }: Pick<InterviewSessionDoc, "turns">): boolean {
+  return turns.length >= interviewConfig.maxTurns && Boolean(turns[turns.length - 1]?.answer?.trim());
+}
+
+/** Opens an interrupted interview: what is saved and the time left. Changes nothing and never calls the AI. */
+export async function continueInterview(sessionId: string): Promise<ContinueInterviewResult> {
+  let logUserId: string | null = null;
+  try {
+    const userId = await getCurrentUserId();
+    logUserId = userId;
+    if (!userId) return fail("UNAUTHORIZED", "Unauthorized");
+    if (!isValidSessionId(sessionId)) return fail("NOT_FOUND", MESSAGES.notFound);
+
+    const doc = await getInterviewSession(sessionId, userId);
+    if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);
+    if (doc.status === "completed") {
+      return doc.feedback
+        ? fail("ALREADY_FINISHED", MESSAGES.alreadyFinishedClose)
+        : fail("ALREADY_FINISHED", MESSAGES.closed, { answeredCount: 0 });
+    }
+
+    const answeredCount = countAnsweredTurns(doc.turns);
+    // The stored mode counts, also while rounds and practice mode is switched off.
+    if (normalizeSessionSettings(doc).mode === "practice") {
+      return fail("NOT_CONTINUABLE", MESSAGES.practiceNotContinued, { answeredCount });
+    }
+    if (hasLiveClaim(doc)) return fail("SCORING_IN_PROGRESS", MESSAGES.scoringInProgress, { answeredCount });
+    const left = remainingMs(doc);
+    if (left === 0) return fail("TIME_UP", timeUpForInterview(answeredCount), { answeredCount });
+    if (noQuestionLeft(doc)) return fail("NOT_CONTINUABLE", noMoreQuestions(answeredCount), { answeredCount });
+    return { success: true, turns: toSavedTurns(doc.turns), remainingMs: left };
+  } catch (error) {
+    logError("action/continueInterview", error, { userId: logUserId });
+    return fail("OPEN_FAILED", MESSAGES.openFailed);
+  }
+}
+
 export type EndInterviewResult =
   | { success: true; feedback: InterviewFeedback; noAnswers?: false; excludedFromVerdict?: true }
   | { success: true; noAnswers: true }
@@ -467,6 +552,10 @@ export interface InterviewSummary {
   createdAt: string;
   round: InterviewRound;
   mode: InterviewMode;
+  /** Server's time left when the list was read; 0 when finished. */
+  remainingMs: number;
+  /** Unfinished, real, and a question is open or can still be asked. Does not look at the time. */
+  canContinue: boolean;
 }
 
 export async function getMyInterviewSessions(): Promise<InterviewSummary[]> {
@@ -474,18 +563,25 @@ export async function getMyInterviewSessions(): Promise<InterviewSummary[]> {
   if (!userId) return [];
 
   const docs = await listInterviewSessions(userId);
-  return docs.map((d) => ({
-    id: d._id.toString(),
-    role: d.role,
-    difficulty: d.difficulty,
-    durationMinutes: d.durationMinutes,
-    status: d.status,
-    answeredCount: countAnsweredTurns(d.turns),
-    score: d.feedback?.score,
-    endedWithoutAnswers: d.endedWithoutAnswers,
-    createdAt: d.createdAt.toISOString(),
-    ...(({ round, mode }) => ({ round, mode }))(normalizeSessionSettings(d)),
-  }));
+  return docs.map((d) => {
+    const { round, mode } = normalizeSessionSettings(d);
+    const unfinished = d.status === "in_progress";
+    return {
+      id: d._id.toString(),
+      role: d.role,
+      difficulty: d.difficulty,
+      durationMinutes: d.durationMinutes,
+      status: d.status,
+      answeredCount: countAnsweredTurns(d.turns),
+      score: d.feedback?.score,
+      endedWithoutAnswers: d.endedWithoutAnswers,
+      createdAt: d.createdAt.toISOString(),
+      round,
+      mode,
+      remainingMs: unfinished ? remainingMs(d) : 0,
+      canContinue: unfinished && mode === "real" && !noQuestionLeft(d),
+    };
+  });
 }
 
 export interface InterviewDetail {

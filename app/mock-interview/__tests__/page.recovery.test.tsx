@@ -48,7 +48,8 @@ const fail = (code: InterviewFailure["code"], error: string, over: Partial<Inter
 const START = new Date("2026-05-01T10:00:00Z").getTime();
 const past = (over = {}) => ({
   id: "old", role: "Backend", difficulty: "easy", durationMinutes: 30, status: "in_progress", answeredCount: 2,
-  createdAt: "2025-01-01T00:00:00Z", round: "technical", mode: "real", ...over,
+  createdAt: "2025-01-01T00:00:00Z", round: "technical", mode: "real",
+  remainingMs: 0, canContinue: true, ...over,
 });
 const pastDetail = (over = {}) => ({
   id: "old", role: "Backend", difficulty: "easy", durationMinutes: 30, createdAt: "2025-01-01T00:00:00Z",
@@ -131,6 +132,8 @@ describe("after an answer", () => {
     expect(slot()).toHaveTextContent(questionLimit());
     expect(slot()).toHaveFocus();
     expect(screen.queryByLabelText("Your answer")).toBeNull();
+    // No question is open, so none is named as the current one.
+    expect(screen.getByText("1 answered")).toBeInTheDocument();
     expect(within(screen.getByRole("log")).getByText("my answer")).toBeInTheDocument();
     await user.click(button("Get feedback on your 3 answers"));
     expect(a.endInterviewEarly).not.toHaveBeenCalled();

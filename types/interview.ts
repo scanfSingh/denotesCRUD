@@ -22,8 +22,12 @@ export type InterviewFailureCode =
   | "NO_ANSWERS"
   | "ANSWERS_APPEARED"
   | "CLOSE_FAILED"
-  // Practice retry only.
+  /** Opening an interrupted interview: practice, or no question left. */
+  | "NOT_CONTINUABLE"
+  | "OPEN_FAILED"
+  /** Practice retry, and opening an interrupted interview. */
   | "TIME_UP"
+  // Practice retry only.
   | "NOT_RETRYABLE"
   | "RETRY_FAILED";
 
@@ -38,6 +42,12 @@ export interface InterviewFailure {
   answerSaved?: true;
   /** Saved answers, counted on the server; set for the stages "question" and "scoring" when known. */
   answeredCount?: number;
+}
+
+/** One question of a saved interview; `answer` is left out when blank. */
+export interface SavedTurn {
+  question: string;
+  answer?: string;
 }
 
 /** An answer and the 0-based index of the question it was written for. */

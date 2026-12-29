@@ -6,6 +6,7 @@ jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock("../../interview-actions", () => ({
   submitInterviewAnswer: jest.fn(),
   endInterviewEarly: jest.fn(),
+  continueInterview: jest.fn(),
   getMyInterviewSessions: jest.fn(),
   getMyInterviewDetail: jest.fn(),
   getLearningInsights: jest.fn(),
@@ -27,7 +28,7 @@ jest.mock("../../components/AudioRecorder", () => ({
   default: ({ disabled }: { disabled?: boolean }) => <div data-testid="recorder" data-disabled={String(Boolean(disabled))} />,
 }));
 
-let flags: { interview: { enabled: boolean; video?: boolean } } = { interview: { enabled: true, video: true } };
+let flags: { interview: { enabled: boolean; video?: boolean; finishRecovery?: boolean } } = { interview: { enabled: true, video: true } };
 jest.mock("../../components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 
 const order: string[] = [];
@@ -66,6 +67,7 @@ beforeEach(() => {
   flags = { interview: { enabled: true, video: true } };
   t.prime.mockImplementation(() => order.push("prime"));
   Element.prototype.scrollTo = jest.fn();
+  Element.prototype.scrollIntoView = jest.fn();
   HTMLMediaElement.prototype.play = jest.fn().mockResolvedValue(undefined);
   global.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockImplementation(async (url: string) => {
@@ -216,6 +218,55 @@ describe("flag on", () => {
     ttsListeners.forEach((l) => l());
     await waitFor(() => expect(screen.getByTestId("recorder")).toHaveAttribute("data-disabled", "true"));
     expect(screen.getByText("Interviewer speaking")).toBeInTheDocument();
+  });
+
+  describe("continue", () => {
+    const MISSING = [{ question: "Old question?", answer: "Old answer" }];
+    async function toMissingQuestion(remainingMs: number) {
+      flags = { interview: { enabled: true, video: true, finishRecovery: true } };
+      gum.mockResolvedValue(fakeStream().stream);
+      a.getMyInterviewSessions.mockResolvedValue([
+        {
+          id: "old", role: "Backend", difficulty: "easy", durationMinutes: 30, status: "in_progress", answeredCount: 1,
+          createdAt: new Date().toISOString(), round: "technical", mode: "real", remainingMs: 600_000, canContinue: true,
+        },
+      ]);
+      a.continueInterview.mockImplementation(async () => {
+        order.push("continue");
+        return { success: true, turns: MISSING, remainingMs };
+      });
+      let arrive!: (v: unknown) => void;
+      a.submitInterviewAnswer.mockReturnValue(new Promise((r) => (arrive = r)));
+      const user = userEvent.setup();
+      render(<MockInterviewPage />);
+      await user.click(screen.getByRole("tab", { name: "Report" }));
+      const button = await screen.findByRole("button", { name: /^Continue/ });
+      expect(gum).not.toHaveBeenCalled();
+      await user.click(button);
+      await screen.findByText("Old question?");
+      return arrive;
+    }
+
+    it("primes in the click, and speaks only the open question, once", async () => {
+      const arrive = await toMissingQuestion(600_000);
+      expect(order).toEqual(["prime", "continue"]);
+      expect(gum).toHaveBeenCalledTimes(1);
+      expect(t.speak).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Replay question" })).toBeDisabled();
+      arrive({ success: true, done: false, question: "New question?" });
+      await screen.findByText("New question?");
+      expect(t.speak.mock.calls).toEqual([["New question?"]]);
+      expect(screen.getByRole("button", { name: "Replay question" })).toBeEnabled();
+    });
+
+    it("does not speak a question that arrives after the time", async () => {
+      a.endInterviewEarly.mockReturnValue(new Promise(() => {}));
+      const arrive = await toMissingQuestion(1000);
+      await waitFor(() => expect(screen.getByRole("timer")).toHaveTextContent("0:00"), { timeout: 3000 });
+      arrive({ success: true, done: false, question: "New question?" });
+      await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1));
+      expect(t.speak).not.toHaveBeenCalled();
+    });
   });
 
   it("only calls /api/interview/* and never constructs MediaRecorder", async () => {

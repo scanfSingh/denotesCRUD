@@ -1,4 +1,4 @@
-/** Every text about ending, scoring and saving an interview. Pure, safe in client code. */
+/** Every text about continuing, ending, scoring and saving an interview. Pure, safe in client code. */
 
 const count = (n: number) => `${n} ${n === 1 ? "answer" : "answers"}`;
 
@@ -12,6 +12,22 @@ const KEPT = "Your earlier answer and feedback are kept.";
 
 export function feedbackButtonLabel(n: number): string {
   return `Get feedback on your ${count(n)}`;
+}
+
+/** Rounded down, so it never promises more time than there is. */
+export function continueLabel(leftMs: number): string {
+  const left = leftMs < 60_000 ? "less than 1" : Math.floor(leftMs / 60_000);
+  return `Continue (${left} min left)`;
+}
+
+export function timeUpForInterview(n: number): string {
+  const next =
+    n === 0 ? "There are no saved answers, so you can close it." : `You can get feedback on your ${count(n)}.`;
+  return `Time is up for this interview. ${next}`;
+}
+
+export function noMoreQuestions(n: number): string {
+  return `There are no more questions in this interview. You can get feedback on your ${count(n)}.`;
 }
 
 export function answersSaved(n?: number): string {
@@ -77,4 +93,10 @@ export const MESSAGES = {
   retryFailed:
     "We couldn't check this attempt just now. Your earlier answer and feedback are kept. Please try again in a few minutes.",
   sendFailed: "We couldn't reach the server. Your text is still in the box. Please send it again.",
+  opening: "Opening...",
+  openFailed: "We couldn't open this interview just now. Please try again.",
+  clockKeptRunning: "The clock kept running while you were away.",
+  questionPending: "Your next question is already being prepared. Try again in a moment.",
+  gettingQuestion: "Getting your next question...",
+  practiceNotContinued: "Practice interviews can't be continued. You can still finish this one here.",
 } as const;

@@ -294,6 +294,16 @@ goes through `finishInterview` in `lib/interview/finish.ts`.
 - **Recovery** (`interview.finishRecovery`, on by default): unfinished
   interviews among the 20 most recent can be finished, or closed when they have
   no answers, from "Past interviews" in the Report tab.
+- **Continuing** (same flag): a real interview with time left can be opened
+  again with "Continue (M min left)". `continueInterview` returns the saved
+  questions and answers and the time left by the server's clock, which never
+  pauses. It makes no AI call and uses no daily limit. Practice interviews
+  can't be continued.
+- **One next question**: fetching a question is claimed on the session document
+  (`questionClaim`) before the daily limit is counted, so double clicks, tabs
+  and devices give one AI call and one question. A failed or refused fetch
+  frees the claim at once; one that ends without reporting back expires after
+  2 minutes. The claim never blocks finishing the interview.
 - **Older interviews**: new sessions carry `schemaVersion`. An interview without
   it that is finished with the Report tab button is stored with
   `excludedFromVerdict: true` and is left out of the Job ready verdict and the

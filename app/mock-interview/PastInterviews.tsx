@@ -8,7 +8,7 @@ import {
   type InterviewSummary,
 } from "../interview-actions";
 import type { InterviewFailure } from "@/types/interview";
-import { MESSAGES, feedbackButtonLabel, scoringFailed } from "@/lib/interview/messages";
+import { MESSAGES, continueLabel, feedbackButtonLabel, scoringFailed } from "@/lib/interview/messages";
 import { formatRoundModeLabel } from "@/lib/interview/rounds";
 import InlineConfirm from "./InlineConfirm";
 import MessageSlot, { BTN } from "./MessageSlot";
@@ -20,6 +20,8 @@ interface Props {
   /** False while a report covers the list; a running request is kept. */
   visible: boolean;
   sessions: InterviewSummary[];
+  /** When `sessions` arrived, by this device's clock. */
+  receivedAt: number;
   /** The unfinished interview open in this page. */
   openSessionId: string | null;
   recoveryOn: boolean;
@@ -29,10 +31,20 @@ interface Props {
   onDetail: (detail: InterviewDetail) => void;
   /** Reads the list again. Must not reject. */
   onRefresh: () => Promise<void>;
+  /** No interview is open or starting in this page. */
+  continueOn: boolean;
+  /** Resolves to the failure to show, or null when it opened or no longer matters. Never rejects. */
+  onContinue: (id: string) => Promise<InterviewFailure | null>;
 }
 
-type Known = Partial<Pick<InterviewSummary, "status" | "score" | "endedWithoutAnswers" | "answeredCount">>;
-type FocusTarget = { id: string; to: "button" | "slot" };
+type Known = Partial<
+  Pick<
+    InterviewSummary,
+    "status" | "score" | "endedWithoutAnswers" | "answeredCount" | "remainingMs" | "canContinue"
+  >
+>;
+/** "continue" falls back to the other button, and both to the slot. */
+type FocusTarget = { id: string; to: "continue" | "button" | "slot" };
 
 /** What a reply told us wins over an older list; a finished row never goes back. */
 function withKnown(s: InterviewSummary, known?: Known): InterviewSummary {
@@ -43,9 +55,21 @@ function withKnown(s: InterviewSummary, known?: Known): InterviewSummary {
 const hasReport = (s: InterviewSummary) =>
   s.status === "completed" && typeof s.score === "number" && !s.endedWithoutAnswers;
 
+/** What a refused Continue says about the row. */
+function factsOf({ code, answeredCount }: InterviewFailure): Known {
+  return {
+    ...(answeredCount !== undefined ? { answeredCount } : {}),
+    ...(code === "TIME_UP" ? { remainingMs: 0 } : {}),
+    ...(code === "NOT_CONTINUABLE" ? { canContinue: false } : {}),
+    ...(code === "ALREADY_FINISHED" ? { status: "completed" } : {}),
+    ...(code === "ALREADY_FINISHED" && answeredCount === 0 ? { endedWithoutAnswers: true } : {}),
+  };
+}
+
 export default function PastInterviews({
   visible,
   sessions,
+  receivedAt,
   openSessionId,
   recoveryOn,
   roundsOn,
@@ -53,26 +77,58 @@ export default function PastInterviews({
   onOpen,
   onDetail,
   onRefresh,
+  continueOn,
+  onContinue,
 }: Props) {
   const baseId = useId();
   const [known, setKnown] = useState<Record<string, Known>>({});
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ id: string; action: "finish" | "continue" } | null>(null);
   const [notice, setNotice] = useState<{ id: string; text: string; untilReport: boolean } | null>(null);
   const [focus, setFocus] = useState<FocusTarget | null>(null);
+  // Drives the countdown; older than the list until the first tick.
+  const [now, setNow] = useState(0);
   // Set at once, so a second click before the next render does nothing.
   const busyRef = useRef(false);
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const continueRefs = useRef(new Map<string, HTMLButtonElement>());
   const slotRefs = useRef(new Map<string, HTMLDivElement>());
   // The callbacks of the latest render, for replies that arrive later.
   const callbacks = useRef({ onDetail, onRefresh });
   callbacks.current = { onDetail, onRefresh };
 
+  /** The server's time left, less what has passed on this device since the list arrived. */
+  const leftAt = (s: InterviewSummary, at: number) => s.remainingMs - Math.max(0, at - receivedAt);
+  const isRecoverable = (s: InterviewSummary) =>
+    s.status === "in_progress" && recoveryOn && s.id !== openSessionId;
+  const offersContinue = (s: InterviewSummary, at: number) =>
+    isRecoverable(s) &&
+    continueOn &&
+    s.canContinue &&
+    (leftAt(s, at) > 0 || (pending?.id === s.id && pending.action === "continue"));
+  const rows = sessions.map((s) => withKnown(s, known[s.id]));
+
+  const tickRef = useRef(() => {});
+  tickRef.current = () => {
+    const at = Date.now();
+    const focused = rows.find((s) => continueRefs.current.get(s.id) === document.activeElement);
+    if (focused && !offersContinue(focused, at)) setFocus({ id: focused.id, to: "button" });
+    setNow(at);
+  };
+  const counting = visible && rows.some((s) => offersContinue(s, now) && leftAt(s, now) > 0);
+  useEffect(() => {
+    if (!counting) return;
+    tickRef.current();
+    const interval = setInterval(() => tickRef.current(), 1000);
+    return () => clearInterval(interval);
+  }, [counting]);
+
   useEffect(() => {
     if (!focus) return;
-    const target = focus.to === "button" ? buttonRefs.current.get(focus.id) : undefined;
-    (target ?? slotRefs.current.get(focus.id))?.focus();
+    const target = focus.to === "continue" ? continueRefs.current.get(focus.id) : undefined;
+    const button = focus.to !== "slot" ? buttonRefs.current.get(focus.id) : undefined;
+    (target ?? button ?? slotRefs.current.get(focus.id))?.focus();
     setFocus(null);
   }, [focus]);
 
@@ -96,7 +152,7 @@ export default function PastInterviews({
     const finishing = s.answeredCount > 0;
     setConfirmingId(null);
     setNotice(null);
-    setPendingId(id);
+    setPending({ id, action: "finish" });
     setFocus({ id, to: "button" });
 
     let failure: InterviewFailure | null = null;
@@ -130,14 +186,33 @@ export default function PastInterviews({
     // Signed out, the list would come back empty and hide the message.
     if (failure?.code !== "UNAUTHORIZED") await callbacks.current.onRefresh();
     busyRef.current = false;
-    setPendingId(null);
+    setPending(null);
     if (!report && wasHere && focusIsHere(id)) setFocus({ id, to: "button" });
+  }
+
+  async function runContinue({ id }: InterviewSummary) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setConfirmingId(null);
+    setNotice(null);
+    setPending({ id, action: "continue" });
+    setFocus({ id, to: "continue" });
+
+    const failure = await onContinue(id);
+    const wasHere = focusIsHere(id);
+    if (failure) {
+      learn(id, factsOf(failure));
+      setNotice({ id, text: failure.error, untilReport: failure.code !== "ALREADY_FINISHED" });
+      if (failure.code !== "UNAUTHORIZED") await callbacks.current.onRefresh();
+    }
+    busyRef.current = false;
+    setPending(null);
+    if (failure && wasHere && focusIsHere(id)) setFocus({ id, to: "continue" });
   }
 
   function handleClick(s: InterviewSummary) {
     if (busyRef.current) return;
-    const timeLeft = new Date(s.createdAt).getTime() + s.durationMinutes * 60_000 - Date.now();
-    if (timeLeft > 0) {
+    if (leftAt(s, Date.now()) > 0) {
       setNotice(null);
       setConfirmingId(s.id);
     } else void run(s);
@@ -154,12 +229,12 @@ export default function PastInterviews({
         </p>
       )}
       <div className="flex flex-col gap-2">
-        {sessions.map((raw) => {
-          const s = withKnown(raw, known[raw.id]);
+        {rows.map((s) => {
           const infoId = `${baseId}-${s.id}`;
-          const recoverable = s.status === "in_progress" && recoveryOn && s.id !== openSessionId;
+          const recoverable = isRecoverable(s);
+          const continuable = offersContinue(s, now);
           const finishing = s.answeredCount > 0;
-          const pending = pendingId === s.id;
+          const action = pending?.id === s.id ? pending.action : null;
           const confirming = recoverable && confirmingId === s.id;
           const shown = notice?.id === s.id && !(notice.untilReport && hasReport(s)) ? notice.text : null;
           const info = (
@@ -188,9 +263,15 @@ export default function PastInterviews({
                   <span className="shrink-0 text-sm font-bold tabular-nums text-purple-300">{s.score}/10</span>
                 </button>
               ) : (
-                <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div
+                  className={`flex flex-col gap-2 px-4 py-3 ${
+                    continuable
+                      ? "md:flex-row md:items-center md:justify-between md:gap-4"
+                      : "sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  }`}
+                >
                   {info}
-                  <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+                  <div className={`flex shrink-0 flex-col gap-2 ${continuable ? "md:items-end" : "sm:items-end"}`}>
                     <span className="text-xs text-slate-400">
                       {s.endedWithoutAnswers
                         ? "Ended - no answers"
@@ -202,19 +283,31 @@ export default function PastInterviews({
                     </span>
                     {recoverable && !confirming && (
                       <div className="flex flex-wrap gap-2">
+                        {continuable && (
+                          <button
+                            ref={track(continueRefs, s.id)}
+                            type="button"
+                            aria-describedby={infoId}
+                            aria-disabled={pending !== null || undefined}
+                            onClick={() => void runContinue(s)}
+                            className={BTN.primary}
+                          >
+                            {action === "continue" ? MESSAGES.opening : continueLabel(leftAt(s, now))}
+                          </button>
+                        )}
                         <button
                           ref={track(buttonRefs, s.id)}
                           type="button"
                           aria-describedby={infoId}
-                          aria-disabled={pendingId !== null || undefined}
+                          aria-disabled={pending !== null || undefined}
                           onClick={() => handleClick(s)}
                           className={finishing ? BTN.outline : BTN.neutral}
                         >
                           {finishing
-                            ? pending
+                            ? action === "finish"
                               ? MESSAGES.preparing
                               : feedbackButtonLabel(s.answeredCount)
-                            : pending
+                            : action === "finish"
                               ? "Closing..."
                               : "Close interview"}
                         </button>
@@ -227,7 +320,7 @@ export default function PastInterviews({
                 <InlineConfirm
                   title={finishing ? MESSAGES.confirmFinish : MESSAGES.confirmClose}
                   confirmLabel={finishing ? "Get feedback" : "Close interview"}
-                  busy={pendingId !== null}
+                  busy={pending !== null}
                   onConfirm={() => void run(s)}
                   onCancel={() => {
                     setConfirmingId(null);
@@ -238,7 +331,7 @@ export default function PastInterviews({
               )}
               <MessageSlot
                 ref={track(slotRefs, s.id)}
-                message={pending && finishing ? MESSAGES.preparing : shown}
+                message={action === "finish" && finishing ? MESSAGES.preparing : shown}
                 className="px-4 pb-3 pt-1"
               />
             </div>

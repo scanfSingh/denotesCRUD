@@ -13,6 +13,7 @@ function setup(over: Partial<React.ComponentProps<typeof InterviewVideoPanel>> =
     muted: false,
     onToggleMute: jest.fn(),
     onReplay: jest.fn(),
+    canReplay: true,
     voiceSupported: true,
     ...over,
   };
@@ -57,6 +58,11 @@ describe("InterviewVideoPanel", () => {
     const p = setup();
     await userEvent.click(screen.getByRole("button", { name: "Replay question" }));
     expect(p.onReplay).toHaveBeenCalled();
+  });
+
+  it("replay is disabled while no question is open", () => {
+    setup({ canReplay: false });
+    expect(screen.getByRole("button", { name: "Replay question" })).toBeDisabled();
   });
 
   it("shows loading and speaking indicators", () => {

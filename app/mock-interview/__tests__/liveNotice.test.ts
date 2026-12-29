@@ -1,4 +1,5 @@
 import type { InterviewFailure } from "@/types/interview";
+import { MESSAGES } from "@/lib/interview/messages";
 import { liveNoticeFor } from "../liveNotice";
 
 const at = (questionOpen: boolean, timeUp: boolean) => ({ questionOpen, timeUp });
@@ -40,4 +41,20 @@ it.each([
   ["UNAUTHORIZED", undefined, LATE, "hidden", ["setup"]],
 ] as const)("%s (%s) %o gives form %s with %j", (code, stage, state, form, actions) => {
   expect(liveNoticeFor(f(code, stage), state)).toEqual({ message: `text ${code}`, form, actions });
+});
+
+it("offers both ways on for a question that another request is fetching", () => {
+  const pending: InterviewFailure = {
+    success: false,
+    code: "QUESTION_FAILED",
+    error: MESSAGES.questionPending,
+    stage: "question",
+    answerSaved: true,
+    answeredCount: 2,
+  };
+  expect(liveNoticeFor(pending, SAVED)).toEqual({
+    message: MESSAGES.questionPending,
+    form: "hidden",
+    actions: ["retry-question", "feedback"],
+  });
 });
