@@ -12,6 +12,7 @@ import com.denotes.api.ApiTestBase;
 import com.denotes.api.TestTokens;
 import com.denotes.api.friends.FriendshipLookup;
 import com.denotes.api.tasks.UserNameLookup.UserInfo;
+import com.nimbusds.jose.JWSAlgorithm;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -285,5 +286,83 @@ class TaskControllerTest extends ApiTestBase {
         mvc.perform(auth(delete("/api/v1/tasks/nope"))).andExpect(status().isBadRequest());
         verify(repo, times(1)).delete(any(), any());
         verify(repo, never()).findAccessible(any(), any(), eq(true));
+    }
+
+    // ---- assignee id spelling ----
+
+    static final String HEX = "507f1f77bcf86cd7994390ab";
+    static final String UPPER = "507F1F77BCF86CD7994390AB";
+    static final String PADDED = " \u00a0507F1F77BCF86CD7994390AB\ufeff ";
+
+    private static String body(String assignedTo) {
+        return "{\"title\":\"t\",\"assignedTo\":\"" + assignedTo + "\"}";
+    }
+
+    private ObjectId pal() {
+        ObjectId pal = new ObjectId(HEX);
+        when(friends.areAcceptedFriends(user, pal)).thenReturn(true);
+        when(users.find(pal)).thenReturn(Optional.of(new UserInfo("Pal", "pal@x.org")));
+        when(users.find(user)).thenReturn(Optional.of(new UserInfo("Me", "me@x.org")));
+        when(repo.insert(any(), any(), any(), any(), any(), any(), any())).thenReturn(task);
+        when(repo.update(any(), any(), any(), any(), anyBoolean(), any(), any(), any())).thenReturn(true);
+        return pal;
+    }
+
+    @Test void updateUnchangedAssigneeInAnySpellingDoesNotNotify() throws Exception {
+        ObjectId pal = pal();
+        for (Object stored : List.of(pal, HEX, UPPER)) {
+            when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(taskDoc().append("assignedTo", stored)));
+            for (String sent : List.of(HEX, UPPER, PADDED)) {
+                mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(sent)))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.notify").doesNotExist());
+            }
+        }
+        verify(repo, times(9)).update(user, task, "t", "", false, pal, "Pal", null);
+    }
+
+    @Test void selfAssignmentInAnySpellingNeverNotifies() throws Exception {
+        ObjectId me = new ObjectId(HEX);
+        String bearer = TestTokens.build(TestTokens.SECRET, JWSAlgorithm.HS256,
+                TestTokens.claims(HEX, "denotes-web", "denotes-java-api", 60, 0));
+        when(friends.areAcceptedFriends(me, me)).thenReturn(true);
+        when(users.find(me)).thenReturn(Optional.of(new UserInfo("Me", "me@x.org")));
+        when(repo.insert(any(), any(), any(), any(), any(), any(), any())).thenReturn(task);
+        when(repo.findAccessible(me, task, true)).thenReturn(Optional.of(taskDoc()));
+        when(repo.update(any(), any(), any(), any(), anyBoolean(), any(), any(), any())).thenReturn(true);
+        for (String sent : List.of(UPPER, PADDED)) {
+            mvc.perform(post("/api/v1/tasks").header("Authorization", "Bearer " + bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(body(sent)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.notify").doesNotExist());
+            mvc.perform(put("/api/v1/tasks/" + TID).header("Authorization", "Bearer " + bearer)
+                            .contentType(MediaType.APPLICATION_JSON).content(body(sent)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.notify").doesNotExist());
+        }
+    }
+
+    @Test void newAssigneeInAnySpellingNotifiesOnCreateFirstAssignAndReassign() throws Exception {
+        ObjectId pal = pal();
+        for (String sent : List.of(UPPER, PADDED)) {
+            mvc.perform(auth(post("/api/v1/tasks")).content(body(sent)))
+                    .andExpect(status().isCreated()).andExpect(jsonPath("$.notify.to").value("pal@x.org"));
+            for (Document before : List.of(taskDoc(), taskDoc().append("assignedTo", friend))) {
+                when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(before));
+                mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(sent)))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.notify.to").value("pal@x.org"))
+                        .andExpect(jsonPath("$.notify.toName").value("Pal"))
+                        .andExpect(jsonPath("$.notify.fromName").value("Me"));
+            }
+        }
+        verify(repo, times(2)).insert(user, "t", "", "Me", pal, "Pal", null);
+        verify(repo, times(4)).update(user, task, "t", "", false, pal, "Pal", null);
+    }
+
+    @Test void whitespaceAssigneeIsUnassigned() throws Exception {
+        pal();
+        when(repo.findAccessible(user, task, true)).thenReturn(Optional.of(taskDoc()));
+        mvc.perform(auth(put("/api/v1/tasks/" + TID)).content(body(" \u00a0\ufeff ")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.notify").doesNotExist());
+        verify(repo).update(user, task, "t", "", false, null, null, null);
+        verifyNoInteractions(friends);
     }
 }

@@ -8,7 +8,7 @@ export interface TaskInput {
   description: string;
   /** Only sent by update. Absent means false (the form lacked "true"). */
   completed?: boolean;
-  /** Raw form string; omitted when blank. */
+  /** `normalizeAssigneeId` of the form value (trimmed, lower-case hex); omitted when blank. */
   assignedTo?: string;
   /** Epoch ms of `new Date(deadline)`; 0 for an Invalid Date; omitted when no deadline was given. */
   deadlineMs?: number;

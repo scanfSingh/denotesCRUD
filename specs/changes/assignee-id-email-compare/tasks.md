@@ -1,14 +1,14 @@
 # Tasks: assignee-id-email-compare
 
 ## Implementation Checklist
-- [ ] Add `normalizeAssigneeId` in `lib/tasks/assignee.ts` with unit tests
-- [ ] Use it in the Mongo path of `createTask` (input and self check)
-- [ ] Use it in the Mongo path of `updateTask` (input, self check, previous-assignee check)
-- [ ] Use it in `taskFormInput` for Java mode; update the `TaskInput.assignedTo` comment
-- [ ] Add `app/__tests__/actions.task-assignee.test.ts`
-- [ ] Extend `app/__tests__/task-actions.java.test.ts`
-- [ ] Normalise and compare by id in `TaskService`; update the `TaskRequest` javadoc
-- [ ] Extend `TaskControllerTest`
+- [x] Add `normalizeAssigneeId` in `lib/tasks/assignee.ts` with unit tests
+- [x] Use it in the Mongo path of `createTask` (input and self check)
+- [x] Use it in the Mongo path of `updateTask` (input, self check, previous-assignee check)
+- [x] Use it in `taskFormInput` for Java mode; update the `TaskInput.assignedTo` comment
+- [x] Add `app/__tests__/actions.task-assignee.test.ts`
+- [x] Extend `app/__tests__/task-actions.java.test.ts`
+- [x] Normalise and compare by id in `TaskService`; update the `TaskRequest` javadoc
+- [x] Extend `TaskControllerTest`
 - [ ] Run `npx tsc --noEmit`, `npm test`, `npm run build`, and `./gradlew test` in `backend/`
 
 ## Notes

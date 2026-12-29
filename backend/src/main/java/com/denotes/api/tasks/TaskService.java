@@ -3,6 +3,7 @@ package com.denotes.api.tasks;
 import static com.denotes.api.common.Ids.oid;
 import static com.denotes.api.privacy.PublicNames.publicDisplayName;
 
+import com.denotes.api.common.JsWhitespace;
 import com.denotes.api.error.ApiException;
 import com.denotes.api.friends.FriendshipLookup;
 import com.denotes.api.tasks.TaskWriteResponse.Notify;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -38,7 +40,7 @@ public class TaskService {
     }
 
     /** The resolved assignee: an id and name only when the friendship exists and the user document exists. */
-    private record Assignee(ObjectId id, String name, String email, String raw) {}
+    private record Assignee(ObjectId id, String name, String email) {}
 
     public TaskWriteResponse create(String userId, TaskRequest req) {
         String title = requireTitle(req);
@@ -53,7 +55,7 @@ public class TaskService {
                 assignee == null ? null : assignee.id(), assignee == null ? null : assignee.name(), deadline);
 
         Notify notify = null;
-        if (assignee != null && !assignee.raw().equals(userId) && hasEmail(assignee)) {
+        if (assignee != null && !assignee.id().equals(caller) && hasEmail(assignee)) {
             notify = new Notify(assignee.email(), assignee.name(), createdByName);
         }
         return new TaskWriteResponse(id.toHexString(), notify);
@@ -97,9 +99,9 @@ public class TaskService {
         }
 
         Notify notify = null;
-        if (assignee != null && !assignee.raw().equals(userId) && hasEmail(assignee)) {
-            String previous = task.get("assignedTo") == null ? null : task.get("assignedTo").toString();
-            if (!assignee.raw().equals(previous)) {
+        if (assignee != null && !assignee.id().equals(caller) && hasEmail(assignee)) {
+            String previous = normalizeStoredId(task.get("assignedTo"));
+            if (!assignee.id().toHexString().equals(previous)) {
                 String fromName = users.find(caller).map(u -> publicDisplayName(u.name(), u.email())).orElse("Someone");
                 notify = new Notify(assignee.email(), assignee.name(), fromName);
             }
@@ -130,13 +132,21 @@ public class TaskService {
     }
 
     private Assignee resolveAssignee(ObjectId caller, String raw) {
-        if (raw == null || raw.isBlank()) return null;
-        ObjectId other = oid(raw);
+        String id = raw == null ? "" : JsWhitespace.trim(raw);
+        if (id.isEmpty()) return null;
+        ObjectId other = oid(id);
         if (!friends.areAcceptedFriends(caller, other)) throw new ApiException(422, NOT_FRIEND);
         // Friendship exists but the user document is missing: silently no assignee (parity with the Mongo path).
         return users.find(other)
-                .map(u -> new Assignee(other, publicDisplayName(u.name(), u.email()), u.email(), raw))
+                .map(u -> new Assignee(other, publicDisplayName(u.name(), u.email()), u.email()))
                 .orElse(null);
+    }
+
+    /** The stored assignee (ObjectId or string) in the spelling of {@link ObjectId#toHexString()}. */
+    private static String normalizeStoredId(Object stored) {
+        if (stored == null) return null;
+        String id = JsWhitespace.trim(stored.toString());
+        return ObjectId.isValid(id) ? id.toLowerCase(Locale.ROOT) : id;
     }
 
     private static boolean hasEmail(Assignee a) {
