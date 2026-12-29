@@ -25,8 +25,8 @@ Depends on Group A.
 - [x] B7 Update the existing page tests for the new row fields and the header text
 
 ### After both groups
-- [ ] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`
-- [ ] C2 The database check and the browser check in test.md
+- [x] C1 `npx tsc --noEmit`, the full Jest suite and `npm run build`
+- [x] C2 The database check on an in-memory MongoDB stand-in, and the browser check, items 1 to 6, in test.md. A real MongoDB and a screen reader were not available: listed as open in test.md, "What was run"
 
 ## Notes
 - No new dependency, environment variable, flag, index, component file or migration.

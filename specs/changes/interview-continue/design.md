@@ -40,6 +40,7 @@ Phone                                   md and wider
 ### Opening the interview
 - Switch to the Interview tab, also if the user went to another tab meanwhile. Clear what an earlier interview or the setup page left behind: messages, "Time's up", typed answer, practice panel and "Using uploaded file".
 - **Clock note (13):** its own line directly under the header bar that holds the countdown, `px-5 pt-3 text-xs text-slate-300`, at all widths (the bar has no room on phones). It stays until the interview ends and is not a live region.
+- **Page position:** the top of the interview card, just below the sticky navigation, so the countdown and the clock note are visible. Focus on opening (answer box, or slot when the question is missing) does not scroll the page; on a phone the box can therefore be below the view until the user types or scrolls. Later focus moves scroll as usual.
 - **Focus:** the answer box, as after "Start interview". In a continued interview the box is `aria-describedby` the clock note and the current question, because a log that appears already filled is not read out.
 - **Scroll:** jump the conversation to its end without animation, so the current question shows directly above the answer area. Later messages scroll as today. Give the log `tabIndex={0}` and the usual focus ring, so earlier answers can be scrolled with the keyboard.
 - **Voice and camera:** call `tts.prime()` in the Continue click before any `await`, as "Start interview" does. Speak only the current unanswered question, once, unless muted; never earlier or answered ones. The camera starts when the interview opens, not on the click.
@@ -270,7 +271,7 @@ As in CLAUDE.md: `npx tsc --noEmit`, `npm test -- <files>`, `npm run build`. No 
 - **During the rollout** an older server version fetches and stores a question without a claim, so two fetches are possible. No answer is lost and at most one question is stored. A list served by the older version has no `remainingMs`: Continue is not shown and the row does not ask for confirmation until the list is read again.
 - **Rollback** needs no data change. A leftover `questionClaim` is ignored by the earlier version.
 - **Requests of one page wait for each other,** so "Opening..." can last as long as an AI request that is still running in the same page, such as a learning plan.
-- **The claim filter** (`$not` with `$gt` on a missing field, simultaneous claims) is confirmed against a real database in test.md.
+- **The claim filter** (`$not` with `$gt` on a missing field, simultaneous claims) is checked against an in-memory stand-in that speaks the MongoDB protocol, not against MongoDB itself (test.md, "Still open").
 
 ## Deviations
 Page:

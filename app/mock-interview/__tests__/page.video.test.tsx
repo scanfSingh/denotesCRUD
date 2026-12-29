@@ -67,6 +67,7 @@ beforeEach(() => {
   flags = { interview: { enabled: true, video: true } };
   t.prime.mockImplementation(() => order.push("prime"));
   Element.prototype.scrollTo = jest.fn();
+  Element.prototype.scrollIntoView = jest.fn();
   HTMLMediaElement.prototype.play = jest.fn().mockResolvedValue(undefined);
   global.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockImplementation(async (url: string) => {

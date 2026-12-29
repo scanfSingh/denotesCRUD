@@ -224,11 +224,14 @@ export default function MockInterviewApp() {
   // The next scroll of the conversation goes to its end without animation.
   const jumpRef = useRef(false);
   const mountedRef = useRef(false);
+  const cardRef = useRef<HTMLDivElement>(null);
+  // Continue has just opened the interview: show its top, so focus must not scroll the page.
+  const justOpenedRef = useRef(false);
   const answerRef = useRef<HTMLTextAreaElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const endButtonRef = useRef<HTMLButtonElement>(null);
   // Moves focus after the next render, when the target exists.
-  const [focusNext, setFocusNext] = useState<{ el: () => HTMLElement | null } | null>(null);
+  const [focusNext, setFocusNext] = useState<{ el: () => HTMLElement | null; preventScroll?: boolean } | null>(null);
   const answerOrSlotRef = useMemo(() => ({ get current() { return answerRef.current ?? slotRef.current; } }), []);
 
   const lastTurn = turns[turns.length - 1];
@@ -318,7 +321,7 @@ export default function MockInterviewApp() {
   }, [turns, submitting]);
 
   useEffect(() => {
-    if (phase === "interview") answerRef.current?.focus();
+    if (phase === "interview") answerRef.current?.focus({ preventScroll: justOpenedRef.current });
   }, [phase, turns.length, sessionId]);
 
   // After "Retry this question" the answer box replaces the feedback panel: focus it.
@@ -330,7 +333,7 @@ export default function MockInterviewApp() {
   useEffect(() => {
     if (!focusNext) return;
     // A question about leaving keeps focus; it gives it back itself.
-    if (!document.querySelector('[aria-modal="true"]')) focusNext.el()?.focus();
+    if (!document.querySelector('[aria-modal="true"]')) focusNext.el()?.focus({ preventScroll: focusNext.preventScroll });
     setFocusNext(null);
   }, [focusNext]);
 
@@ -363,6 +366,13 @@ export default function MockInterviewApp() {
     if (sessionId && lastTurn?.answer) void sendAnswer(sessionId, lastTurn.answer, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchNext]);
+
+  // After the effects above, which still need to know that the interview has just opened.
+  useEffect(() => {
+    if (!justOpenedRef.current) return;
+    justOpenedRef.current = false;
+    cardRef.current?.scrollIntoView({ block: "start" });
+  }, [phase, sessionId]);
 
   // Level 1 video interview (camera self-view + spoken questions). Hooks
   // are always called, but do nothing unless the flag is on.
@@ -505,6 +515,7 @@ export default function MockInterviewApp() {
     setSession({ round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false });
     setDeadline(repliedAt + result.remainingMs);
     setContinued(true);
+    justOpenedRef.current = true;
     setPhase("interview");
     setActiveTab("interview");
     void refreshPast();
@@ -582,7 +593,7 @@ export default function MockInterviewApp() {
     setPendingAnswer(text);
     if (resend) {
       setSlotText(MESSAGES.gettingQuestion);
-      setFocusNext({ el: () => slotRef.current });
+      setFocusNext({ el: () => slotRef.current, preventScroll: justOpenedRef.current });
     }
     // Without a reply, or when saving again failed, the first answer is still saved.
     const lost: InterviewFailure = resend
@@ -1064,7 +1075,10 @@ export default function MockInterviewApp() {
           )}
 
           {phase === "interview" && (
-            <div className="rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent overflow-hidden">
+            <div
+              ref={cardRef}
+              className="scroll-mt-20 rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent overflow-hidden"
+            >
               <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-purple-600 to-indigo-600">
                 <div className="flex items-center gap-3">
                   <p className="text-sm font-semibold text-white">

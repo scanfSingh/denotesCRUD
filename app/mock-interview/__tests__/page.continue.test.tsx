@@ -42,6 +42,7 @@ import MockInterviewPage from "../MockInterviewApp";
 const a = actions as unknown as Record<string, jest.Mock>;
 const fetchMock = jest.fn();
 const scrollTo = jest.fn();
+const scrollIntoView = jest.fn();
 const report = { summary: "Nice job", strengths: [], improvements: [], score: 8 };
 const MIN = 60_000;
 const START = new Date("2026-05-01T10:00:00Z").getTime();
@@ -60,6 +61,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: START });
   mockFlags.interview.finishRecovery = true;
   Element.prototype.scrollTo = scrollTo;
+  Element.prototype.scrollIntoView = scrollIntoView;
   global.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockImplementation(async (url: string) =>
     url === "/api/interview/start"
@@ -232,6 +234,51 @@ describe("opening", () => {
   });
 });
 
+describe("the view", () => {
+  let focus: jest.SpyInstance;
+  beforeEach(() => void (focus = jest.spyOn(HTMLElement.prototype, "focus")));
+  afterEach(() => focus.mockRestore());
+  /** The options of each focus move to `el`. */
+  const moves = (el: HTMLElement) => focus.mock.calls.filter((_c, i) => focus.mock.contexts[i] === el).map(([o]) => Boolean(o?.preventScroll));
+
+  it("shows the countdown and the note on opening, and scrolls to the box as usual later", async () => {
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Q three" });
+    const { user } = await open();
+    expect(box()).toHaveFocus();
+    expect(moves(box())).toEqual([true]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    const card = scrollIntoView.mock.contexts[0] as HTMLElement;
+    expect(card).toContainElement(screen.getByRole("timer"));
+    expect(card).toContainElement(screen.getByText(MESSAGES.clockKeptRunning));
+    focus.mockClear();
+    await user.type(box(), "A two");
+    await click(user, "Submit answer");
+    expect(moves(box())).toContain(false);
+    expect(moves(box())).not.toContain(true);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("does the same when the next question is missing", async () => {
+    const reply = deferred();
+    a.submitInterviewAnswer.mockReturnValue(reply.promise);
+    await open(MISSING);
+    expect(slot()).toHaveFocus();
+    expect(moves(slot())).toEqual([true]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    await reply.resolve({ success: true, done: false, question: "Q three" });
+    expect(moves(box())).toEqual([false]);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not change Start", async () => {
+    const { user } = await list();
+    await pickCv(user);
+    await click(user, /^Start technical/);
+    expect(moves(box())).toEqual([false]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
 describe("while opening", () => {
   async function opening() {
     const reply = deferred();
@@ -277,6 +324,25 @@ describe("while opening", () => {
     expect(a.submitInterviewAnswer).not.toHaveBeenCalled();
     await click(user, "Back");
     expect(button("Continue (20 min left)")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("a report that arrives after the interview opened does not replace it", async () => {
+    a.getMyInterviewSessions.mockResolvedValue([past(), past({ id: "done", role: "Data", status: "completed", score: 7, remainingMs: 0 })]);
+    const detail = deferred();
+    a.getMyInterviewDetail.mockReturnValue(detail.promise);
+    const { user, reply } = await opening();
+    await click(user, /Data/);
+    await reply.resolve(opened());
+    await detail.resolve({
+      id: "done", role: "Data", difficulty: "easy", durationMinutes: 30, createdAt: "2026-04-01T00:00:00Z", round: "technical",
+      mode: "real", feedback: { ...report, summary: "Old report" }, turns: [],
+    });
+    expect(tab("Interview")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Q two")).toBeVisible();
+    a.submitInterviewAnswer.mockResolvedValue({ success: true, done: false, question: "Q three" });
+    await user.type(box(), "A two");
+    await click(user, "Submit answer");
+    expect(a.submitInterviewAnswer).toHaveBeenCalledWith("old", { text: "A two", turnIndex: 1 });
   });
 
   it.each([
@@ -431,6 +497,7 @@ describe("a missing question", () => {
 
   it.each([
     ["the daily limit", fail("AI_LIMIT_REACHED", questionLimit(), { stage: "question", answerSaved: true, answeredCount: 2 }), questionLimit(), ["Get feedback on your 2 answers"]],
+    ["the monthly cap", fail("AI_BUDGET_REACHED", questionBudget(2, new Date("2026-06-01T00:00:00Z")), { stage: "question", answerSaved: true, answeredCount: 2 }), questionBudget(2, new Date("2026-06-01T00:00:00Z")), ["Back to setup"]],
     ["another failure", fail("QUESTION_FAILED", questionFailed(), { stage: "question", answerSaved: true, answeredCount: 2 }), questionFailed(), ["Try again", "Get feedback on your 2 answers"]],
     ["a lost connection", null, questionFailed(), ["Try again", "Get feedback on your 2 answers"]],
   ])("%s keeps the answers and shows the message with its buttons", async (_n, result, text, names) => {
@@ -441,6 +508,7 @@ describe("a missing question", () => {
     expect(log()).toHaveTextContent(/^Q oneA oneQ twoA two$/);
     noBox();
     for (const name of names) expect(button(name)).toBeInTheDocument();
+    for (const name of ["Try again", "Get feedback on your 2 answers", "Back to setup"].filter((n) => !names.includes(n))) noButton(name);
   });
 
   it.each([
