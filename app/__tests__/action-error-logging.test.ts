@@ -21,10 +21,7 @@ jest.mock("@/lib/featureFlags", () => ({
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn() }));
 jest.mock("@/lib/interview/store", () => ({
   getInterviewSession: jest.fn(),
-  appendQuestion: jest.fn(),
-  answerLastTurn: jest.fn(),
-  completeInterviewSession: jest.fn(),
-  completeInterviewWithoutFeedback: jest.fn(),
+  saveAnswer: jest.fn(),
   listInterviewSessions: jest.fn(),
   isInterviewTimeUp: jest.fn(),
   getCompletedInterviewFeedbacks: jest.fn(),
@@ -61,6 +58,7 @@ import * as storeMod from "@/lib/interview/store";
 import * as ragIngest from "@/lib/rag/ingest";
 import * as overrides from "@/lib/featureFlagOverrides";
 import * as insightsMod from "@/lib/interview/insightsStore";
+import { MESSAGES } from "@/lib/interview/messages";
 import { submitInterviewAnswer } from "../interview-actions";
 import { syncMyNotesToRag } from "../rag-actions";
 import { setFeatureFlagOverride } from "../feature-flags-actions";
@@ -86,10 +84,10 @@ function expectNoLeak() {
 }
 
 describe("server action error logging", () => {
-  it("interview-actions: logs scope + userId, returns the same failure", async () => {
+  it("interview-actions: logs scope + userId, returns a fixed text (was: the exception text)", async () => {
     store.getInterviewSession.mockRejectedValue(new Error("mongo down"));
     const res = await submitInterviewAnswer("507f1f77bcf86cd799439011", SENTINEL);
-    expect(res).toEqual({ success: false, error: "mongo down" });
+    expect(res).toEqual({ success: false, error: MESSAGES.sendFailed, code: "ANSWER_NOT_SAVED" });
     expect(mockLogError).toHaveBeenCalledTimes(1);
     expect(mockLogError.mock.calls[0][0]).toBe("action/submitInterviewAnswer");
     expect(mockLogError.mock.calls[0][2]).toEqual({ userId: "user1" });

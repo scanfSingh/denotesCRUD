@@ -32,3 +32,12 @@ it("throws when a read fails", async () => {
   mockDb.fail("notes");
   await expect(loadLibrary(OWNER)).rejects.toThrow("query failed");
 });
+
+it("passes an interview's verdict exclusion on only when it is stored", async () => {
+  mockDb.data.interviewSessions = [
+    { _id: oid(hex(1)), userId: oid(OWNER), role: "Dev", excludedFromVerdict: true },
+    { _id: oid(hex(2)), userId: oid(OWNER), role: "Dev" },
+  ];
+  expect((await loadInterview(OWNER, hex(1)))?.excludedFromVerdict).toBe(true);
+  expect(await loadInterview(OWNER, hex(2))).not.toHaveProperty("excludedFromVerdict");
+});

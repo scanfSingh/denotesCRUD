@@ -394,6 +394,11 @@ export function countsTowardVerdict(s: { mode?: "practice" | "real"; excludedFro
 - **Links:** one capture listener on `document` calls `preventDefault` and `stopPropagation`, then "Leave" uses `router.push(href)`.
 - `ConfirmDialog` gets `cancelLabel?: string`, default "Cancel".
 
+## Deviations made while building group A
+- **New code `ANSWER_NOT_SAVED`** (text `sendFailed`, no `stage`): no listed code fits a technical failure before the answer is stored. `liveNoticeFor` treats it as "Others": form open, text kept, no actions.
+- **A refused answer whose question is open again when read** returns `ANSWER_BLOCKED_BY_SCORING`, not `MOVED_ON`: a scoring that ended in between is the only cause.
+- **Final scoring always sends the session's own `difficulty`**, as "End interview" did. The last answer of an adaptive interview used the current level before.
+
 ## Release 2 (continue)
 The row already has the first button slot. A later action returns the saved turns, start time and settings of an unfinished interview whose time is not up. If the last question is answered, it uses the same "ask the next question" step as `submit`, so keep that step as its own function in `app/interview-actions.ts`. Question index, claim and conditional writes already make two tabs safe. Nothing here changes `createdAt`, or `turns` of an unfinished interview, on its own.
 

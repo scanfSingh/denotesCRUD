@@ -1,0 +1,80 @@
+/** Every text about ending, scoring and saving an interview. Pure, safe in client code. */
+
+const count = (n: number) => `${n} ${n === 1 ? "answer" : "answers"}`;
+
+/** "1 May": the day a monthly cap ends. */
+const resetDay = (resetsAt: Date) =>
+  `1 ${new Intl.DateTimeFormat("en-GB", { month: "long", timeZone: "UTC" }).format(resetsAt)}`;
+
+const DAILY_LIMIT = "You've reached today's limit for mock interviews.";
+const PAUSED = "AI features are paused for the rest of the month.";
+const KEPT = "Your earlier answer and feedback are kept.";
+
+export function feedbackButtonLabel(n: number): string {
+  return `Get feedback on your ${count(n)}`;
+}
+
+export function answersSaved(n?: number): string {
+  return n === undefined ? "Your answers are saved." : `Your ${count(n)} ${n === 1 ? "is" : "are"} saved.`;
+}
+
+export function questionLimit(): string {
+  return "Your answer is saved. You've reached today's limit for mock interviews, so there are no more questions today.";
+}
+
+export function questionBudget(n: number, resetsAt: Date): string {
+  return `Your answer is saved. ${PAUSED} You can get feedback on your ${count(n)} after ${resetDay(resetsAt)}.`;
+}
+
+export function questionFailed(): string {
+  return "Your answer is saved, but the next question didn't arrive.";
+}
+
+export function scoringFailed(n?: number): string {
+  return `We couldn't prepare your feedback just now. ${answersSaved(n)} Please try again in a few minutes.`;
+}
+
+export function scoringFailedAfterFree(n: number): string {
+  return `We couldn't prepare your feedback after 3 tries. ${answersSaved(n)} You can try again; each new try counts towards today's mock interview limit.`;
+}
+
+export function scoringLimit(n: number): string {
+  return `${answersSaved(n)} ${DAILY_LIMIT} Try again after 00:00 UTC.`;
+}
+
+export function scoringBudget(n: number, resetsAt: Date): string {
+  return `${answersSaved(n)} ${PAUSED} Try again after ${resetDay(resetsAt)}.`;
+}
+
+export function retryLimit(): string {
+  return `${KEPT} ${DAILY_LIMIT} Try again after 00:00 UTC.`;
+}
+
+export function retryBudget(resetsAt: Date): string {
+  return `${KEPT} ${PAUSED} Try again after ${resetDay(resetsAt)}.`;
+}
+
+export const MESSAGES = {
+  scoringInProgress: "Your feedback is already being prepared. Check the Report tab in a minute.",
+  movedOn:
+    "This interview has moved on, so this answer was not saved. Copy your text if you need it. Continue in the other tab, or reload and get feedback in the Report tab.",
+  alreadyFinished:
+    "This interview is already finished, so this answer was not saved. You can open it in the Report tab.",
+  answerBlocked: "Your feedback is being prepared, so this answer was not saved.",
+  notFound: "Interview not found",
+  answersAppeared: "This interview now has saved answers. You can get feedback on them.",
+  closeFailed: "We couldn't close this interview just now. Please try again.",
+  closed: "Interview closed. There were no answers, so nothing was scored.",
+  confirmFinish: "Finish this interview? You can't add more answers afterwards.",
+  confirmClose: "Close this interview? You can't add answers afterwards.",
+  preparing: "Preparing your feedback...",
+  notCounted: "This interview was started before an update, so it doesn't count towards Job ready.",
+  leaveTitle: "Leave this interview?",
+  leaveBody:
+    "Your sent answers are saved, but text you haven't sent will be lost. The clock keeps running.",
+  noAnswers: "This interview has no saved answers yet.",
+  alreadyFinishedClose: "This interview is already finished. You can open it in the Report tab.",
+  retryFailed:
+    "We couldn't check this attempt just now. Your earlier answer and feedback are kept. Please try again in a few minutes.",
+  sendFailed: "We couldn't reach the server. Your text is still in the box. Please send it again.",
+} as const;

@@ -24,9 +24,17 @@ export interface JobReadyVerdict {
 /** Remove float noise (7.9 + 8.1, 0.01 * 10) before comparing or rounding. */
 const clean = (n: number) => Math.round(n * 1e6) / 1e6;
 
+/** Practice interviews and those stored as excluded never count; missing fields do. */
+export function countsTowardVerdict(s: {
+  mode?: "practice" | "real";
+  excludedFromVerdict?: boolean;
+}): boolean {
+  return s.mode !== "practice" && s.excludedFromVerdict !== true;
+}
+
 export function computeJobReadyVerdict(trend: TrendPoint[]): JobReadyVerdict {
   const lastFive = trend
-    .filter((p) => p.mode !== "practice")
+    .filter(countsTowardVerdict)
     .filter((p) => Number.isFinite(p.score) && p.score >= 1 && p.score <= 10)
     .map((p, i) => ({ p, i, t: new Date(p.completedAt).getTime() }))
     .sort((a, b) => {

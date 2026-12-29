@@ -1,5 +1,6 @@
-import { computeJobReadyVerdict } from "../jobReadyVerdict";
+import { computeJobReadyVerdict, countsTowardVerdict } from "../jobReadyVerdict";
 import { aggregateProgress, type TrendPoint } from "../progress";
+import { buildHomeSummary } from "../homeSummary";
 import { buildSnapshot } from "@/lib/reportCard/snapshot";
 
 const pt = (i: number, score: number, mode?: "practice" | "real"): TrendPoint => ({
@@ -71,5 +72,43 @@ describe("aggregateProgress", () => {
     );
     expect(view.trend.map((t) => t.mode)).toEqual(["practice", undefined]);
     expect(view.topics[0]).toMatchObject({ topic: "React", answerCount: 1 });
+  });
+});
+
+describe("interviews stored as excluded from the verdict", () => {
+  const session = (i: number, score: number, excluded = false) => ({
+    id: `s${i}`,
+    role: "Dev",
+    difficulty: "medium",
+    score,
+    completedAt: new Date(2025, 0, i + 1),
+    ...(excluded ? { excludedFromVerdict: true as const } : {}),
+  });
+  const five = [0, 1, 2, 3, 4].map((i) => session(i, 8));
+
+  it("countsTowardVerdict skips practice and excluded, and keeps documents without either field", () => {
+    expect(countsTowardVerdict({})).toBe(true);
+    expect(countsTowardVerdict({ mode: "real", excludedFromVerdict: false })).toBe(true);
+    expect(countsTowardVerdict({ mode: "practice" })).toBe(false);
+    expect(countsTowardVerdict({ mode: "real", excludedFromVerdict: true })).toBe(false);
+  });
+
+  it("stay in the trend and home numbers but do not change the verdict", () => {
+    const view = aggregateProgress([...five, session(5, 2, true)], [], 6);
+    expect(view.trend).toHaveLength(6);
+    expect(view.trend.filter((p) => "excludedFromVerdict" in p)).toHaveLength(1);
+    expect(computeJobReadyVerdict(view.trend)).toMatchObject({ status: "ready", count: 5 });
+    expect(buildHomeSummary(view, null)).toMatchObject({ sessionsCompleted: 6, latestScore: 2 });
+  });
+
+  it("are left out of the report card and its interview count", () => {
+    const args = {
+      userName: "Ann",
+      skillTopics: [],
+      questionsCount: 5,
+      input: { nameFormat: "first", openToWork: false, location: "", linkedinUrl: "" } as never,
+    };
+    expect(buildSnapshot({ ...args, sessions: [...five, session(5, 10, true)] })?.interviewsCount).toBe(5);
+    expect(buildSnapshot({ ...args, sessions: [...five.slice(1), session(5, 10, true)] })).toBeNull();
   });
 });

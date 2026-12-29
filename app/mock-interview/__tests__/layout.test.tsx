@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { auth } from "@/lib/auth";
-import Layout, { generateMetadata } from "../layout";
+import { AI_DEADLINE_MS, SCORING_LEASE_MS } from "@/lib/interview/finishConfig";
+import Layout, { generateMetadata, maxDuration } from "../layout";
 
 jest.mock("@/lib/auth", () => ({ auth: jest.fn() }));
 let mockEnabled = true;
@@ -61,4 +62,10 @@ describe("/mock-interview metadata", () => {
     mockEnabled = false;
     expect((await generateMetadata()).robots).toEqual({ index: false, follow: true });
   });
+});
+
+it("allows 60 seconds: longer than one scoring attempt, shorter than its lease", () => {
+  expect(maxDuration).toBe(60);
+  expect(maxDuration * 1000).toBeGreaterThan(AI_DEADLINE_MS);
+  expect(maxDuration * 1000).toBeLessThan(SCORING_LEASE_MS);
 });

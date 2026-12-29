@@ -3,8 +3,10 @@
  * one document per interview - small enough that there's no need to
  * split questions/answers into their own collection.
  */
-import { ObjectId, type Collection } from "mongodb";
+import { ObjectId, type Collection, type Filter } from "mongodb";
 import client from "@/lib/mongodb";
+import { logError } from "@/lib/logger";
+import { SCORING_LEASE_MS } from "./finishConfig";
 import type { InterviewTurn } from "./generator";
 import {
   normalizeSessionSettings,
@@ -15,6 +17,9 @@ import {
 } from "./rounds";
 
 const COLLECTION = "interviewSessions";
+
+/** Written to every new session. Sessions without it were started before the field existed. */
+export const SESSION_SCHEMA_VERSION = 1;
 
 export interface InterviewFeedback {
   summary: string;
@@ -48,6 +53,14 @@ export interface InterviewSessionDoc {
   round?: InterviewRound;
   mode?: InterviewMode;
   adaptive?: boolean;
+  /** Written by createInterviewSession. Missing = started before this field existed. */
+  schemaVersion?: number;
+  /** Present while a scoring attempt runs. */
+  scoringClaim?: { token: string; startedAt: Date };
+  /** Final-scoring attempts used. Missing = 0. */
+  scoringAttempts?: number;
+  /** Stored with the result; only ever true. Left out of the Job ready verdict. */
+  excludedFromVerdict?: true;
 }
 
 async function getCollection(): Promise<Collection<InterviewSessionDoc>> {
@@ -92,6 +105,7 @@ export async function createInterviewSession(input: {
     ...(input.cvTopicTitles && input.cvTopicTitles.length > 0
       ? { cvTopicTitles: input.cvTopicTitles }
       : {}),
+    schemaVersion: SESSION_SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
   };
@@ -120,93 +134,206 @@ export async function getInterviewSession(
   return doc as (InterviewSessionDoc & { _id: ObjectId }) | null;
 }
 
-export async function appendQuestion(
-  sessionId: string,
-  question: string,
-  level?: InterviewLevel
-): Promise<void> {
-  const collection = await getCollection();
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
-    {
-      $push: { turns: { question, ...(level ? { level } : {}) } },
-      $set: { updatedAt: new Date() },
-    }
-  );
+export type Session = InterviewSessionDoc & { _id: ObjectId };
+interface SessionRef {
+  userId: string;
+  sessionId: string;
 }
 
-/** Records practice feedback for a turn (null = unavailable) and its attempt count. */
-export async function recordTurnFeedback(
-  sessionId: string,
-  turnIndex: number,
-  feedback: AnswerFeedback | null,
-  attempts: number
-): Promise<void> {
-  const collection = await getCollection();
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId), status: "in_progress" },
-    {
-      $set: {
-        [`turns.${turnIndex}.feedback`]: feedback,
-        [`turns.${turnIndex}.attempts`]: attempts,
-        updatedAt: new Date(),
-      },
-    }
-  );
+/** Every write below only touches the user's own, unfinished session. */
+function own({ userId, sessionId }: SessionRef) {
+  return { _id: new ObjectId(sessionId), userId: new ObjectId(userId), status: "in_progress" as const };
 }
 
-/** Sets the turn's best score; `answer` replaces the stored answer when given (new best attempt). */
-export async function setTurnBest(
-  sessionId: string,
-  turnIndex: number,
-  bestScore: number,
-  answer?: string
-): Promise<void> {
-  const collection = await getCollection();
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId), status: "in_progress" },
-    {
-      $set: {
-        [`turns.${turnIndex}.bestScore`]: bestScore,
-        ...(answer !== undefined ? { [`turns.${turnIndex}.answer`]: answer } : {}),
-        updatedAt: new Date(),
-      },
-    }
-  );
+const ANSWERED = /\S/;
+/** Missing, null, empty or blank. */
+const unanswered = { $not: ANSWERED };
+
+/** No scoring attempt is running: no claim, or one older than the lease. */
+function noLiveClaim(now: Date): Filter<InterviewSessionDoc> {
+  return {
+    $or: [
+      { "scoringClaim.startedAt": { $exists: false } },
+      { "scoringClaim.startedAt": { $lte: new Date(now.getTime() - SCORING_LEASE_MS) } },
+    ],
+  };
 }
 
-export async function answerLastTurn(sessionId: string, answer: string): Promise<void> {
-  const collection = await getCollection();
-  const doc = await collection.findOne({ _id: new ObjectId(sessionId) });
-  if (!doc || doc.turns.length === 0) return;
-  const lastIndex = doc.turns.length - 1;
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
-    { $set: { [`turns.${lastIndex}.answer`]: answer, updatedAt: new Date() } }
-  );
+/** Same rule as noLiveClaim, for a document that was already read. */
+export function hasLiveClaim(doc: Pick<InterviewSessionDoc, "scoringClaim">, now: Date = new Date()): boolean {
+  const startedAt = doc.scoringClaim?.startedAt;
+  return startedAt instanceof Date && startedAt.getTime() > now.getTime() - SCORING_LEASE_MS;
 }
 
-export async function completeInterviewSession(
-  sessionId: string,
-  feedback: InterviewFeedback
-): Promise<void> {
+/**
+ * Saves the answer to the open question `turnIndex`. Returns the document
+ * after the write, or null when refused. An expired claim is removed, so a
+ * very late scorer cannot store a report that lacks this answer.
+ */
+export async function saveAnswer(
+  input: SessionRef & { turnIndex: number; answer: string }
+): Promise<Session | null> {
   const collection = await getCollection();
   const now = new Date();
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
-    { $set: { status: "completed", feedback, updatedAt: now, completedAt: now } }
+  const doc = await collection.findOneAndUpdate(
+    {
+      ...own(input),
+      turns: { $size: input.turnIndex + 1 },
+      [`turns.${input.turnIndex}.answer`]: unanswered,
+      ...noLiveClaim(now),
+    } as Filter<InterviewSessionDoc>,
+    {
+      $set: { [`turns.${input.turnIndex}.answer`]: input.answer, updatedAt: now },
+      $unset: { scoringClaim: "" },
+    },
+    { returnDocument: "after" }
   );
+  return doc as Session | null;
 }
 
-/** Marks a session completed without feedback (zero answered turns).
+/**
+ * Adds the question that follows the answered question `turnIndex`, at most
+ * once. In practice mode the feedback on that answer is stored with it.
+ */
+export async function appendNextQuestion(
+  input: SessionRef & {
+    turnIndex: number;
+    question: string;
+    level?: InterviewLevel;
+    practice?: { feedback: AnswerFeedback | null };
+  }
+): Promise<boolean> {
+  const collection = await getCollection();
+  const { turnIndex: i, question, level, practice } = input;
+  const result = await collection.updateOne(
+    {
+      ...own(input),
+      turns: { $size: i + 1 },
+      [`turns.${i}.answer`]: ANSWERED,
+    } as Filter<InterviewSessionDoc>,
+    {
+      // Setting the next index appends; $push would conflict with turns.<i>.*.
+      $set: {
+        [`turns.${i + 1}`]: { question, ...(level ? { level } : {}) },
+        ...(practice
+          ? {
+              [`turns.${i}.feedback`]: practice.feedback,
+              [`turns.${i}.attempts`]: 1,
+              ...(practice.feedback ? { [`turns.${i}.bestScore`]: practice.feedback.score } : {}),
+            }
+          : {}),
+        updatedAt: new Date(),
+      },
+    }
+  );
+  return result.matchedCount > 0;
+}
+
+/**
+ * Records a practice retry of question `turnIndex` while the question after it
+ * is still open. `best` replaces the stored answer and best score. False when
+ * another write came first.
+ */
+export async function saveRetry(
+  input: SessionRef & {
+    turnIndex: number;
+    previousAttempts: number | undefined;
+    feedback: AnswerFeedback;
+    best?: { score: number; answer: string };
+  }
+): Promise<boolean> {
+  const collection = await getCollection();
+  const { turnIndex: i, previousAttempts, feedback, best } = input;
+  const now = new Date();
+  const result = await collection.updateOne(
+    {
+      ...own(input),
+      turns: { $size: i + 2 },
+      [`turns.${i}.answer`]: ANSWERED,
+      [`turns.${i + 1}.answer`]: unanswered,
+      [`turns.${i}.attempts`]: previousAttempts ?? { $exists: false },
+      ...noLiveClaim(now),
+    } as Filter<InterviewSessionDoc>,
+    {
+      $set: {
+        [`turns.${i}.feedback`]: feedback,
+        [`turns.${i}.attempts`]: (previousAttempts ?? 1) + 1,
+        ...(best ? { [`turns.${i}.bestScore`]: best.score, [`turns.${i}.answer`]: best.answer } : {}),
+        updatedAt: now,
+      },
+    }
+  );
+  return result.matchedCount > 0;
+}
+
+/**
+ * Claims the scoring and counts the attempt in one write. Returns the document
+ * after it (the answers to score), or null when refused.
+ */
+export async function claimScoring(input: SessionRef & { token: string; now: Date }): Promise<Session | null> {
+  const collection = await getCollection();
+  const doc = await collection.findOneAndUpdate(
+    {
+      ...own(input),
+      turns: { $elemMatch: { answer: ANSWERED } },
+      ...noLiveClaim(input.now),
+    } as Filter<InterviewSessionDoc>,
+    {
+      $set: { scoringClaim: { token: input.token, startedAt: input.now } },
+      $inc: { scoringAttempts: 1 },
+    },
+    { returnDocument: "after" }
+  );
+  return doc as Session | null;
+}
+
+/** Gives the claim back; `refund` also gives the attempt back. Never throws: a claim left behind expires. */
+export async function releaseScoring(input: SessionRef & { token: string; refund: boolean }): Promise<void> {
+  try {
+    const collection = await getCollection();
+    await collection.updateOne(
+      { ...own(input), "scoringClaim.token": input.token },
+      {
+        $unset: { scoringClaim: "" },
+        ...(input.refund ? { $inc: { scoringAttempts: -1 } } : {}),
+      }
+    );
+  } catch (error) {
+    logError("lib/interview/store", error, { operation: "releaseScoring", sessionId: input.sessionId });
+  }
+}
+
+/** Completes the interview with its report. True only for the caller that holds the claim. */
+export async function storeReport(
+  input: SessionRef & { token: string; feedback: InterviewFeedback; completedAt: Date; excluded: boolean }
+): Promise<boolean> {
+  const collection = await getCollection();
+  const result = await collection.updateOne(
+    { ...own(input), "scoringClaim.token": input.token },
+    {
+      $set: {
+        status: "completed",
+        feedback: input.feedback,
+        updatedAt: input.completedAt,
+        completedAt: input.completedAt,
+        ...(input.excluded ? { excludedFromVerdict: true as const } : {}),
+      },
+      $unset: { scoringClaim: "" },
+    }
+  );
+  return result.matchedCount > 0;
+}
+
+/** Marks a session completed without feedback, only while it has no answers.
  * No `feedback` is written, so the session never feeds the learning plan. */
-export async function completeInterviewWithoutFeedback(sessionId: string): Promise<void> {
+export async function closeWithoutAnswers(input: SessionRef): Promise<boolean> {
   const collection = await getCollection();
   const now = new Date();
-  await collection.updateOne(
-    { _id: new ObjectId(sessionId) },
+  const result = await collection.updateOne(
+    { ...own(input), turns: { $not: { $elemMatch: { answer: ANSWERED } } } } as Filter<InterviewSessionDoc>,
     { $set: { status: "completed", endedWithoutAnswers: true, updatedAt: now, completedAt: now } }
   );
+  return result.matchedCount > 0;
 }
 
 export async function listInterviewSessions(
@@ -285,6 +412,8 @@ export interface CompletedSessionScore {
   completedAt: Date;
   /** Practice sessions never count towards the Job ready verdict. */
   mode?: InterviewMode;
+  /** Only ever true: also left out of the verdict. */
+  excludedFromVerdict?: true;
 }
 
 /** Score-only view of a user's completed sessions with feedback, most
@@ -310,6 +439,7 @@ export async function getCompletedSessionScores(
       score: d.feedback.score,
       completedAt: d.completedAt ?? d.updatedAt,
       mode: normalizeSessionSettings(d).mode,
+      ...(d.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {}),
     });
   }
   return out;

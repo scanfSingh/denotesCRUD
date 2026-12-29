@@ -20,22 +20,22 @@ jest.mock("@/lib/mongodb", () => ({
 }));
 
 import {
-  completeInterviewWithoutFeedback,
+  closeWithoutAnswers,
   createInterviewSession,
   getCompletedInterviewFeedbacks,
   getCompletedSessionScores,
-  recordTurnFeedback,
+  saveRetry,
   scrubSessionResumeCopies,
-  setTurnBest,
 } from "../store";
 
 const ID = "507f1f77bcf86cd799439011";
 
 beforeEach(() => jest.clearAllMocks());
 
-describe("completeInterviewWithoutFeedback", () => {
+describe("closeWithoutAnswers (replaces completeInterviewWithoutFeedback)", () => {
   it("marks completed with endedWithoutAnswers and writes no feedback", async () => {
-    await completeInterviewWithoutFeedback(ID);
+    updateOne.mockResolvedValue({ matchedCount: 1 });
+    await closeWithoutAnswers({ userId: ID, sessionId: ID });
     const update = updateOne.mock.calls[0][1];
     expect(update.$set.status).toBe("completed");
     expect(update.$set.endedWithoutAnswers).toBe(true);
@@ -101,18 +101,19 @@ describe("practice session settings", () => {
     expect(out.map((o) => o.mode)).toEqual(["real", "practice"]);
   });
 
-  it("recordTurnFeedback and setTurnBest write the indexed turn fields", async () => {
+  it("saveRetry (replaces recordTurnFeedback and setTurnBest) writes the indexed turn fields in one update", async () => {
+    updateOne.mockResolvedValue({ matchedCount: 1 });
     const fb = { score: 7, right: ["a"], missing: [], strong: [] };
-    await recordTurnFeedback(ID, 2, fb, 3);
+    const retry = { userId: ID, sessionId: ID, turnIndex: 2, previousAttempts: 2, feedback: fb };
+    await saveRetry(retry);
     expect(updateOne.mock.calls[0][1].$set).toMatchObject({ "turns.2.feedback": fb, "turns.2.attempts": 3 });
-    await setTurnBest(ID, 2, 8);
-    expect(updateOne.mock.calls[1][1].$set).toMatchObject({ "turns.2.bestScore": 8 });
-    expect(updateOne.mock.calls[1][1].$set).not.toHaveProperty("turns.2.answer");
-    await setTurnBest(ID, 2, 9, "new answer");
-    expect(updateOne.mock.calls[2][1].$set).toMatchObject({ "turns.2.bestScore": 9, "turns.2.answer": "new answer" });
-    // Writes only land on a still-running session (race with auto-end).
-    for (const call of updateOne.mock.calls.slice(0, 3)) {
-      expect(call[0]).toMatchObject({ status: "in_progress" });
+    expect(updateOne.mock.calls[0][1].$set).not.toHaveProperty("turns.2.bestScore");
+    expect(updateOne.mock.calls[0][1].$set).not.toHaveProperty("turns.2.answer");
+    await saveRetry({ ...retry, best: { score: 9, answer: "new answer" } });
+    expect(updateOne.mock.calls[1][1].$set).toMatchObject({ "turns.2.bestScore": 9, "turns.2.answer": "new answer" });
+    // Writes only land on the user's own, still-running session (race with auto-end).
+    for (const call of updateOne.mock.calls) {
+      expect(call[0]).toMatchObject({ status: "in_progress", userId: expect.anything() });
     }
   });
 });

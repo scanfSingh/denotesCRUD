@@ -105,3 +105,25 @@ describe("answerScoreStore practice mode", () => {
     expect(countDocuments.mock.calls[1][0]).not.toHaveProperty("mode");
   });
 });
+
+describe("answerScoreStore excluded interviews", () => {
+  const score = { turnIndex: 0, question: "Q", answer: "A", topic: "React", topicKey: "react", score: 5 };
+  const written = () => bulkWrite.mock.calls[0][0][0].updateOne.update.$setOnInsert;
+
+  it("stores the exclusion only when asked", async () => {
+    await saveAnswerScores(UID, SID, [score], "real", { excludedFromVerdict: true });
+    expect(written()).toMatchObject({ mode: "real", excludedFromVerdict: true });
+    bulkWrite.mockClear();
+    await saveAnswerScores(UID, SID, [score]);
+    expect(written()).not.toHaveProperty("excludedFromVerdict");
+  });
+
+  it("realOnly also skips excluded answers in the question count and skills", async () => {
+    await getAnswerScoresForUser(UID, 200, { realOnly: true });
+    expect(find.mock.calls[0][0]).toMatchObject({ excludedFromVerdict: { $ne: true } });
+    await countAnswerScoresForUser(UID, { realOnly: true });
+    expect(countDocuments.mock.calls[0][0]).toMatchObject({ excludedFromVerdict: { $ne: true } });
+    await getAnswerScoresForUser(UID);
+    expect(find.mock.calls[1][0]).not.toHaveProperty("excludedFromVerdict");
+  });
+});

@@ -6,17 +6,17 @@ Group A first, then Group B. They share no files; the file lists are in design.m
 
 ### Group A: server, flag and docs (owner: backend-engineer)
 Depends on nothing.
-- [ ] A1 Add `types/interview.ts`, `finishConfig.ts` and `messages.ts` with every proposal text (1 to 6, 8, 9d, 11a)
-- [ ] A2 Add the flag, its admin label and the documentation: flag entry, daily limit row and spend cap paragraph in `FEATURE_FLAGS.md`; finishing, attempts and recovery in `MOCK_INTERVIEW_SETUP.md` (F1, F3)
-- [ ] A3 Add `fakeSessions.ts`, an in-memory collection that applies the real filters and updates used by the store
-- [ ] A4 Rework `lib/interview/store.ts` to the function table, with the new fields and marker; remove the replaced functions (3b, 4b, 7, 8, 9a, 10)
-- [ ] A5 Add `getConfirmedProviders` in `lib/ai/budget.ts` (4e)
-- [ ] A6 Add `generateFinalReport` and the optional deadline in `generator.ts`; calls without options are unchanged (4b, 6c, 7b)
-- [ ] A7 Add `countsTowardVerdict` and carry `excludedFromVerdict` through scores, progress, verdict, snapshot, answer scores, detail and export (9)
-- [ ] A8 Add `finish.ts` with the shared finishing function and both side effects. Depends on A4 to A7 (2, 4, 6, 7, 9b)
-- [ ] A9 Update `submitInterviewAnswer`, `retryInterviewAnswer`, `endInterviewEarly`, the list and the detail; add `finishPastInterview` and `closePastInterview`. Depends on A8 (1, 2, 3, 5, 6, 8, 10)
-- [ ] A10 Export `maxDuration = 60` from `app/mock-interview/layout.tsx` (7b)
-- [ ] A11 Update the existing tests whose behaviour changed: a refused limit now comes after the answer is saved, there is no score-0 result, and the removed store functions. State each changed expectation in the test name; do not delete a case without a replacement
+- [x] A1 Add `types/interview.ts`, `finishConfig.ts` and `messages.ts` with every proposal text (1 to 6, 8, 9d, 11a)
+- [x] A2 Add the flag, its admin label and the documentation: flag entry, daily limit row and spend cap paragraph in `FEATURE_FLAGS.md`; finishing, attempts and recovery in `MOCK_INTERVIEW_SETUP.md` (F1, F3)
+- [x] A3 Add `fakeSessions.ts`, an in-memory collection that applies the real filters and updates used by the store
+- [x] A4 Rework `lib/interview/store.ts` to the function table, with the new fields and marker; remove the replaced functions (3b, 4b, 7, 8, 9a, 10)
+- [x] A5 Add `getConfirmedProviders` in `lib/ai/budget.ts` (4e)
+- [x] A6 Add `generateFinalReport` and the optional deadline in `generator.ts`; calls without options are unchanged (4b, 6c, 7b)
+- [x] A7 Add `countsTowardVerdict` and carry `excludedFromVerdict` through scores, progress, verdict, snapshot, answer scores, detail and export (9)
+- [x] A8 Add `finish.ts` with the shared finishing function and both side effects. Depends on A4 to A7 (2, 4, 6, 7, 9b)
+- [x] A9 Update `submitInterviewAnswer`, `retryInterviewAnswer`, `endInterviewEarly`, the list and the detail; add `finishPastInterview` and `closePastInterview`. Depends on A8 (1, 2, 3, 5, 6, 8, 10)
+- [x] A10 Export `maxDuration = 60` from `app/mock-interview/layout.tsx` (7b)
+- [x] A11 Update the existing tests whose behaviour changed: a refused limit now comes after the answer is saved, there is no score-0 result, and the removed store functions. State each changed expectation in the test name; do not delete a case without a replacement
 
 ### Group B: interview page and leaving (owner: frontend-engineer)
 Depends on Group A. Uses only the types, actions and texts from A; if one is missing, ask instead of changing A's files.

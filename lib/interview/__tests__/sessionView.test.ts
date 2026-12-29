@@ -69,4 +69,8 @@ describe("toInterviewDetail round/mode/bestScore", () => {
     expect(d.turns[0].bestScore).toBe(7);
     expect(d.turns[1]).not.toHaveProperty("bestScore");
   });
+  it("carries the verdict exclusion only when it is set", () => {
+    expect(view({ excludedFromVerdict: true }).excludedFromVerdict).toBe(true);
+    expect(view({})).not.toHaveProperty("excludedFromVerdict");
+  });
 });

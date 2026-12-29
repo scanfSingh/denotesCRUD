@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 58 in the 14 `app/*-actions.ts` files) and 21 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 79 actions and 20 route files that are candidates, plus the Auth.js route that stays.
+Counted from the source: 105 exported server actions (45 in `app/actions.ts` + 60 in the 14 `app/*-actions.ts` files) and 21 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 81 actions and 20 route files that are candidates, plus the Auth.js route that stays.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -57,7 +57,7 @@ Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 5
 | getAdminStats | S3 |
 | setUserAdmin | S3 |
 
-### 1.2 Other action files (58)
+### 1.2 Other action files (60)
 | File | Actions | Slice |
 | --- | --- | --- |
 | `app/feature-flags-actions.ts` (4) | getFeatureFlagDashboard, setFeatureFlagOverride, clearFeatureFlagOverride, getAllFeatureFlags | S3 |
@@ -69,13 +69,13 @@ Counted from the source: 103 exported server actions (45 in `app/actions.ts` + 5
 | `app/job-match-actions.ts` (3) | analyzeJobDescription, getLatestJobMatch, addJobMatchGapsAsTopics | S5 |
 | `app/report-card-actions.ts` (3) | getMyReportCardState, shareReportCard, stopSharingReportCard | S5 |
 | `app/interview-learning-plan-actions.ts` (3) | getMyLearningPlan, generateMyLearningPlan, setLearningPlanItemDone | S5 |
-| `app/interview-actions.ts` (7) | submitInterviewAnswer, retryInterviewAnswer, endInterviewEarly, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights | S6 |
+| `app/interview-actions.ts` (9) | submitInterviewAnswer, retryInterviewAnswer, endInterviewEarly, finishPastInterview, closePastInterview, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights | S6 |
 | `app/interview-progress-actions.ts` (2) | getMyInterviewProgress, getMyRevisionTip | S6 |
 | `app/job-ready-actions.ts` (8) | getJobReadyState, dismissCvPrompt, restoreCvPrompt, deleteMyCv, restoreSkippedCvTopics, getReadinessSummary, setInterviewFeedbackAppend, getCvCleanupCounts | S7 |
 | `app/rag-actions.ts` (5) | getRagAdminStats, adminIngestRagUrls, adminResetRagKnowledgeBase, getMyRagStats, syncMyNotesToRag | S9 |
 | `app/home-actions.ts` (1) | getHomeDashboard | S11 |
 
-Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 7 + 2 + 8 + 5 + 1 = 103.
+Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 9 + 2 + 8 + 5 + 1 = 105.
 
 ### 1.3 Route files (21)
 | Route | Methods | Slice |
@@ -167,7 +167,7 @@ Order rationale: pure data first (cheap, the pattern is proven), then admin/ops 
 - Stays in Next: auth, `revalidatePath`, flag gating, `trackEvent` calls (or move with D9), report card public page rendering (`app/u`), `lib/reportCard/urls`.
 
 ### S6. Interviews
-- Actions: submitInterviewAnswer, retryInterviewAnswer, endInterviewEarly, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights, getMyInterviewProgress, getMyRevisionTip (9 actions).
+- Actions: submitInterviewAnswer, retryInterviewAnswer, endInterviewEarly, finishPastInterview, closePastInterview, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights, getMyInterviewProgress, getMyRevisionTip (11 actions).
 - Routes: `/api/interview/start` (POST, 60 s, resume upload and first question), `/api/interview/resume` (GET).
 - Collections: `interviewSessions`, `interviewAnswerScores`, `interviewInsights`, `userResumes`, `jobReadyState`, `analyticsEvents`, `ai_usage`, `ai_spend`.
 - External services: Gemini/Groq (question generation, scoring, insights, revision tips). Resume parsing (`lib/interview/resumeParser.ts`, PDF/DOCX) moves to Java here or in S7 whichever lands first (PDFBox/POI); `types/` ambient declarations stay for the Next side until retired.
