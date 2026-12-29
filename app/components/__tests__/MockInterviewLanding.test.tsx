@@ -68,11 +68,17 @@ describe("MockInterviewLanding", () => {
     expect(marked).toEqual(visible);
   });
 
-  it("sends every call to action to /login and links home", () => {
+  it("AC-1.1 AC-1.2 AC-1.5 opens the matching form with the return address, and links home", () => {
     render(<MockInterviewLanding flags={flags()} />);
-    const ctas = screen.getAllByRole("link", { name: /start|sign in/i });
-    expect(ctas.length).toBeGreaterThanOrEqual(4);
-    ctas.forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    const signUps = [
+      ...screen.getAllByRole("link", { name: "Start practising" }),
+      screen.getByRole("link", { name: "Start a free mock interview" }),
+    ];
+    expect(signUps).toHaveLength(3); // header, closing band, hero
+    signUps.forEach((l) => expect(l).toHaveAttribute("href", "/login?mode=signup&next=%2Fmock-interview"));
+    const signIns = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIns).toHaveLength(2);
+    signIns.forEach((l) => expect(l).toHaveAttribute("href", "/login?next=%2Fmock-interview"));
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
   });

@@ -53,7 +53,7 @@ describe("GuestHome structure", () => {
     expect(within(nav).getByRole("link", { name: "What you'll see" })).toHaveAttribute("href", "#examples");
     expect(within(nav).getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
     expect(within(nav).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-    expect(within(nav).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login");
+    expect(within(nav).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login?mode=signup");
     const group = within(nav).getByRole("link", { name: "FAQ" }).parentElement as HTMLElement;
     expect(group.className).toContain("hidden");
     expect(group.className).toContain("md:flex");
@@ -84,7 +84,7 @@ describe("GuestHome hero", () => {
     render(<GuestHome />);
     expect(screen.getByText("Notes + interview practice, in one place")).toBeInTheDocument();
     expect(screen.getByText(/upload your cv and denotes turns it into study topics/i)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get started — it's free" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Get started — it's free" })).toHaveAttribute("href", "/login?mode=signup");
     expect(screen.getByRole("link", { name: /see how it works/i })).toHaveAttribute("href", "#how-it-works");
     const chart = screen.getByRole("img", { name: /^Example job-ready result/ });
     expect(chart).toHaveAccessibleName(/example/i);
@@ -122,7 +122,7 @@ describe("GuestHome how it works", () => {
     expect(within(section).getAllByRole("listitem")).toHaveLength(5);
     expect(within(section).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(STEP_TITLES);
     within(section).getAllByRole("listitem").forEach((li, i) => expect(li).toHaveTextContent(String(i + 1)));
-    expect(within(section).getByRole("link", { name: "Start with step 1" })).toHaveAttribute("href", "/login");
+    expect(within(section).getByRole("link", { name: "Start with step 1" })).toHaveAttribute("href", "/login?mode=signup");
     expect(list.className).toContain("flex-col");
     expect(list.className).toContain("lg:grid-cols-5");
   });
@@ -227,7 +227,7 @@ describe("GuestHome CTA, footer, a11y", () => {
   it("shows the job-ready CTA band and a neutral one otherwise", () => {
     const { unmount } = render(<GuestHome />);
     const band = screen.getByRole("region", { name: "Ready for your first mock interview?" });
-    expect(within(band).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login");
+    expect(within(band).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login?mode=signup");
     unmount();
     mockFlags.interview.enabled = false;
     render(<GuestHome />);
@@ -241,16 +241,19 @@ describe("GuestHome CTA, footer, a11y", () => {
     expect(footer.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     const nav = within(footer).getByRole("navigation", { name: "Footer" });
     expect(within(nav).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
-    expect(within(nav).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login");
+    expect(within(nav).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login?mode=signup");
   });
 
-  it("gives every link a 44px tap target and sends every CTA to /login, never register", () => {
+  it("AC-1.1 AC-1.2 gives every link a 44px tap target; sign-up links open create account, Sign in opens sign-in", () => {
     const { container } = render(<GuestHome />);
     screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
-    [...screen.getAllByRole("link", { name: /get started|sign in|start with step 1/i })].forEach((l) =>
-      expect(l).toHaveAttribute("href", "/login")
-    );
-    container.querySelectorAll("a").forEach((a) => expect(a.getAttribute("href")).not.toMatch(/register|signup|app-demo/));
+    const signUps = screen.getAllByRole("link", { name: /get started|start with step 1/i });
+    expect(signUps).toHaveLength(5); // header, hero, steps, closing band, footer
+    signUps.forEach((l) => expect(l).toHaveAttribute("href", "/login?mode=signup"));
+    const signIns = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIns).toHaveLength(2);
+    signIns.forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    container.querySelectorAll("a").forEach((a) => expect(a.getAttribute("href")).not.toMatch(/register|app-demo/));
   });
 
   it("has h1, section h2s and step h3s, decorative svgs and no banned classes", () => {

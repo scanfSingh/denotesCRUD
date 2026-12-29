@@ -66,6 +66,8 @@ const STEP_COLS: Record<number, string> = {
   5: "lg:grid-cols-5",
 };
 
+const SIGN_UP = "/login?mode=signup";
+
 const PRIMARY_CTA = `inline-flex items-center min-h-11 h-12 px-[22px] rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[15px] font-semibold transition-colors ${FOCUS}`;
 
 export default function GuestHome() {
@@ -119,7 +121,7 @@ export default function GuestHome() {
               Sign in
             </Link>
             <Link
-              href="/login"
+              href={SIGN_UP}
               className={`inline-flex items-center min-h-11 px-4 rounded-[10px] text-sm font-semibold bg-slate-50 text-slate-900 hover:bg-white ${FOCUS}`}
             >
               Get started
@@ -145,7 +147,7 @@ export default function GuestHome() {
             </h1>
             <p className="text-lg lg:text-[19px] leading-relaxed text-slate-300 max-w-[560px]">{hero.subcopy}</p>
             <div className="flex flex-wrap gap-2.5">
-              <Link href="/login" className={PRIMARY_CTA}>
+              <Link href={SIGN_UP} className={PRIMARY_CTA}>
                 Get started — it&apos;s free
               </Link>
               {hasSteps && (
@@ -216,7 +218,7 @@ export default function GuestHome() {
                 );
               })}
             </ol>
-            <Link href="/login" className={`self-start ${PRIMARY_CTA}`}>
+            <Link href={SIGN_UP} className={`self-start ${PRIMARY_CTA}`}>
               Start with step 1
             </Link>
           </section>
@@ -342,7 +344,7 @@ export default function GuestHome() {
               </p>
             </div>
             <Link
-              href="/login"
+              href={SIGN_UP}
               className={`inline-flex items-center justify-center min-h-11 h-12 px-[22px] rounded-xl bg-slate-50 text-slate-900 hover:bg-white text-[15px] font-bold ${FOCUS}`}
             >
               Get started
@@ -369,7 +371,7 @@ export default function GuestHome() {
             Sign in
           </Link>
           <Link
-            href="/login"
+            href={SIGN_UP}
             className={`inline-flex items-center min-h-11 px-2 rounded-lg text-slate-400 hover:text-slate-200 ${FOCUS}`}
           >
             Get started

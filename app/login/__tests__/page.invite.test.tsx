@@ -134,10 +134,11 @@ describe("credentials login", () => {
 });
 
 describe("registration", () => {
-  it("mode=signup preselects sign-up and registerUser receives the invite", async () => {
+  it("AC-1.4 mode=signup preselects sign-up and registerUser receives the invite", async () => {
     params = new URLSearchParams({ invite: TOKEN, mode: "signup" });
     render(<LoginPage />);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.getByText(BANNER)).toBeInTheDocument();
     fill("new@b.co", "Password1");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
@@ -157,7 +158,6 @@ describe("registration", () => {
     flags.social.invites = false;
     params = new URLSearchParams({ invite: TOKEN, mode: "signup" });
     render(<LoginPage />);
-    fireEvent.click(screen.getByRole("button", { name: "create a new account" }));
     fill("new@b.co", "Password1");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
@@ -166,6 +166,21 @@ describe("registration", () => {
 });
 
 describe("Google sign-in", () => {
+  it("AC-1.4 stashes the invite from the create-account form too", async () => {
+    params = new URLSearchParams({ invite: TOKEN, mode: "signup" });
+    render(<LoginPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign up with Google" }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledWith("google", { callbackUrl: "/" }));
+    expect(mockStash).toHaveBeenCalledWith(TOKEN);
+  });
+
+  it("AC-1.7 calls Google with the same arguments as before when there is no return address", async () => {
+    render(<LoginPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with Google" }));
+    await waitFor(() => expect(mockSignIn).toHaveBeenCalledTimes(1));
+    expect(mockSignIn.mock.calls[0]).toEqual(["google", { callbackUrl: "/" }]);
+  });
+
   it("stashes the invite before signIn('google')", async () => {
     params = new URLSearchParams({ invite: TOKEN });
     render(<LoginPage />);

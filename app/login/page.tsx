@@ -7,11 +7,16 @@ import Link from "next/link";
 import { registerUser, resendVerificationEmail } from "../actions";
 import { redeemInviteAction, stashInviteForOAuth } from "../invite-actions";
 import { featureFlags } from "@/lib/featureFlags";
+import { RETURN_PARAM, safeReturnPath } from "@/lib/security/returnPath";
 import Navigation from "../components/Navigation";
 import AuthLoader from "../components/AuthLoader";
 
 // Mirrors INVITE_TOKEN_RE in lib/invites/token.ts (that module is server-only: it uses node crypto).
 const INVITE_PARAM_RE = /^[A-Za-z0-9_-]{43}$/;
+
+const EMPTY_FORM = { email: "", password: "", name: "" };
+
+type Mode = "signin" | "signup";
 
 interface ValidationErrors {
   email?: string;
@@ -20,12 +25,14 @@ interface ValidationErrors {
 }
 
 function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: boolean) => void }) {
-  const [isLogin, setIsLogin] = useState(true);
-  const [formData, setFormData] = useState({
-    email: "",
-    password: "",
-    name: "",
-  });
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlMode: Mode = searchParams.get("mode") === "signup" ? "signup" : "signin";
+  // Starts from the URL and switches at once on a click; the URL catches up afterwards.
+  const [mode, setMode] = useState<Mode>(urlMode);
+  const [seenUrlMode, setSeenUrlMode] = useState<Mode>(urlMode);
+  const isLogin = mode === "signin";
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
@@ -33,8 +40,6 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showResendVerification, setShowResendVerification] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
-  const router = useRouter();
-  const searchParams = useSearchParams();
   const submitting = loading || googleLoading;
 
   // Lets the page hold off its signed-in redirect while a submit is in flight.
@@ -45,12 +50,33 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const inviteParam = searchParams.get("invite");
   const invite =
     featureFlags.social.invites && inviteParam && INVITE_PARAM_RE.test(inviteParam) ? inviteParam : null;
-  const signupMode = searchParams.get("mode") === "signup";
+  const returnTo = safeReturnPath(searchParams.get(RETURN_PARAM));
 
-  // /invite/<token> sends new users here with mode=signup
-  useEffect(() => {
-    if (invite && signupMode) setIsLogin(false);
-  }, [invite, signupMode]);
+  const showForm = (next: Mode) => {
+    setMode(next);
+    setFormData(EMPTY_FORM);
+    setValidationErrors({});
+    setError(null);
+    setSuccess(null);
+    setShowResendVerification(false);
+  };
+
+  // A followed link changed the mode in the URL: show that form.
+  if (urlMode !== seenUrlMode) {
+    setSeenUrlMode(urlMode);
+    if (urlMode !== mode) showForm(urlMode);
+  }
+
+  /** Keeps the invite and return address; drops link messages so they do not come back. */
+  const replaceUrlMode = (next: Mode) => {
+    const query = new URLSearchParams(searchParams.toString());
+    query.delete("verified");
+    query.delete("error");
+    if (next === "signup") query.set("mode", "signup");
+    else query.delete("mode");
+    const search = query.toString();
+    window.history.replaceState(null, "", search ? `/login?${search}` : "/login");
+  };
 
   // Handle URL parameters for verification status
   useEffect(() => {
@@ -83,7 +109,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
           // ignore
         }
       }
-      await signIn("google", { callbackUrl: "/" });
+      await signIn("google", { callbackUrl: returnTo });
     } catch (err) {
       setError("Failed to sign in with Google");
       setGoogleLoading(false);
@@ -162,7 +188,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
             // A failed redeem must never block login.
           }
         }
-        router.push("/");
+        router.push(returnTo);
         router.refresh();
       }
     } else {
@@ -181,7 +207,8 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         } else {
           setSuccess("Registration successful! Please login with your credentials.");
         }
-        setIsLogin(true);
+        setMode("signin");
+        replaceUrlMode("signin");
         setFormData({ email: formData.email, password: "", name: "" });
         setValidationErrors({});
       } else {
@@ -208,12 +235,11 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
           {isLogin ? "Or " : "Already have an account? "}
           <button
+            type="button"
             onClick={() => {
-              setIsLogin(!isLogin);
-              setError(null);
-              setSuccess(null);
-              setValidationErrors({});
-              setFormData({ email: "", password: "", name: "" });
+              const next = isLogin ? "signup" : "signin";
+              showForm(next);
+              replaceUrlMode(next);
             }}
             className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
           >
@@ -480,15 +506,16 @@ function LoginFormFallback() {
 function LoginContent() {
   const { status } = useSession();
   const router = useRouter();
+  const returnTo = safeReturnPath(useSearchParams().get(RETURN_PARAM));
   const [submitting, setSubmitting] = useState(false);
 
   // signIn(..., { redirect: false }) flips status to authenticated before the invite
-  // is redeemed and the form pushes "/", so never redirect mid-submit.
+  // is redeemed and the form moves on, so never redirect mid-submit.
   useEffect(() => {
     if (status === "authenticated" && !submitting) {
-      router.replace("/");
+      router.replace(returnTo);
     }
-  }, [status, submitting, router]);
+  }, [status, submitting, router, returnTo]);
 
   if (status === "loading" || (status === "authenticated" && !submitting)) {
     return <AuthLoader />;
@@ -507,7 +534,10 @@ export default function LoginPage() {
   return (
     <>
       <Navigation />
-      <LoginContent />
+      {/* The search parameters are only known in the browser, so the build needs a boundary here. */}
+      <Suspense fallback={<AuthLoader />}>
+        <LoginContent />
+      </Suspense>
     </>
   );
 }

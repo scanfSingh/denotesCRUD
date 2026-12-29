@@ -202,19 +202,18 @@ describe("Home page (guest)", () => {
     expect(container.querySelector("footer")).not.toBeNull();
   });
 
-  it("links every Get started, Sign in and step CTA to /login with 44px targets", () => {
+  it("AC-1.1 AC-1.2 links Get started and the step CTA to create account, Sign in to sign-in, with 44px targets", () => {
     mockInterviewFlags = jobReadyInterview;
     const { container } = render(<Home />);
     const started = screen.getAllByRole("link", { name: /get started/i });
     expect(started.length).toBeGreaterThanOrEqual(4); // nav, hero, CTA band, footer
-    [
-      ...started,
-      ...screen.getAllByRole("link", { name: /sign in/i }),
-      screen.getByRole("link", { name: "Start with step 1" }),
-    ].forEach((l) => expect(l).toHaveAttribute("href", "/login"));
+    [...started, screen.getByRole("link", { name: "Start with step 1" })].forEach((l) =>
+      expect(l).toHaveAttribute("href", "/login?mode=signup")
+    );
+    screen.getAllByRole("link", { name: /sign in/i }).forEach((l) => expect(l).toHaveAttribute("href", "/login"));
     screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
     expect(screen.getByRole("heading", { name: "Ready for your first mock interview?" })).toBeInTheDocument();
-    expect(container.querySelector('a[href*="register"], a[href*="signup"], a[href*="app-demo"]')).toBeNull();
+    expect(container.querySelector('a[href*="register"], a[href*="app-demo"]')).toBeNull();
   });
 
 });

@@ -36,6 +36,10 @@ function Cards({ items, numbered = false }: { items: LandingItem[]; numbered?: b
   );
 }
 
+// Both return to the interview page after sign-in (RETURN_PARAM in lib/security/returnPath.ts).
+const SIGN_UP = "/login?mode=signup&next=%2Fmock-interview";
+const SIGN_IN = "/login?next=%2Fmock-interview";
+
 /** Public, signed-out view of /mock-interview. A server component: no hooks, no client data. */
 export default function MockInterviewLanding({ flags }: { flags: FeatureFlags }) {
   const { steps, rounds, setupNote, feedbackHeading, feedback, faq } = getLandingContent(flags);
@@ -55,12 +59,12 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
           </a>
           <div className="ml-auto flex gap-2">
             <Link
-              href="/login"
+              href={SIGN_IN}
               className={`inline-flex items-center min-h-11 px-4 rounded-[10px] text-sm font-medium text-slate-200 hover:text-white ${FOCUS}`}
             >
               Sign in
             </Link>
-            <Link href="/login" className={LIGHT_BUTTON}>
+            <Link href={SIGN_UP} className={LIGHT_BUTTON}>
               Start practising
             </Link>
           </div>
@@ -80,7 +84,7 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
             score and clear feedback when you finish.
           </p>
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/login" className={`${BUTTON} bg-indigo-600 hover:bg-indigo-500 text-white`}>
+            <Link href={SIGN_UP} className={`${BUTTON} bg-indigo-600 hover:bg-indigo-500 text-white`}>
               Start a free mock interview
             </Link>
             <a href="#how-it-works" className={`${BUTTON} border border-slate-700 hover:border-slate-500 text-slate-200`}>
@@ -135,7 +139,7 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
               Ready to practise?
             </h2>
             <p className="mt-0 mb-4 text-indigo-200">Create a free account and start your first mock interview.</p>
-            <Link href="/login" className={LIGHT_BUTTON}>
+            <Link href={SIGN_UP} className={LIGHT_BUTTON}>
               Start practising
             </Link>
           </div>
@@ -148,7 +152,7 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
           <Link href="/" className={TEXT_LINK}>
             Home
           </Link>
-          <Link href="/login" className={TEXT_LINK}>
+          <Link href={SIGN_IN} className={TEXT_LINK}>
             Sign in
           </Link>
         </nav>
