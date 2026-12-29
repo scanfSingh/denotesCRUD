@@ -61,8 +61,9 @@ Production build, throwaway database, dummy AI keys, and the AI stand-in of rele
 7. With a screen reader: the countdown is not read while focus is elsewhere; the answer box reads the clock note and the current question.
 
 ## What was run (C1, C2)
-- **C1, done:** `npx tsc --noEmit`, the full Jest suite in two shards (4941 passed) and the production build.
+- **C1, done:** `npx tsc --noEmit`, the full Jest suite in two shards (4944 passed) and the production build.
 - **C2, done on a stand-in.** The scope of C2 was set to what this environment allows; the rest is listed under "Still open".
   - *Database check:* items 1 to 5 pass with the real store functions, but on an in-memory server that speaks the MongoDB protocol, not on MongoDB itself.
   - *Browser check:* items 1 to 6 pass in Chrome on the production build with that database and an AI stand-in; the device clock was set 5 hours off instead of 3. Layout was checked at 375, 640, 768 and 1280 px. The keyboard check was done at desktop width only.
+  - *Opening position:* the countdown and the clock note are in view after Continue at 375x812, 768x1024 and 1280x850, checked in Chrome after the last page change; the other browser items were run before it.
 - **Still open:** the database check on a real MongoDB; item 7 (screen reader). Not covered either: a real phone, other browsers, a working camera, real AI services.
