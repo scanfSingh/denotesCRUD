@@ -11,7 +11,7 @@
 - [x] Jest tests per `test.md`
 - [x] Java tests per `test.md`
 - [x] `FEATURE_FLAGS.md`: note that Java mode needs the new Java build for assignee saves
-- [ ] Run `npx tsc --noEmit`, `npm test`, `npm run build`, `cd backend && ./gradlew test`
+- [x] Run `npx tsc --noEmit`, `npm test`, `npm run build`, `cd backend && ./gradlew test`
 
 ## Notes
 - `TaskControllerTest.selfAssignmentInAnySpellingNeverNotifies` mocks an accessible task that the caller (`me`) neither created nor is assigned to. Under the new rule that returns 422. Make the fixture owned by `me`; keep its assertions.
