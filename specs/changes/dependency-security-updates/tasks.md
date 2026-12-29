@@ -31,7 +31,7 @@ One backend-engineer runs all tasks in order. Tasks 2 to 7 share the lockfile, s
   - Files: `package.json`, `package-lock.json`
   - Set `sharp` to `^0.35.6` and add the override in one edit, then run `npm install`.
   - Done when `npm ls sharp` shows one version, and `npm run generate:brand` leaves image pixels unchanged. Restore the generated files afterwards.
-- [ ] **7. Full verification** (owner: backend-engineer; depends on: 6; covers AC1 to AC5, AC8 to AC12)
+- [x] **7. Full verification** (owner: backend-engineer; depends on: 6; covers AC1 to AC5, AC8 to AC12)
   - Files: none, unless a failure needs a fix in a file above
   - Delete `node_modules`, then run `npm ci`, `npm ls`, `npx tsc --noEmit`, `npm test` and `npm run build`. Next, do the AC9 and AC10 smoke checks from test.md with dummy env values, plus one `/_next/image` request for a local PNG.
   - Save both `npm audit --json` outputs. Expected critical / high: 1 / 9 for production, 1 / 12 in full.
@@ -57,3 +57,4 @@ One backend-engineer runs all tasks in order. Tasks 2 to 7 share the lockfile, s
 - `email.transport.test.ts`: mock `nodemailer` with a factory that calls the real `createTransport({ streamTransport: true, buffer: true })` through `jest.requireActual`, taking `default` if present. This works on both 7 and 10.
 - `registerUser` input checks and the `extractBlockText` cost are follow-ups for the owner. Do not fix them in this change.
 - If a step fails and the cause is not clear, revert that step and record the package as residual.
+- Task 7 was completed with one environment-blocked check: `/opengraph-image` (AC9). See the gap recorded in test.md Notes.
