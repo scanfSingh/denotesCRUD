@@ -161,8 +161,8 @@ describe("deleteMyCv", () => {
 
 describe("getCvCleanupCounts", () => {
   it("returns only the numbers for the session user and writes nothing", async () => {
-    topics.countUneditedCvCleanup.mockResolvedValue({ topics: 2, subtopics: 3, notes: 1 });
-    expect(await getCvCleanupCounts()).toEqual({ success: true, topics: 2, subtopics: 3, notes: 1 });
+    topics.countUneditedCvCleanup.mockResolvedValue({ topics: 2, kept: 5, subtopics: 3, notes: 1 });
+    expect(await getCvCleanupCounts()).toEqual({ success: true, topics: 2, kept: 5, subtopics: 3, notes: 1 });
     expect(topics.countUneditedCvCleanup).toHaveBeenCalledWith(UID);
     expect(topics.deleteUneditedCvTopics).not.toHaveBeenCalled();
     expect(resume.deleteUserResume).not.toHaveBeenCalled();

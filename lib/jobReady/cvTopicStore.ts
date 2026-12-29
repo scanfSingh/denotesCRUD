@@ -1,8 +1,8 @@
 /**
  * Direct Mongo access for CV-generated subjects and topics. These are
  * ordinary `subjects` / `topics` documents plus `source: "cv"`, a stable
- * `cvKey` and `cvDescriptionHash` (sha256 of the generated HTML, so a later
- * edit is detectable). Everything is scoped by user id.
+ * `cvKey`, and `cvTitleHash` / `cvDescriptionHash` (sha256 of the generated
+ * title and HTML, so a later edit is detectable). Everything is scoped by user id.
  */
 import { ObjectId } from "mongodb";
 import client from "@/lib/mongodb";
@@ -11,8 +11,8 @@ import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { collectSubtree, idForms } from "@/lib/topics/cascade";
 import { canonicalTitle } from "@/lib/topics/fields";
 import { CV_SUBJECT_TITLE } from "./config";
+import { cvTopicEditReasons, type CvTopicDoc } from "./cvEdits";
 import { sha256Hex } from "./cvPlanner";
-import { isCvTopicUnedited } from "./feedbackSection";
 
 async function getDb() {
   const mongoClient = await client.connect();
@@ -135,6 +135,7 @@ export async function insertCvTopic(
       userId: uid,
       source: "cv",
       cvKey: input.cvKey,
+      cvTitleHash: sha256Hex(title),
       cvDescriptionHash: sha256Hex(description),
       createdAt: now,
       updatedAt: now,
@@ -169,25 +170,32 @@ interface UneditedCvCleanupPlan {
   descendantIds: string[];
   /** Kept CV topics whose direct parent is deleted. */
   detachIds: string[];
-  keptCount: number;
+  /** Every edited CV topic. */
+  keptIds: string[];
 }
 
 /** Read-only. Shared by the delete and the dialog counts so they cannot disagree. */
 async function planUneditedCvCleanup(userId: string): Promise<UneditedCvCleanupPlan> {
-  const cvTopics = await listCvTopics(userId);
+  const db = await getDb();
+  const uid = new ObjectId(userId);
+  const cvTopics = await db.collection("topics").find({ userId: uid, source: "cv" }).toArray();
+  // All of them: duplicate CV subjects are possible.
+  const cvSubjects = await db
+    .collection("subjects")
+    .find({ userId: uid, source: "cv" }, { projection: { _id: 1 } })
+    .toArray();
+  const cvSubjectIds = new Set(cvSubjects.map((s) => String(s._id)));
   const cvIds: string[] = [];
   const keptIds = new Set<string>();
   for (const t of cvTopics) {
-    // An appended interview-feedback section does not count as a user edit.
-    if (isCvTopicUnedited(t.description, t.descriptionHash)) cvIds.push(t.id);
-    else keptIds.add(t.id);
+    if (cvTopicEditReasons(t as CvTopicDoc, cvSubjectIds).length === 0) cvIds.push(String(t._id));
+    else keptIds.add(String(t._id));
   }
-  if (cvIds.length === 0) return { cvIds, descendantIds: [], detachIds: [], keptCount: keptIds.size };
+  if (cvIds.length === 0) return { cvIds, descendantIds: [], detachIds: [], keptIds: Array.from(keptIds) };
 
-  const db = await getDb();
   const all = await db
     .collection("topics")
-    .find({ userId: new ObjectId(userId) }, { projection: { parentTopicId: 1 } })
+    .find({ userId: uid }, { projection: { parentTopicId: 1 } })
     .toArray();
   const findChildren = async (parentIds: string[]) => {
     const parents = new Set(parentIds);
@@ -205,12 +213,12 @@ async function planUneditedCvCleanup(userId: string): Promise<UneditedCvCleanupP
     detachIds: all
       .filter((t) => keptIds.has(String(t._id)) && doomed.has(String(t.parentTopicId)))
       .map((t) => String(t._id)),
-    keptCount: keptIds.size,
+    keptIds: Array.from(keptIds),
   };
 }
 
 /**
- * Removes CV topics the user has not edited (description hash unchanged) with
+ * Removes CV topics the user has not edited (see `cvTopicEditReasons`) with
  * everything under them, and the CV subject when no topic references it.
  * Edited CV topics and their subtrees are preserved. Notes on the removed CV
  * topics are unattached; notes on their subtopics are deleted. Adds no
@@ -223,12 +231,20 @@ export async function deleteUneditedCvTopics(
   const uid = new ObjectId(userId);
   const topics = db.collection("topics");
 
-  const { cvIds, descendantIds, detachIds, keptCount } = await planUneditedCvCleanup(userId);
+  const { cvIds, descendantIds, detachIds, keptIds } = await planUneditedCvCleanup(userId);
 
   if (cvIds.length > 0) {
     const objectIds = [...cvIds, ...descendantIds].map((id) => new ObjectId(id));
     const notes = db.collection("notes");
     // Dependents first, so a failed run can be repeated.
+    // A kept topic may lose its only links below. Marked first, so they still
+    // count as an edit on a later run.
+    if (keptIds.length > 0) {
+      await topics.updateMany(
+        { userId: uid, _id: { $in: keptIds.map((id) => new ObjectId(id)) }, linkedTopics: { $in: objectIds } } as never,
+        { $set: { cvEdited: true } }
+      );
+    }
     await topics.updateMany({ userId: uid, linkedTopics: { $in: objectIds } }, { $pull: { linkedTopics: { $in: objectIds } } } as never);
     await notes.updateMany({ userId: uid, topicId: { $in: idForms(cvIds) } }, { $set: { topicId: null } });
     if (descendantIds.length > 0) {
@@ -240,7 +256,8 @@ export async function deleteUneditedCvTopics(
     if (detachIds.length > 0) {
       await topics.updateMany(
         { userId: uid, _id: { $in: detachIds.map((id) => new ObjectId(id)) } },
-        { $unset: { parentTopicId: "" } }
+        // Marked so the lost parent still counts as an edit on a later run.
+        { $unset: { parentTopicId: "" }, $set: { cvEdited: true } }
       );
     }
     await topics.deleteMany({ userId: uid, _id: { $in: objectIds } });
@@ -262,14 +279,14 @@ export async function deleteUneditedCvTopics(
   }
 
   if (cvIds.length > 0) scheduleUserContentReindex(userId);
-  return { removed: cvIds.length, kept: keptCount, subjectRemoved };
+  return { removed: cvIds.length, kept: keptIds.length, subjectRemoved };
 }
 
 /** What `deleteUneditedCvTopics` would remove right now. Writes nothing. */
 export async function countUneditedCvCleanup(
   userId: string
-): Promise<{ topics: number; subtopics: number; notes: number }> {
-  const { cvIds, descendantIds } = await planUneditedCvCleanup(userId);
+): Promise<{ topics: number; kept: number; subtopics: number; notes: number }> {
+  const { cvIds, descendantIds, keptIds } = await planUneditedCvCleanup(userId);
   let notes = 0;
   if (descendantIds.length > 0) {
     const db = await getDb();
@@ -277,5 +294,5 @@ export async function countUneditedCvCleanup(
       .collection("notes")
       .countDocuments({ userId: new ObjectId(userId), topicId: { $in: idForms(descendantIds) } } as never);
   }
-  return { topics: cvIds.length, subtopics: descendantIds.length, notes };
+  return { topics: cvIds.length, kept: keptIds.length, subtopics: descendantIds.length, notes };
 }

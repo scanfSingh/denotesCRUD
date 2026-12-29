@@ -27,6 +27,7 @@ Repo: github.com/scanfSingh/denotesCRUD. Deployed on Vercel at denotes-crud.verc
 - `npm run topics:merge-share-records` (owner-run merge of repeated share records; dry run by default, writes only with `-- --apply`)
 - `npm run topics:untrimmed` (read-only report of topics whose title or description has leading or trailing whitespace)
 - `npm run friends:self` (read-only report of self friend requests and self friendships)
+- `npm run cv:kept-topics` (read-only report of CV topics that the earlier description-only rule would delete and the current edit rule keeps)
 - `npm run notes:oversize` (read-only report of notes with a field over the size limit or too large to edit)
 
 ## Layout

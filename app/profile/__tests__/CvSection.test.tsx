@@ -54,7 +54,7 @@ beforeEach(() => {
   restorePrompt.mockResolvedValue({ success: true });
   restoreSkipped.mockResolvedValue({ success: true, cleared: 2 });
   setAppend.mockResolvedValue({ success: true });
-  getCounts.mockResolvedValue({ success: true, topics: 3, subtopics: 2, notes: 4 });
+  getCounts.mockResolvedValue({ success: true, topics: 3, kept: 5, subtopics: 2, notes: 4 });
 });
 
 async function renderLoaded(view: JobReadyView = base) {
@@ -160,22 +160,27 @@ describe("delete dialog", () => {
     });
   };
   const GENERIC = "Subtopics under them, and those subtopics' notes, are deleted too. This cannot be undone.";
+  const RULE =
+    "A topic is kept, with everything under it, if you changed its title, description or subject, moved it under another topic, or linked it. Older topics saved at any time are also kept. Notes directly on the removed topics are kept.";
 
   it("warns with counts only while the delete choice is selected", async () => {
     const dialog = await openDialog();
     expect(dialog).not.toHaveTextContent(/cannot be undone/);
     expect(getCounts).not.toHaveBeenCalled();
     await chooseDelete();
-    expect(dialog).toHaveTextContent("Also deletes 2 subtopics under them and 4 notes on those subtopics. This cannot be undone.");
-    expect(dialog).toHaveTextContent("Topics you edited from your CV are kept, with everything under them. Notes directly on the removed topics are kept.");
+    expect(dialog).toHaveTextContent(
+      "Removes 3 topics you haven't edited and keeps 5. Also deletes 2 subtopics under them and 4 notes on those subtopics. This cannot be undone."
+    );
+    expect(dialog).toHaveTextContent(RULE);
     fireEvent.click(screen.getByLabelText("Keep all generated topics"));
     expect(dialog).not.toHaveTextContent(/cannot be undone/);
   });
 
   it("uses singular forms and shows zeros as numbers", async () => {
-    getCounts.mockResolvedValue({ success: true, topics: 1, subtopics: 1, notes: 0 });
+    getCounts.mockResolvedValue({ success: true, topics: 1, kept: 0, subtopics: 1, notes: 0 });
     const dialog = await openDialog();
     await chooseDelete();
+    expect(dialog).toHaveTextContent("Removes 1 topic you haven't edited and keeps 0.");
     expect(dialog).toHaveTextContent("Also deletes 1 subtopic under them and 0 notes on those subtopics.");
   });
 
@@ -187,7 +192,7 @@ describe("delete dialog", () => {
     await chooseDelete();
     expect(getCounts).toHaveBeenCalledTimes(2);
     expect(dialog).toHaveTextContent(GENERIC);
-    expect(dialog).not.toHaveTextContent(/Also deletes/);
+    expect(dialog).not.toHaveTextContent(/Also deletes|Removes \d/);
     expect(within(dialog).getByRole("button", { name: "Delete CV" })).toBeEnabled();
   });
 

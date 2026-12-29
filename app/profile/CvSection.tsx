@@ -44,7 +44,9 @@ export default function CvSection() {
   const [deleteTopics, setDeleteTopics] = useState(false);
   const [scrub, setScrub] = useState(false);
   // null = loading or unavailable; the warning then shows without numbers.
-  const [cleanup, setCleanup] = useState<{ subtopics: number; notes: number } | null>(null);
+  const [cleanup, setCleanup] = useState<{ topics: number; kept: number; subtopics: number; notes: number } | null>(
+    null
+  );
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -70,7 +72,7 @@ export default function CvSection() {
     let current = true;
     getCvCleanupCounts()
       .then((r) => {
-        if (current && r.success) setCleanup({ subtopics: r.subtopics, notes: r.notes });
+        if (current && r.success) setCleanup(r);
       })
       .catch(() => {});
     return () => {
@@ -306,10 +308,11 @@ export default function CvSection() {
               {deleteTopics && (
                 <p className="text-xs text-gray-700 dark:text-gray-300 mono:text-black">
                   {cleanup
-                    ? `Also deletes ${plural(cleanup.subtopics, "subtopic")} under them and ${plural(cleanup.notes, "note")} on those subtopics.`
+                    ? `Removes ${plural(cleanup.topics, "topic")} you haven't edited and keeps ${cleanup.kept}. Also deletes ${plural(cleanup.subtopics, "subtopic")} under them and ${plural(cleanup.notes, "note")} on those subtopics.`
                     : "Subtopics under them, and those subtopics' notes, are deleted too."}{" "}
-                  This cannot be undone. Topics you edited from your CV are kept, with everything under them. Notes
-                  directly on the removed topics are kept.
+                  This cannot be undone. A topic is kept, with everything under it, if you changed its title,
+                  description or subject, moved it under another topic, or linked it. Older topics saved at any time are
+                  also kept. Notes directly on the removed topics are kept.
                 </p>
               )}
               {feedbackOn && (
