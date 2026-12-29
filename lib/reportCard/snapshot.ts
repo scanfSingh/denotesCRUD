@@ -1,6 +1,7 @@
 import type { CompletedSessionScore } from "@/lib/interview/store";
 import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
 import type { TrendPoint } from "@/lib/interview/progress";
+import { looksLikeEmail } from "@/lib/privacy/publicUser";
 import type { NameFormat, ReportCardSkill, ReportCardSnapshot, ShareInput, SkillLevel } from "./types";
 
 export const FALLBACK_NAME = "Job-ready candidate";
@@ -19,6 +20,7 @@ export function formatDisplayName(name: string | null | undefined, format: NameF
   else if (format === "first-last-initial" && parts.length > 1) {
     out = `${parts[0]} ${Array.from(parts[parts.length - 1])[0].toUpperCase()}.`;
   }
+  if (looksLikeEmail(out)) return FALLBACK_NAME;
   return out.slice(0, MAX_NAME);
 }
 

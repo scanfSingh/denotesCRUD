@@ -9,9 +9,12 @@ jest.mock("next/og", () => ({
     }
   },
 }));
+const mockLogError = jest.fn();
+jest.mock("@/lib/logger", () => ({ logError: (...a: unknown[]) => mockLogError(...a) }));
+const mockHeaders = jest.fn();
 const mockGet = jest.fn();
 const mockLimit = jest.fn();
-jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
+jest.mock("next/headers", () => ({ headers: () => mockHeaders() }));
 jest.mock("@/lib/reportCard/store", () => ({ getActiveReportCardBySlug: (...a: unknown[]) => mockGet(...a) }));
 jest.mock("@/lib/reportCard/rateLimit", () => ({
   getRequestIp: () => "1.2.3.4",
@@ -20,7 +23,7 @@ jest.mock("@/lib/reportCard/rateLimit", () => ({
 const mockFlags = jest.fn();
 jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
 
-import Image, { runtime, size } from "../opengraph-image";
+import Image, { dynamic, runtime, size } from "../opengraph-image";
 
 const params = Promise.resolve({ slug: "ada-l-abcdefghi" });
 
@@ -36,16 +39,24 @@ beforeEach(() => {
   captured = null;
   jest.clearAllMocks();
   mockFlags.mockResolvedValue({ jobReady: { reportCard: true } });
+  mockHeaders.mockResolvedValue({ get: () => null });
   mockLimit.mockResolvedValue(true);
   mockGet.mockResolvedValue(card());
 });
+
+const expectHeaders = (h: Headers) => {
+  expect(h.get("Cache-Control")).toBe("private, no-store");
+  expect(h.get("X-Robots-Tag")).toBe("noindex");
+};
 
 describe("opengraph image", () => {
   it("is a node runtime 1200x627 image with the name, role and score", async () => {
     expect(runtime).toBe("nodejs");
     expect(size).toEqual({ width: 1200, height: 627 });
     await Image({ params });
+    expect(dynamic).toBe("force-dynamic");
     expect(captured!.opts).toMatchObject({ width: 1200, height: 627 });
+    expectHeaders(new Headers((captured!.opts as { headers: Record<string, string> }).headers));
     const t = texts(captured!.element).join(" ");
     expect(t).toContain("VERIFIED JOB READY");
     expect(t).toContain("Ada L.");
@@ -58,10 +69,13 @@ describe("opengraph image", () => {
     mockGet.mockResolvedValue(null);
     const res = (await Image({ params })) as Response;
     expect(res.status).toBe(404);
+    expectHeaders(res.headers);
   });
   it("404 without reading a card when the admin turns Report Card off", async () => {
     mockFlags.mockResolvedValue({ jobReady: { reportCard: false } });
-    expect(((await Image({ params })) as Response).status).toBe(404);
+    const res = (await Image({ params })) as Response;
+    expect(res.status).toBe(404);
+    expectHeaders(res.headers);
     expect(mockGet).not.toHaveBeenCalled();
   });
   it("still renders with the interview flags off", async () => {
@@ -74,6 +88,20 @@ describe("opengraph image", () => {
     const res = (await Image({ params })) as Response;
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("60");
+    expectHeaders(res.headers);
     expect(mockGet).not.toHaveBeenCalled();
+  });
+  it.each([
+    ["request headers", mockHeaders],
+    ["limit", mockLimit],
+    ["card", mockGet],
+  ])("500 with the same headers when reading the %s fails", async (_name, dep) => {
+    const error = new Error("down");
+    dep.mockRejectedValue(error);
+    const res = (await Image({ params })) as Response;
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe("Something went wrong");
+    expectHeaders(res.headers);
+    expect(mockLogError.mock.calls).toEqual([["app/u/opengraph-image", error]]);
   });
 });

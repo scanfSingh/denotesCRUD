@@ -23,5 +23,6 @@ export const card = (over: Record<string, unknown> = {}) => ({
   improving: false,
   openToWork: false,
   verifiedAt: "2026-02-01T00:00:00.000Z",
+  updatedAt: new Date("2026-02-02T00:00:00.000Z"),
   ...over,
 });

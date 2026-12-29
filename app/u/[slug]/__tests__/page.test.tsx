@@ -84,7 +84,7 @@ describe("generateMetadata", () => {
     expect(m.robots).toMatchObject({ index: false, follow: false });
     expect((m.twitter as { card: string }).card).toBe("summary_large_image");
     const og = (m.openGraph as { images: { url: string }[] }).images[0].url;
-    expect(og.endsWith("/u/ada-l-abcdefghi/opengraph-image")).toBe(true);
+    expect(og.endsWith(`/u/ada-l-abcdefghi/opengraph-image?v=${card().updatedAt.getTime().toString(36)}`)).toBe(true);
     expect((m.twitter as { images: string[] }).images[0]).toBe(og);
   });
   it("is still noindex when the card is missing", async () => {

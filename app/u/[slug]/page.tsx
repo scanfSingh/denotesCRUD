@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!card) return { title: { absolute: "Report card | denotes" }, robots: { index: false, follow: false } };
   const title = `${card.displayName} is job ready | denotes`;
   const description = `${card.role}: verified average ${card.displayAverage}/10 across the last 5 mock interviews.`;
-  const image = ogImageUrl(slug);
+  const image = ogImageUrl(slug, card.updatedAt);
   return {
     title: { absolute: title },
     description,

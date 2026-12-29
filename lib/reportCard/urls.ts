@@ -5,7 +5,12 @@
 export const SITE_URL = "https://denotes.co.in";
 
 export const profileUrl = (slug: string, base: string = SITE_URL) => `${base}/u/${slug}`;
-export const ogImageUrl = (slug: string, base: string = SITE_URL) => `${base}/u/${slug}/opengraph-image`;
+
+/** `version` is the card's `updatedAt`, so the URL changes on every save. The image ignores it. */
+export const ogImageUrl = (slug: string, version?: Date, base: string = SITE_URL) => {
+  const ms = version ? version.getTime() : NaN;
+  return `${base}/u/${slug}/opengraph-image${Number.isFinite(ms) ? `?v=${ms.toString(36)}` : ""}`;
+};
 
 export const linkedInShareUrl = (url: string) =>
   `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`;
