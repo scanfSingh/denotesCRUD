@@ -13,7 +13,7 @@
 - [x] Add `TopicTextVectorsTest.java`
 - [x] Add `scripts/report-untrimmed-topics.js`, its test and the `topics:untrimmed` npm script
 - [x] Update `backend/README.md` and the denotes-project skill
-- [ ] Run `npx tsc --noEmit`, `npm test`, `npm run build`, and `./gradlew test` in `backend/`
+- [x] Run `npx tsc --noEmit`, `npm test`, `npm run build`, and `./gradlew test` in `backend/`
 
 ## Notes
 - `./gradlew test` is required: the reviewer's Jest, tsc and build steps do not cover `backend/`.
