@@ -1,16 +1,16 @@
 # Tasks: cv-topic-edit-detection
 
 ## Implementation Checklist
-- [ ] Add `lib/jobReady/cvEdits.ts` with `cvTopicEditReasons`, and its tests
-- [ ] Write `cvTitleHash` in `insertCvTopic`
-- [ ] Classify with `cvTopicEditReasons` in `planUneditedCvCleanup`
-- [ ] Set `cvEdited: true` when detaching kept topics
-- [ ] Return `kept` from `countUneditedCvCleanup` and update `cvTopicStore` doc comments and tests
-- [ ] Return `kept` from `getCvCleanupCounts`, with tests
-- [ ] Update counts and copy in `CvSection.tsx`, with tests
-- [ ] Add `scripts/report-cv-kept-topics.js` and the `cv:kept-topics` npm script
-- [ ] Add report and TS parity tests
-- [ ] Update `MOCK_INTERVIEW_SETUP.md` and the skill command list
+- [x] Add `lib/jobReady/cvEdits.ts` with `cvTopicEditReasons`, and its tests
+- [x] Write `cvTitleHash` in `insertCvTopic`
+- [x] Classify with `cvTopicEditReasons` in `planUneditedCvCleanup`
+- [x] Set `cvEdited: true` when detaching kept topics
+- [x] Return `kept` from `countUneditedCvCleanup` and update `cvTopicStore` doc comments and tests
+- [x] Return `kept` from `getCvCleanupCounts`, with tests
+- [x] Update counts and copy in `CvSection.tsx`, with tests
+- [x] Add `scripts/report-cv-kept-topics.js` and the `cv:kept-topics` npm script
+- [x] Add report and TS parity tests
+- [x] Update `MOCK_INTERVIEW_SETUP.md` and the skill command list
 
 ## Notes
 - Unsure always means keep. No code path may treat a missing field as "unedited".
