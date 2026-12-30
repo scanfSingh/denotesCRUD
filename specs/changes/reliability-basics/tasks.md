@@ -31,7 +31,7 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 - [x] 2.9 Setup error, `aria-disabled`, lost replies (1g, 2e): `MockInterviewApp.tsx`, `LearningPlanPanel.tsx`, `ProgressPanel.tsx`
 
 ## Part 3: error page (frontend-engineer)
-- [ ] 3.1 (3a-3c): `app/error.tsx`, `app/global-error.tsx`, `app/components/ErrorContent.tsx`
+- [x] 3.1 (3a-3c): `app/error.tsx`, `app/global-error.tsx`, `app/components/ErrorContent.tsx`
 
 ## Part 4: health address (backend-engineer)
 - [ ] 4.1 (4a-4c): `lib/health.ts`, `app/api/health/route.ts`, `PRODUCTION_CHECKLIST.md`
