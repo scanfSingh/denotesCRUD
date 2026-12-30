@@ -4,6 +4,7 @@ import { Analytics } from "@vercel/analytics/react";
 import "@/styles/globals.css";
 import Providers from "./providers";
 import { getAllFeatureFlags } from "./feature-flags-actions";
+import { getPublishedPrivacy } from "@/lib/privacy/settings";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, SITE_NAME, SITE_URL } from "@/lib/seo/site";
 
 const instrumentSans = Instrument_Sans({ 
@@ -105,12 +106,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const flags = await getAllFeatureFlags();
+  const [flags, privacy] = await Promise.all([getAllFeatureFlags(), getPublishedPrivacy()]);
 
   return (
     <html lang="en" className={instrumentSans.variable}>
       <body className={instrumentSans.className}>
-        <Providers flags={flags}>{children}</Providers>
+        <Providers flags={flags} privacyPublished={privacy !== null}>{children}</Providers>
         <Analytics />
       </body>
     </html>

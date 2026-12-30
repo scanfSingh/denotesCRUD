@@ -10,6 +10,7 @@ it.each([
   ["app/mock-interview/layout.tsx", 60],
   ["app/api/audio/process/route.ts", 60],
   ["app/api/audio/transcribe/route.ts", 60],
+  ["app/api/cron/practice-reminders/route.ts", 60],
   ["app/api/interview/start/route.ts", 60],
   ["app/api/job-ready/cv/route.ts", 60],
   ["app/api/job-ready/cv/generate/route.ts", 60],

@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { PrivacyLinkProvider } from "../../components/PrivacyLink";
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("../../interview-actions", () => ({
   submitInterviewAnswer: jest.fn(),
@@ -123,4 +124,14 @@ describe("setup screen CV source", () => {
     expect(screen.queryByText(/Using your saved CV/)).toBeNull();
     expect(screen.queryByText(/CV topics will be covered/)).toBeNull();
   });
+});
+
+it("links to the privacy page under a saved CV and under the file field", async () => {
+  const user = userEvent.setup();
+  render(<PrivacyLinkProvider published><MockInterviewPage /></PrivacyLinkProvider>);
+  await screen.findByText(/Using your saved CV/);
+  expect(screen.getByRole("link", { name: "How denotes handles your data (opens in a new tab)" })).toHaveAttribute("target", "_blank");
+  await user.click(screen.getByRole("button", { name: "Replace" }));
+  const link = screen.getByRole("link", { name: "How denotes handles your data (opens in a new tab)" });
+  expect(link.closest("label")).toBeNull();
 });

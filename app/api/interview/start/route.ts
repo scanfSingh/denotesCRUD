@@ -17,7 +17,13 @@ import { INTERVIEW_START_FAILED, INTERVIEW_START_FAILED_CV_SAVED } from "@/lib/a
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { featureGateResponse } from "@/lib/featureGate";
 import { MESSAGES } from "@/lib/interview/messages";
-import { ROLE_REQUIRED } from "@/lib/interview/setupPrefill";
+import {
+  MAX_ROLE_CHARS,
+  MAX_SKILLS_CHARS,
+  ROLE_REQUIRED,
+  ROLE_TOO_LONG,
+  SKILLS_TOO_LONG,
+} from "@/lib/interview/setupPrefill";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { parseAdaptive, parseMode, parseRound, DEFAULT_MODE, DEFAULT_ROUND } from "@/lib/interview/rounds";
 
@@ -35,7 +41,8 @@ const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
  * on: round ("technical" | "behavioral" | "system-design" | "hr"),
  * mode ("practice" | "real"), adaptive ("true" | "false"). Unknown values
  * fall back to technical / real / false; with the flag off they are ignored.
- * Without a role the reply is 400 ROLE_REQUIRED and nothing is saved or counted.
+ * Without a role the reply is 400 ROLE_REQUIRED; a role or skills entry over its
+ * limit gets 400 ROLE_TOO_LONG or SKILLS_TOO_LONG. Nothing is saved or counted then.
  *
  * A plain route rather than a server action because it needs to accept
  * a file upload - parses the resume, kicks off the interview with the
@@ -74,8 +81,14 @@ export async function POST(request: NextRequest) {
     if (!role) {
       return NextResponse.json({ error: MESSAGES.roleRequired, code: ROLE_REQUIRED }, { status: 400 });
     }
-    const resumeFile = formData.get("resume") as File | null;
+    if (role.length > MAX_ROLE_CHARS) {
+      return NextResponse.json({ error: MESSAGES.roleTooLong, code: ROLE_TOO_LONG }, { status: 400 });
+    }
     const skillsRaw = (formData.get("skills") as string) || "";
+    if (skillsRaw.trim().length > MAX_SKILLS_CHARS) {
+      return NextResponse.json({ error: MESSAGES.skillsTooLong, code: SKILLS_TOO_LONG }, { status: 400 });
+    }
+    const resumeFile = formData.get("resume") as File | null;
     const difficultyRaw = ((formData.get("difficulty") as string) || "medium").trim();
     const difficulty = (["easy", "medium", "hard"].includes(difficultyRaw) ? difficultyRaw : "medium") as
       | "easy"

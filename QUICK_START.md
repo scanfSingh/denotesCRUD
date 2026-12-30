@@ -158,6 +158,43 @@ Every successful paid AI call (OpenAI, Gemini, Groq) adds its estimated cost to 
 - Admins are not exempt from the monthly budget (they are metered and blocked like everyone else).
 - Figures are estimates (token usage or audio length times published prices; see FEATURE_FLAGS.md). It is a soft cap: calls already in flight can overshoot it slightly. The provider dashboards are authoritative: platform.openai.com/settings/organization/limits, aistudio.google.com, console.groq.com.
 
+## Account deletion
+
+Users can delete their own account in Profile when the flag `account.selfDeletion` is on (default off, see FEATURE_FLAGS.md). It cannot be undone.
+
+Test it with a **test account only**, never your own:
+
+1. Sign in as an admin and turn on "Account deletion" at `/admin/flags`. It can take 30 seconds to show.
+2. Create a test account and a second account, and make them friends.
+3. In the test account add a topic, a note, a task assigned to the friend and a CV. Share the topic with the friend. If the account is job ready, also share the public report card and copy its link.
+4. From the friend, assign a task to the test account.
+5. Open the test account in a second browser as well.
+6. In the first browser open Profile, choose "Delete my account" and download the data.
+7. Type DELETE, enter the password (or the emailed code for a Google account) and confirm.
+8. The page says that the account was deleted. If it says that the account is closed, a part is still unfinished: see below.
+9. Reload the second browser (the second device): it must ask you to sign in.
+10. If you shared a report card, open the report card link: it must no longer work.
+11. As the friend, open Friends, Topics and Tasks: the test account, its topic and its task are gone, and the friend's own task is there, unassigned.
+12. Sign up again with the same address: the new account must be empty.
+
+- `CRON_SECRET` is needed for automatic retry and for the late sweep. The daily job of the practice reminders finishes stopped deletions, retries the search index and, at least 15 minutes after a deletion, removes anything written late. It does so whatever the flags say. Without `CRON_SECRET` a stopped deletion goes on only when someone signs in or signs up with that address.
+- An account without a password gets its code by email, so email must be set up (see "Email (Resend)").
+- The last admin cannot delete their account. Make someone else an admin first.
+- Before you remove `UPSTASH_VECTOR_REST_URL` or `UPSTASH_VECTOR_REST_TOKEN`, clear the index in the Upstash console. The app cannot reach it afterwards.
+- Not removed at once: backups and logs of the providers, and emails already sent.
+- You can turn the flag off at any time. That stops new requests; a deletion that has started still finishes.
+
+## Privacy page
+
+`/privacy` is off until you publish it.
+
+1. Sign in as an admin and open `/admin/privacy` ("Privacy page" in the sidebar).
+2. Fill in "Who runs denotes", "Contact email" (shown publicly) and "How long CVs are kept" (your own words), then Save. denotes does not delete CVs automatically, and the page says so.
+3. Turn on "Privacy page" at `/admin/flags`.
+4. Open `/privacy` signed out and read it. It describes what the code does; check that it matches your deployment and meets your own legal obligations, which denotes does not assess.
+
+It can take 30 seconds for a change to show everywhere. To take the page down, turn the flag off or clear one of the three fields and save.
+
 ## Brand assets
 
 The "denotes" mark geometry lives in `lib/brand/logo.ts` and is rendered by `app/components/Logo.tsx`. The static files (`app/icon.svg`, `app/apple-icon.svg`) are hand-authored from the same numbers. The raster outputs (`public/icons/*.png`, `public/apple-touch-icon.png`, `app/favicon.ico`, `public/favicon.ico`) and `public/icon.svg` are generated and committed. After changing the mark, regenerate them with:

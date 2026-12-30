@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { faqPage } from "@/lib/seo/jsonld";
+import { cvRemovalWay } from "@/lib/privacy/cvRemoval";
+import { getPublishedPrivacy } from "@/lib/privacy/settings";
 import { publicPageMetadata } from "@/lib/seo/metadata";
 import { isSignedIn } from "@/lib/seo/session";
 import { getAllFeatureFlags } from "../feature-flags-actions";
@@ -29,10 +31,12 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MockInterviewLayout({ children }: { children: React.ReactNode }) {
   const flags = await getAllFeatureFlags();
   if (!flags.interview?.enabled || (await isSignedIn())) return children;
+  // Worked out once, so the page and its structured data cannot differ.
+  const removalWay = cvRemovalWay(flags, (await getPublishedPrivacy()) !== null);
   return (
     <>
-      <JsonLd data={faqPage(getLandingContent(flags).faq)} />
-      <MockInterviewLanding flags={flags} />
+      <JsonLd data={faqPage(getLandingContent(flags, removalWay).faq)} />
+      <MockInterviewLanding flags={flags} removalWay={removalWay} />
     </>
   );
 }

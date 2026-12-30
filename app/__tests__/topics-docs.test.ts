@@ -3,6 +3,7 @@ import { join } from "path";
 import sitemap from "@/app/sitemap";
 
 jest.mock("@/app/feature-flags-actions", () => ({ getAllFeatureFlags: jest.fn(async () => ({ interview: { enabled: true } })) }));
+jest.mock("@/lib/privacy/settings", () => ({ getPublishedPrivacy: jest.fn(async () => null) }));
 
 const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
 

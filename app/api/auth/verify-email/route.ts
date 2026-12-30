@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import client from "@/lib/mongodb";
 import { logError } from "@/lib/logger";
+import { isDeleting } from "@/lib/account/marker";
 import { featureFlags } from "@/lib/featureFlags";
 import { redeemEmailInvitesForUser, redeemPendingInviteHash } from "@/lib/invites/redeem";
 
@@ -27,6 +28,12 @@ export async function GET(request: NextRequest) {
     if (!user) {
       return NextResponse.redirect(
         new URL("/login?error=invalid-token", request.url)
+      );
+    }
+
+    if (isDeleting(user)) {
+      return NextResponse.redirect(
+        new URL("/login?error=account-deleting", request.url)
       );
     }
 

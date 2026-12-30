@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useFeatureFlags } from "../FeatureFlagsProvider";
 import Logo from "../Logo";
 import { ExampleFigure, JobReadyChartExample, Preview } from "./GuestFigures";
+import PrivacyLink from "../PrivacyLink";
 import {
   getGuestExamples,
   getGuestFaq,
@@ -376,6 +377,10 @@ export default function GuestHome() {
           >
             Get started
           </Link>
+          <PrivacyLink
+            variant="footer"
+            className={`inline-flex items-center min-h-11 px-2 rounded-lg text-slate-400 hover:text-slate-200 ${FOCUS}`}
+          />
         </nav>
       </footer>
     </div>

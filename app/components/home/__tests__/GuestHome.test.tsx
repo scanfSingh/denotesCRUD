@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import GuestHome from "../GuestHome";
 import { getGuestFaq } from "../guestFeatures";
 
+import { PrivacyLinkProvider } from "../../PrivacyLink";
 let mockFlags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => mockFlags,
@@ -211,7 +212,7 @@ describe("GuestHome FAQ", () => {
     const text = within(screen.getByRole("region", { name: "Questions" })).getByText(/mock interviews need a cv/i).textContent;
     expect(text).toContain("5 MB");
     expect(screen.getByText(/last 5 completed mock interviews is 8 or more/i)).toBeInTheDocument();
-    expect(screen.getByText(/never the file/i)).toBeInTheDocument();
+    expect(screen.getByText(/file name, not the file/i)).toBeInTheDocument();
     container.querySelectorAll("summary").forEach((s) => expect(s.className).toContain("min-h-11"));
   });
 
@@ -292,4 +293,15 @@ describe("GuestHome robustness and SSR", () => {
     expect(html).toContain("Do I need a CV to use denotes?");
     expect(html).toContain("<details");
   });
+});
+
+it("links to the privacy page last in the footer, only while published", () => {
+  render(<PrivacyLinkProvider published><GuestHome /></PrivacyLinkProvider>);
+  const links = within(screen.getByRole("navigation", { name: "Footer" })).getAllByRole("link");
+  expect(links[links.length - 1]).toHaveAttribute("href", "/privacy");
+});
+
+it("has no privacy link while unpublished", () => {
+  render(<GuestHome />);
+  expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
 });

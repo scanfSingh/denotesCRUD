@@ -8,6 +8,7 @@ import { getUserProfile, updateUserProfile, UserProfile } from "../actions";
 import CvSection from "./CvSection";
 import PracticeReminderToggle from "./PracticeReminderToggle";
 import DownloadDataSection from "./DownloadDataSection";
+import DeleteAccountSection from "./DeleteAccountSection";
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -17,6 +18,7 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   
   const [formData, setFormData] = useState({
@@ -27,10 +29,11 @@ export default function ProfilePage() {
   });
 
   useEffect(() => {
-    if (status === "unauthenticated") {
+    // A deletion ends the session itself and then opens its own result page.
+    if (status === "unauthenticated" && !deleting) {
       router.push("/login");
     }
-  }, [status, router]);
+  }, [status, router, deleting]);
 
   useEffect(() => {
     async function loadProfile() {
@@ -433,6 +436,8 @@ export default function ProfilePage() {
           <DownloadDataSection />
 
           <PracticeReminderToggle />
+
+          <DeleteAccountSection onBusyChange={setDeleting} />
 
           {/* App Version */}
           <div className="mt-8 text-center">

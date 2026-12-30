@@ -7,6 +7,8 @@ import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
+import { findDeletingByEmail, isDeleting, isSessionUserActive } from "@/lib/account/marker";
+import { resumeDeletionLater } from "@/lib/account/resume";
 import { deleteReportCardForUser } from "@/lib/reportCard/store";
 import { trackEvent } from "@/lib/analytics/events";
 
@@ -54,6 +56,11 @@ export class EmailNotVerifiedError extends CredentialsSignin {
   code = "email_not_verified";
 }
 
+/** Thrown only after a correct password for an account that is being deleted; the client reads `code`. */
+export class AccountDeletingError extends CredentialsSignin {
+  code = "account_deleting";
+}
+
 export const authOptions = {
   providers: [
     GoogleProvider({
@@ -98,6 +105,11 @@ export const authOptions = {
             return null;
           }
 
+          if (isDeleting(user)) {
+            resumeDeletionLater(user._id);
+            throw new AccountDeletingError();
+          }
+
           if (user.emailVerified !== true) {
             throw new EmailNotVerifiedError();
           }
@@ -109,7 +121,7 @@ export const authOptions = {
             emailVerified: true,
           };
         } catch (error) {
-          if (error instanceof EmailNotVerifiedError) throw error;
+          if (error instanceof EmailNotVerifiedError || error instanceof AccountDeletingError) throw error;
           logError("lib/auth/authorize", error, { operation: "credentials-authorize" });
           return null;
         }
@@ -135,6 +147,12 @@ export const authOptions = {
             email: user.email,
           });
 
+          const deleting = existingUser ? isDeleting(existingUser) && existingUser : await findDeletingByEmail(db, user.email);
+          if (deleting) {
+            resumeDeletionLater(deleting._id);
+            return "/login?error=account-deleting";
+          }
+
           const insertGoogleUser = async () => {
             const result = await usersCollection.insertOne({
               email: user.email,
@@ -158,7 +176,6 @@ export const authOptions = {
             // Replace it (new _id, no password/isAdmin) instead of merging; see specs/changes/account-security.
             await usersCollection.deleteOne({ _id: existingUser._id });
             await db.collection("passwordResets").deleteMany({ userId: existingUser._id });
-            // Any future delete-account feature must also call deleteReportCardForUser.
             try {
               await deleteReportCardForUser(existingUser._id);
             } catch (cleanupError) {
@@ -209,6 +226,8 @@ export const authOptions = {
       if (user) {
         token.id = user.id;
         token.emailVerified = user.emailVerified;
+      } else if (!(await isSessionUserActive(token.id))) {
+        return null; // signed out
       }
       if (account?.provider === "google") {
         token.provider = "google";

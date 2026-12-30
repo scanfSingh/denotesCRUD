@@ -7,6 +7,9 @@ jest.mock("@/lib/email", () => ({ isEmailConfigured: () => configured }));
 const mockRun = jest.fn();
 jest.mock("@/lib/dailyPractice/reminders", () => ({ runPracticeReminders: (...a: unknown[]) => mockRun(...a) }));
 
+const mockPending = jest.fn();
+jest.mock("@/lib/account/deletion", () => ({ runPendingDeletions: (...a: unknown[]) => mockPending(...a) }));
+
 import { GET } from "../route";
 import { featureFlags } from "@/lib/featureFlags";
 
@@ -39,6 +42,17 @@ describe("GET /api/cron/practice-reminders", () => {
     expect((await GET(req("Bearer "))).status).toBe(401);
     expect((await GET(req("Bearer undefined"))).status).toBe(401);
     expect(mockRun).not.toHaveBeenCalled();
+    expect(mockPending).not.toHaveBeenCalled();
+  });
+  it("finishes account deletions first, also with the reminders and email off, and the reply does not change", async () => {
+    mockPending.mockImplementationOnce(async () => { expect(mockRun).not.toHaveBeenCalled(); });
+    expect(await (await GET(req(`Bearer ${SECRET}`))).json()).toEqual({ ok: true, considered: 3, sent: 2, failed: 1 });
+    mockFlags.dailyPractice.enabled = false;
+    expect(await (await GET(req(`Bearer ${SECRET}`))).json()).toEqual({ ok: true, considered: 0, sent: 0, failed: 0, skipped: "flag-off" });
+    mockFlags.dailyPractice.enabled = true;
+    configured = false;
+    await GET(req(`Bearer ${SECRET}`));
+    expect(mockPending).toHaveBeenCalledTimes(3);
   });
   it("reports flag-off with a valid secret", async () => {
     mockFlags.dailyPractice.reminders = false;

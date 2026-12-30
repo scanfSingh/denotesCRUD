@@ -20,6 +20,8 @@ export const FLAG_GROUP_LABELS: Record<string, string> = {
   jobMatch: "Job match",
   announcements: "Announcements",
   analytics: "Analytics",
+  account: "Account",
+  privacy: "Privacy",
   ui: "Interface",
   navigation: "Navigation",
 };
@@ -102,7 +104,8 @@ export const FLAG_META: Record<string, FlagMeta> = {
     needsEnv: "CRON_SECRET and RESEND_API_KEY",
   },
   "analytics.enabled": { label: "Growth analytics" },
-
+  "account.selfDeletion": { label: "Account deletion" },
+  "privacy.page": { label: "Privacy page" },
 
   "ui.darkMode": { label: "Dark mode toggle" },
   "ui.apiStatusIndicator": { label: "API status indicator" },

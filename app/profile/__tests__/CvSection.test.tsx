@@ -10,6 +10,7 @@ import {
 } from "@/app/job-ready-actions";
 import type { JobReadyView } from "@/lib/jobReady/types";
 
+import { PrivacyLinkProvider } from "@/app/components/PrivacyLink";
 let flags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 jest.mock("@/app/job-ready-actions", () => ({
@@ -374,4 +375,9 @@ describe("AC-2.7 topic creation", () => {
     expect(screen.getByText("5 topics created from your CV.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
+});
+
+it("links to the privacy page under the upload controls while published", async () => {
+  render(<PrivacyLinkProvider published><CvSection /></PrivacyLinkProvider>);
+  expect(await screen.findByRole("link", { name: "How denotes handles your data (opens in a new tab)" })).toHaveAttribute("target", "_blank");
 });

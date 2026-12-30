@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { FeatureFlags } from "@/lib/featureFlags";
 import Logo from "../Logo";
 import { getLandingContent, type LandingItem } from "./landingContent";
+import type { CvRemovalWay } from "@/lib/privacy/cvRemoval";
+import PrivacyLink from "../PrivacyLink";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950";
@@ -41,8 +43,14 @@ const SIGN_UP = "/login?mode=signup&next=%2Fmock-interview";
 const SIGN_IN = "/login?next=%2Fmock-interview";
 
 /** Public, signed-out view of /mock-interview. A server component: no hooks, no client data. */
-export default function MockInterviewLanding({ flags }: { flags: FeatureFlags }) {
-  const { steps, rounds, setupNote, feedbackHeading, feedback, faq } = getLandingContent(flags);
+export default function MockInterviewLanding({
+  flags,
+  removalWay = null,
+}: {
+  flags: FeatureFlags;
+  removalWay?: CvRemovalWay;
+}) {
+  const { steps, rounds, setupNote, feedbackHeading, feedback, faq } = getLandingContent(flags, removalWay);
 
   return (
     <div data-guest-home className="min-h-screen bg-slate-950 text-slate-50">
@@ -155,6 +163,7 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
           <Link href={SIGN_IN} className={TEXT_LINK}>
             Sign in
           </Link>
+          <PrivacyLink variant="footer" className={TEXT_LINK} />
         </nav>
       </footer>
     </div>

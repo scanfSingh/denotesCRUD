@@ -97,10 +97,10 @@ it.each([
 
 it("AC-4.6 schedules nothing when a page reads an existing session", async () => {
   fake = createFakeDb({ users: [verified()] });
-  const token = await callbacks.jwt({ token: { id: "x" } });
+  const token = await callbacks.jwt({ token: { id: fake.data.users[0]._id.toString() } });
   await callbacks.session({ session: { user: {} }, token });
   expect(mockAfter).not.toHaveBeenCalled();
-  expect(fake.ops).toEqual([]);
+  expect(fake.ops.map((op) => op.method)).toEqual(["findOne"]);
 });
 
 it("AC-4.6 never creates a user", async () => {

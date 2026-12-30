@@ -7,6 +7,7 @@ import { getSharedTopics, getSubjects, getTasks, getTopics, testDatabaseConnecti
 import { getMyInterviewProgress } from "@/app/interview-progress-actions";
 import { getMyLearningPlan } from "@/app/interview-learning-plan-actions";
 
+import { PrivacyLinkProvider } from "@/app/components/PrivacyLink";
 let mockStatus: "authenticated" | "unauthenticated" | "loading" = "unauthenticated";
 
 jest.mock("next-auth/react", () => ({
@@ -434,5 +435,15 @@ describe("Home page (server render)", () => {
     expect(node.querySelector('[role="status"]')).not.toBeNull();
     expect(node.querySelector("[data-guest-home]")).toBeNull();
     expect(node.querySelector('script[type="application/ld+json"]')).toBeNull();
+  });
+});
+
+describe("privacy link for a signed-in user", () => {
+  it("follows Friends in the footer while published", async () => {
+    mockStatus = "authenticated";
+    render(<PrivacyLinkProvider published><Home /></PrivacyLinkProvider>);
+    const link = await screen.findByRole("link", { name: "Privacy" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    expect(link.previousElementSibling).toHaveTextContent("Friends");
   });
 });

@@ -1,11 +1,13 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { runPendingDeletions } from "@/lib/account/deletion";
 import { featureFlags } from "@/lib/featureFlags";
 import { isEmailConfigured } from "@/lib/email";
 import { runPracticeReminders } from "@/lib/dailyPractice/reminders";
 import { logError } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 function isAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -20,6 +22,8 @@ export async function GET(request: Request) {
   if (!isAuthorized(request)) {
     return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
   }
+  // Account deletions are finished whatever the reminder settings are. Never throws.
+  await runPendingDeletions();
   const empty = { ok: true, considered: 0, sent: 0, failed: 0 };
   if (!featureFlags.dailyPractice.enabled || !featureFlags.dailyPractice.reminders) {
     return NextResponse.json({ ...empty, skipped: "flag-off" });

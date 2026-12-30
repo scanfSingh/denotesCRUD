@@ -33,7 +33,8 @@ export default function DownloadDataSection() {
         Your data
       </h2>
       <p className="mt-1 text-sm text-gray-600 dark:text-gray-400 mono:text-gray-700">
-        Download a copy of what you have written and your results. Limited to 5 full downloads per hour.
+        Download a copy of what you have written and your results. It doesn&apos;t include friends, shares, invites, settings or sign-in dates. Limited to 5 full
+        downloads per hour.
       </p>
       <div className="mt-4 flex flex-wrap items-start gap-2">
         <DownloadButton url="/api/export/notes" label="Download all notes (.zip)" />

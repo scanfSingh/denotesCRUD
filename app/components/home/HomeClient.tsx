@@ -7,6 +7,7 @@ import Navigation from "../Navigation";
 import AuthLoader from "../AuthLoader";
 import GuestHome from "./GuestHome";
 import SignedInHome from "./SignedInHome";
+import PrivacyLink from "../PrivacyLink";
 
 /**
  * `guestOnServer` is set by app/page.tsx when the request has no session, so the landing page is in
@@ -48,10 +49,11 @@ export default function HomeClient({ guestOnServer = false }: { guestOnServer?: 
                 showWordmark
                 wordmarkClassName="text-lg font-bold bg-gradient-to-r from-blue-400 to-sky-400 bg-clip-text text-transparent"
               />
-              <div className="flex items-center gap-6 text-sm">
+              <div className="flex flex-wrap items-center justify-center gap-6 text-sm">
                 <Link href="/crud" className="text-slate-400 hover:text-blue-400 transition-colors">Tasks</Link>
                 <Link href="/topics" className="text-slate-400 hover:text-blue-400 transition-colors">Topics</Link>
                 <Link href="/friends" className="text-slate-400 hover:text-blue-400 transition-colors">Friends</Link>
+                <PrivacyLink variant="footer" className="text-slate-400 hover:text-blue-400 transition-colors" />
               </div>
             </div>
           </div>

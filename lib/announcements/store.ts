@@ -3,6 +3,7 @@
  */
 import { ObjectId, type Db, type Filter } from "mongodb";
 import client from "@/lib/mongodb";
+import { NOT_DELETING } from "@/lib/account/marker";
 import { ensureAppIndexes } from "@/lib/db/indexes";
 import type {
   AdminAnnouncementRow,
@@ -125,11 +126,12 @@ export async function setFeatureEmailPref(userId: string, enabled: boolean): Pro
 
 // --------------------------------------------------------------- admin side
 
-/** Verified email, has an address, and has not opted out (absent = opted in). */
+/** Verified email, has an address, has not opted out (absent = opted in) and is not being deleted. */
 export const RECIPIENT_FILTER: Filter<Record<string, unknown>> = {
   email: { $type: "string", $ne: "" },
   emailVerified: { $exists: true, $nin: [null, false] },
   featureEmails: { $ne: false },
+  ...NOT_DELETING,
 };
 
 export async function countRecipients(): Promise<number> {

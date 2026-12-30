@@ -11,7 +11,9 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
 import { parseSingleEmail } from "@/lib/security/emailAddress";
-import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail, sendAccountExistsEmail } from "@/lib/email";
+import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail, sendAccountExistsEmail, sendDeletionInProgressEmail } from "@/lib/email";
+import { findDeletingByEmail, isDeleting, NOT_DELETING } from "@/lib/account/marker";
+import { resumeDeletionLater } from "@/lib/account/resume";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
 import { collectSubtree, idForms } from "@/lib/topics/cascade";
@@ -29,7 +31,8 @@ import { NOTE_TOO_LARGE, isNoteFieldTooLarge } from "@/lib/notes/limits";
 import { ensureShareIndexes } from "@/lib/topics/shareIndexes";
 import { canonicalDescription, canonicalSubjectId, canonicalTitle } from "@/lib/topics/fields";
 import { logger, logError } from "@/lib/logger";
-import { getAdminEmails, isEnvAdminUser, adminEmailQuery } from "@/lib/admin/adminEmails";
+import { getAdminEmails, isEnvAdminUser } from "@/lib/admin/adminEmails";
+import { countOtherAdmins } from "@/lib/admin/adminCount";
 import { sanitizeHtml } from "@/lib/security/sanitizeHtml";
 import { resolveUsableInviteHash } from "@/lib/invites/landing";
 import { trackEvent } from "@/lib/analytics/events";
@@ -183,7 +186,9 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
     const verification = newVerification();
     const pendingFields = { ...verification, ...(pendingInviteHash ? { pendingInviteHash } : {}) };
 
-    let existingUser = await usersCollection.findOne({ email });
+    // Both lookups run for every request; an account with exactly this address comes first.
+    const [exact, deleting] = await Promise.all([usersCollection.findOne({ email }), findDeletingByEmail(db, email)]);
+    let existingUser = exact ?? deleting;
     if (!existingUser) {
       const displayName = clampName(name) || email;
       try {
@@ -206,6 +211,11 @@ export async function registerUser(formData: FormData): Promise<RegisterResult> 
         const emailSent = await signupEmailSent(sendVerificationEmail(email, displayName, verification.verificationToken));
         return { success: true, emailSent };
       }
+    }
+
+    if (isDeleting(existingUser)) {
+      resumeDeletionLater(existingUser._id);
+      return { success: true, emailSent: await signupEmailSent(sendDeletionInProgressEmail(email)) };
     }
 
     if (existingUser.emailVerified) {
@@ -242,7 +252,7 @@ export async function resendVerificationEmail(email: string): Promise<ResendResu
         const mongoClient = await client.connect();
         const usersCollection = mongoClient.db().collection("users");
         const user = await usersCollection.findOne({ email: normalized });
-        if (!user || user.emailVerified === true) return;
+        if (!user || user.emailVerified === true || isDeleting(user)) return;
 
         const verification = newVerification();
         await usersCollection.updateOne({ _id: user._id }, { $set: verification });
@@ -1825,7 +1835,7 @@ export async function shareTopics(topicIds: string[], sharedWithUserIds: string[
       })
       .toArray();
 
-    if (sharedWithUsers.length !== recipientIds.length) {
+    if (sharedWithUsers.length !== recipientIds.length || sharedWithUsers.some(isDeleting)) {
       return { success: false, error: "Some users not found" };
     }
 
@@ -1935,9 +1945,15 @@ export async function getSharedTopics(): Promise<SharedTopic[]> {
       .sort({ createdAt: -1 })
       .toArray();
 
+    // Leave out what someone shared whose account is being deleted
+    const sharers = await usersCollection
+      .find({ _id: { $in: sharedTopics.map((share) => share.sharedBy) } }, { projection: { deletingAt: 1 } })
+      .toArray();
+    const closedIds = new Set(sharers.filter(isDeleting).map((sharer) => sharer._id.toString()));
+
     // Populate topic data and sharer info
     const populatedShares = await Promise.all(
-      sharedTopics.map(async (share) => {
+      sharedTopics.filter((share) => !closedIds.has(share.sharedBy.toString())).map(async (share) => {
         // Get topic data
         const topicIds = (share.topicIds || []).map((id: ObjectId) => id.toString());
         const topics = await topicsCollection
@@ -2628,7 +2644,7 @@ export async function getFriends(): Promise<Friend[]> {
       .toArray();
 
     // Map to Friend interface
-    return friends.map((friend) => {
+    return friends.filter((friend) => !isDeleting(friend)).map((friend) => {
       const friendship = friendships.find(
         (f) =>
           f.from.toString() === friend._id.toString() ||
@@ -2742,7 +2758,7 @@ export async function searchUsers(query: string): Promise<User[]> {
       .limit(10)
       .toArray();
 
-    return users.map((user) => toPublicUser(user));
+    return users.filter((user) => !isDeleting(user)).map((user) => toPublicUser(user));
   } catch (error) {
     logError("action/searchUsers", error, { userId: logUserId });
     return [];
@@ -2988,7 +3004,7 @@ export async function setUserAdmin(
     targetUserId = targetUserId.toLowerCase();
     const targetId = new ObjectId(targetUserId);
     const targetUser = await usersCollection.findOne({ _id: targetId });
-    if (!targetUser) {
+    if (!targetUser || isDeleting(targetUser)) {
       return { success: false, error: "User not found" };
     }
 
@@ -3008,16 +3024,7 @@ export async function setUserAdmin(
         };
       }
 
-      const adminClauses: Record<string, unknown>[] = [{ isAdmin: true }];
-      const emailRegexes = adminEmailQuery();
-      if (emailRegexes.length > 0) {
-        adminClauses.push({ email: { $in: emailRegexes }, emailVerified: true });
-      }
-      const otherAdmins = await usersCollection.countDocuments({
-        _id: { $ne: targetId },
-        $or: adminClauses,
-      });
-      if (otherAdmins === 0) {
+      if ((await countOtherAdmins(usersCollection, targetId)) === 0) {
         return { success: false, error: "You can't remove the last admin." };
       }
     }
@@ -3060,7 +3067,7 @@ export async function requestPasswordReset(email: string) {
 
     // Always return success to prevent email enumeration
     // In production, you would send an email here
-    if (!user) {
+    if (!user || isDeleting(user)) {
       return { success: false, message: "If an account exists with this email, a password reset link has been sent." };
     }
 
@@ -3144,11 +3151,14 @@ export async function resetPassword(token: string, newPassword: string) {
     // Hash new password
     const hashedPassword = await bcrypt.hash(newPassword.trim(), 10);
 
-    // Update user password
-    await usersCollection.updateOne(
-      { _id: resetRequest.userId },
+    // Update user password. An account that is gone or being deleted cannot be reset.
+    const updated = await usersCollection.updateOne(
+      { _id: resetRequest.userId, ...NOT_DELETING },
       { $set: { password: hashedPassword } }
     );
+    if (updated.matchedCount === 0) {
+      return { success: false, error: "Invalid or expired reset token" };
+    }
 
     // Mark token as used
     await passwordResetsCollection.updateOne(

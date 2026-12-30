@@ -47,6 +47,7 @@ const str = (v: unknown) => String(v);
 function fieldMatches(value: any, cond: any): boolean {
   if (cond && typeof cond === "object" && !Array.isArray(cond) && !("id" in cond)) {
     return Object.entries(cond).every(([op, arg]: [string, any]) => {
+      if (op === "$exists") return (value !== undefined) === arg;
       if (op === "$ne") return str(value) !== str(arg);
       if (op === "$in") return arg.some((a: any) => (a instanceof RegExp ? a.test(str(value)) : str(value) === str(a)));
       throw new Error(`unsupported op ${op}`);
@@ -214,6 +215,22 @@ describe("setUserAdmin", () => {
     ]);
   });
 
+  it("answers as for an unknown user when the account is being deleted, and does not count it as an admin", async () => {
+    db.users.find((u) => str(u._id) === OTHER)!.deletingAt = new Date(0);
+    expect(await actions.setUserAdmin(OTHER, true)).toEqual({ success: false, error: "User not found" });
+    expect(await actions.setUserAdmin(OTHER, false)).toEqual({ success: false, error: "User not found" });
+    expect(updates).toHaveLength(0);
+
+    db.users.push({ _id: oid("0000000000000000000000a5"), isAdmin: true });
+    db.users.find((u) => str(u._id) === ME)!.deletingAt = new Date(0);
+    db.users.find((u) => str(u._id) === ENVU)!.deletingAt = new Date(0);
+    expect(await actions.setUserAdmin("0000000000000000000000a5", false)).toEqual({
+      success: false,
+      error: "You can't remove the last admin.",
+    });
+    expect(updates).toHaveLength(0);
+  });
+
   it("blocks removing an env (ADMIN_EMAIL) admin", async () => {
     const res = await actions.setUserAdmin(ENVU, false);
     expect(res.success).toBe(false);
@@ -231,6 +248,7 @@ describe("setUserAdmin", () => {
     expect(lastCountFilter).toEqual({
       _id: { $ne: expect.anything() },
       $or: [{ isAdmin: true }, { email: { $in: [expect.any(RegExp)] }, emailVerified: true }],
+      deletingAt: { $exists: false },
     });
     const [re] = (lastCountFilter as any).$or[1].email.$in as RegExp[];
     expect(re.test(ENV_ADMIN_EMAIL)).toBe(true);
@@ -243,7 +261,11 @@ describe("setUserAdmin", () => {
     countOverride = 0;
     const res = await actions.setUserAdmin(OTHER, false);
     expect(res).toEqual({ success: false, error: "You can't remove the last admin." });
-    expect(lastCountFilter).toEqual({ _id: { $ne: expect.anything() }, $or: [{ isAdmin: true }] });
+    expect(lastCountFilter).toEqual({
+      _id: { $ne: expect.anything() },
+      $or: [{ isAdmin: true }],
+      deletingAt: { $exists: false },
+    });
   });
 
   it("with ADMIN_EMAIL unset the env user is a normal member and can be demoted", async () => {

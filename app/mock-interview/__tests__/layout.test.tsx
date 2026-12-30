@@ -12,6 +12,8 @@ jest.mock("@/app/feature-flags-actions", () => ({
   }),
 }));
 
+jest.mock("@/lib/privacy/settings", () => ({ getPublishedPrivacy: jest.fn(async () => ({})) }));
+
 const mockAuth = auth as jest.Mock;
 const show = async () => render(<>{await Layout({ children: <div data-testid="app" /> })}</>);
 
@@ -26,6 +28,13 @@ describe("/mock-interview layout", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Free AI mock interview practice online");
     expect(screen.queryByTestId("app")).toBeNull();
     expect(container.querySelector('script[type="application/ld+json"]')?.innerHTML).toContain("FAQPage");
+  });
+
+  it("gives the page and the structured data the same way to remove the CV copy", async () => {
+    const { container } = await show();
+    const answer = screen.getByText(/We store the text extracted from it/).textContent!;
+    expect(answer).toContain("choose Delete CV");
+    expect(container.querySelector('script[type="application/ld+json"]')?.innerHTML).toContain(answer);
   });
 
   it.each([

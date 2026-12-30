@@ -32,3 +32,8 @@ it("links no report that does not exist", async () => {
   await waitFor(() => expect(mockCard).toHaveBeenCalled());
   expect(screen.queryByRole("link")).toBeNull();
 });
+
+it("says what the download leaves out", () => {
+  render(<DownloadDataSection />);
+  expect(screen.getByText(/It doesn't include friends, shares, invites, settings or sign-in dates\./)).toBeInTheDocument();
+});

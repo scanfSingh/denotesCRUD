@@ -4,6 +4,7 @@
  */
 import { ObjectId, type Collection } from "mongodb";
 import client from "@/lib/mongodb";
+import { isDeleting } from "@/lib/account/marker";
 import { ensureAppIndexes } from "@/lib/db/indexes";
 import { generateSlug } from "./slug";
 import { narrowerFormat, slugShowsMoreThan } from "./link";
@@ -114,16 +115,19 @@ const PUBLIC_PROJECTION = {
   updatedAt: 1,
 } as const;
 
-/** Active card by slug, public fields only. Null when the link shows more than the card's name format. */
+/** Active card by slug, public fields only. Null when the link shows more than the card's name format or the owner's account is gone or being deleted. */
 export async function getActiveReportCardBySlug(slug: string): Promise<PublicReportCard | null> {
   if (typeof slug !== "string" || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   const collection = await getCollection();
   const doc = await collection.findOne(
     { slug, active: true },
-    { projection: { ...PUBLIC_PROJECTION, slugNameFormat: 1 } }
+    { projection: { ...PUBLIC_PROJECTION, slugNameFormat: 1, userId: 1 } }
   );
   if (!doc || slugShowsMoreThan(doc)) return null;
-  const { slugNameFormat: _slugNameFormat, ...card } = doc;
+  const { slugNameFormat: _slugNameFormat, userId, ...card } = doc;
+  const mongoClient = await client.connect();
+  const owner = await mongoClient.db().collection("users").findOne({ _id: userId }, { projection: { _id: 1, deletingAt: 1 } });
+  if (!owner || isDeleting(owner)) return null;
   return card as unknown as PublicReportCard;
 }
 

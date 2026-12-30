@@ -1,4 +1,5 @@
 import { ObjectId, type Db } from "mongodb";
+import { isDeleting } from "@/lib/account/marker";
 import { publicDisplayName } from "@/lib/privacy/publicUser";
 
 export type FriendRelation = "accepted" | "pending_sent" | "pending_received";
@@ -51,7 +52,7 @@ export async function createPendingFriendRequest(
     usersCollection.findOne({ _id: new ObjectId(fromId) }),
     usersCollection.findOne({ _id: new ObjectId(toId) }),
   ]);
-  if (!fromUser || !toUser) return { code: "user_not_found" };
+  if (!fromUser || !toUser || isDeleting(fromUser) || isDeleting(toUser)) return { code: "user_not_found" };
 
   const relation = await findRelation(db, fromId, toId);
   if (relation === "accepted") return { code: "already_friends" };

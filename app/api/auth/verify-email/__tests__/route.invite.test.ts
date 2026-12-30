@@ -138,3 +138,10 @@ it("an email-bound token saved by a different address does not redeem", async ()
   expect(fake.data.friendRequests ?? []).toHaveLength(0);
   expect(fake.data.invites[0].status).toBe("pending");
 });
+
+it("a link of an account that is being deleted changes nothing and goes to the login message", async () => {
+  Object.assign(fake.data.users[1], { deletingAt: NOW });
+  const res = await GET(req());
+  expect(location(res)).toBe("/login?error=account-deleting");
+  expect(fake.ops.map((op) => op.method)).toEqual(["findOne"]);
+});

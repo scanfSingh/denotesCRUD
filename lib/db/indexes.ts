@@ -12,6 +12,8 @@ interface IndexDef {
  * create their own indexes (in their stores or helpers) and are intentionally not repeated here.
  */
 export const APP_INDEXES: IndexDef[] = [
+  // Only accounts that are being deleted have the field.
+  { collection: "users", keys: { deletingAt: 1 }, options: { sparse: true } },
   { collection: "interviewAnswerScores", keys: { userId: 1, createdAt: -1 } },
   { collection: "interviewAnswerScores", keys: { userId: 1, topicKey: 1 } },
   // Non-unique: saveAnswerScores upserts on these fields, but without a prior unique

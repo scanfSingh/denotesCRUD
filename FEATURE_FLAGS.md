@@ -129,6 +129,14 @@ Prices live only in `lib/ai/pricing.ts` (checked 2026-12-03, verify against prov
 
 - `NEXT_PUBLIC_FF_ANALYTICS` (`analytics.enabled`, default **on**; set to `"false"` to turn off): server-side first-time events `signup`, `cv_uploaded`, `report_card_shared` and `daily_practice_answered` in `analyticsEvents` (only `userId`, `name`, `createdAt`; no email, name, IP or free text), plus the admin overview "Growth funnel" (7 and 30 days). First interview started and completed are derived from `interviewSessions` at read time. With the flag off nothing is written and the section shows "Analytics is off".
 
+### Account
+
+- `NEXT_PUBLIC_FF_ACCOUNT_DELETION` (`account.selfDeletion`, default **off**; only the exact value `"true"` turns it on, or switch it on at `/admin/flags`): a "Delete account" section in Profile, where a user types DELETE and confirms with their password, or with an emailed code when the account has no password. The server checks the flag too. Turning it off stops new requests only: a deletion that has started still finishes, and an account being deleted stays closed. Accounts without a password need email to be set up. `CRON_SECRET` is needed for automatic retry and the late sweep. Test it first: QUICK_START.md "Account deletion".
+
+### Privacy
+
+- `NEXT_PUBLIC_FF_PRIVACY_PAGE` (`privacy.page`, default **off**; only the exact value `"true"` turns it on, or switch it on at `/admin/flags`): the public page `/privacy`, the links to it and its sitemap entry. It is published only when the flag is on and all three details are filled in at `/admin/privacy`: who runs denotes, the contact email and how long CVs are kept. Otherwise `/privacy` is not found and nothing links to it. See QUICK_START.md "Privacy page".
+
 ### Navigation Features
 
 | Flag | Default | Description |

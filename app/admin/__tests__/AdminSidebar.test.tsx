@@ -5,7 +5,7 @@ let mockPath = "/admin/users";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 
 describe("AdminSidebar", () => {
-  it("is a navigation landmark (not a <nav>) with six links", () => {
+  it("is a navigation landmark (not a <nav>) with seven links", () => {
     const { container } = render(<AdminSidebar userCount={128} changedFlags={3} />);
     const nav = screen.getByRole("navigation", { name: "Admin sections" });
     expect(nav.tagName).toBe("DIV");
@@ -17,6 +17,7 @@ describe("AdminSidebar", () => {
       "Knowledge base",
       "AI spend",
       "Announcements",
+      "Privacy page",
     ]);
   });
 
@@ -35,7 +36,7 @@ describe("AdminSidebar", () => {
     expect(current[0]).toHaveTextContent(name);
   });
 
-  it("links to the six routes", () => {
+  it("links to the seven routes", () => {
     render(<AdminSidebar userCount={1} changedFlags={0} />);
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
       "/admin",
@@ -44,6 +45,7 @@ describe("AdminSidebar", () => {
       "/admin/knowledge",
       "/admin/ai-spend",
       "/admin/announcements",
+      "/admin/privacy",
     ]);
   });
 

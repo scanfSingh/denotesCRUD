@@ -292,6 +292,13 @@ and you can change it. "Software Engineer" is not suggested from earlier
 interviews, because it used to be stored when no role was entered. Existing
 interviews keep their stored role.
 
+The role can be up to 100 characters and the skills entry up to 600, counted
+after trimming. The page shows the limit under the field; the server replies 400
+`ROLE_TOO_LONG` or `SKILLS_TOO_LONG` before it reads or saves a CV, counts
+towards the daily limit or calls the AI. CV topic titles used as skills are not
+checked. Existing interviews with a longer role or skills work as before; a
+longer role is not suggested again.
+
 Each question can be answered either by typing or - via the "Speak" toggle
 above the answer box - by voice: it reuses the same `AudioRecorder` component
 and browser Speech Recognition API as the audio notes feature, so there's no

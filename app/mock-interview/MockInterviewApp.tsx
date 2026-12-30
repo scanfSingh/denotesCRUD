@@ -14,7 +14,14 @@ import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
 import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import CvBanner from "./CvBanner";
-import { ROLE_REQUIRED, parseSetupPrefill } from "@/lib/interview/setupPrefill";
+import {
+  MAX_ROLE_CHARS,
+  MAX_SKILLS_CHARS,
+  ROLE_REQUIRED,
+  ROLE_TOO_LONG,
+  SKILLS_TOO_LONG,
+  parseSetupPrefill,
+} from "@/lib/interview/setupPrefill";
 import RoundModePicker from "./RoundModePicker";
 import AnswerFeedbackPanel from "./AnswerFeedbackPanel";
 import InlineConfirm from "./InlineConfirm";
@@ -25,6 +32,7 @@ import LiveSlot from "./LiveSlot";
 import PastInterviews, { pastInterviewId } from "./PastInterviews";
 import type { InterviewFailure, SavedTurn } from "@/types/interview";
 import { INTERVIEW_START_FAILED, LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
+import PrivacyLink from "@/app/components/PrivacyLink";
 import {
   ANSWER_COUNTER_FROM,
   MAX_ANSWER_CHARS,
@@ -156,6 +164,8 @@ export default function MockInterviewApp() {
   const roleRef = useRef<HTMLInputElement>(null);
   const resumeRef = useRef<HTMLInputElement>(null);
   const [skills, setSkills] = useState("");
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const skillsRef = useRef<HTMLInputElement>(null);
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [duration, setDuration] = useState<Duration>(30);
   // Rounds / practice mode (interview.roundsPractice). Off when the flag is missing.
@@ -331,7 +341,8 @@ export default function MockInterviewApp() {
   useEffect(() => {
     if (receivedAt === 0 || roleSettledRef.current) return;
     roleSettledRef.current = true;
-    const earlier = pastSessions.find((s) => s.roleGiven);
+    // A longer role from an earlier interview would only be refused.
+    const earlier = pastSessions.find((s) => s.roleGiven && s.role.trim().length <= MAX_ROLE_CHARS);
     if (!earlier) return;
     setRole(earlier.role.trim());
     setRoleSuggested(true);
@@ -482,9 +493,16 @@ export default function MockInterviewApp() {
     else if (!storedResume) cvProblem = "Upload your resume (PDF or DOCX) to get started";
     const givenRole = role.trim();
     setResumeError(cvProblem);
-    setRoleError(givenRole ? null : MESSAGES.roleRequired);
-    if (cvProblem || !givenRole) {
-      setFocusNext({ el: () => (cvProblem ? resumeRef.current : roleRef.current) });
+    const roleProblem = !givenRole
+      ? MESSAGES.roleRequired
+      : givenRole.length > MAX_ROLE_CHARS
+        ? MESSAGES.roleTooLong
+        : null;
+    const skillsProblem = skills.trim().length > MAX_SKILLS_CHARS ? MESSAGES.skillsTooLong : null;
+    setRoleError(roleProblem);
+    setSkillsError(skillsProblem);
+    if (cvProblem || roleProblem || skillsProblem) {
+      setFocusNext({ el: () => (cvProblem ? resumeRef.current : roleProblem ? roleRef.current : skillsRef.current) });
       return;
     }
 
@@ -512,9 +530,14 @@ export default function MockInterviewApp() {
       const res = await fetch("/api/interview/start", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) {
-        if (data?.code === ROLE_REQUIRED) {
-          setRoleError(MESSAGES.roleRequired);
+        if (data?.code === ROLE_REQUIRED || data?.code === ROLE_TOO_LONG) {
+          setRoleError(data.code === ROLE_REQUIRED ? MESSAGES.roleRequired : MESSAGES.roleTooLong);
           setFocusNext({ el: () => roleRef.current });
+          return;
+        }
+        if (data?.code === SKILLS_TOO_LONG) {
+          setSkillsError(MESSAGES.skillsTooLong);
+          setFocusNext({ el: () => skillsRef.current });
           return;
         }
         setSetupError(typeof data?.error === "string" ? data.error : INTERVIEW_START_FAILED);
@@ -1042,6 +1065,7 @@ export default function MockInterviewApp() {
                       {resumeError}
                     </p>
                   )}
+                  <PrivacyLink variant="form" className="mt-1.5 flex min-h-11 w-fit items-center text-xs text-purple-300 underline" />
                 </div>
 
                 <div>
@@ -1082,18 +1106,32 @@ export default function MockInterviewApp() {
                 <div>
                   <label htmlFor="skills-input" className="block text-sm font-medium text-white mb-1.5">Skills to focus on</label>
                   <input
+                    ref={skillsRef}
                     id="skills-input"
                     type="text"
                     value={skills}
-                    onChange={(e) => setSkills(e.target.value)}
+                    onChange={(e) => {
+                      setSkills(e.target.value);
+                      setSkillsError(null);
+                    }}
                     placeholder="e.g. Node.js, MongoDB, system design"
-                    className="w-full rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
+                    aria-invalid={skillsError ? true : undefined}
+                    aria-describedby={skillsError ? "skills-error" : undefined}
+                    className={`w-full rounded-lg border bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                      skillsError ? "border-red-400 focus:border-red-400" : "border-white/[0.1] focus:border-purple-500"
+                    }`}
                   />
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    {cvFeedbackOn && cvTopicCount > 0
-                      ? "Comma-separated. Leave blank to cover your CV topics."
-                      : "Comma-separated. Leave blank to let it infer from your resume."}
-                  </p>
+                  {skillsError ? (
+                    <p id="skills-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                      {skillsError}
+                    </p>
+                  ) : (
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      {cvFeedbackOn && cvTopicCount > 0
+                        ? "Comma-separated. Leave blank to cover your CV topics."
+                        : "Comma-separated. Leave blank to let it infer from your resume."}
+                    </p>
+                  )}
                 </div>
 
                 {roundsOn && (
