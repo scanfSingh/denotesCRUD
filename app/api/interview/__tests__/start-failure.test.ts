@@ -33,7 +33,7 @@ import { POST } from "../start/route";
 const m = (fn: unknown) => fn as jest.Mock;
 const CV = { name: "cv.pdf", size: 100 };
 const request = (file?: object) =>
-  ({ formData: async () => ({ get: (k: string) => (k === "resume" && file) || null }) }) as unknown as NextRequest;
+  ({ formData: async () => ({ get: (k: string) => (k === "resume" && file) || (k === "role" && "Dev") || null }) }) as unknown as NextRequest;
 const technical = new Error("Set GEMINI_API_KEY and/or GROQ_API_KEY for Gemini or Groq.");
 
 beforeEach(() => {

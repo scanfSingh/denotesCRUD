@@ -86,6 +86,7 @@ describe("setup with the flag on", () => {
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), pdf());
     await user.click(screen.getByRole("radio", { name: /HR round/i }));
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /^Start HR round practice/ }));
     await screen.findByText("First question");
     const call = fetchMock.mock.calls.find((c) => c[0] === "/api/interview/start");
@@ -104,6 +105,7 @@ describe("flag off", () => {
     expect(screen.queryByRole("group", { name: "Which round?" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /adapt difficulty/i })).not.toBeInTheDocument();
     await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /^start interview$/i }));
     await screen.findByText("First question");
     const body = fetchMock.mock.calls.find((c) => c[0] === "/api/interview/start")![1].body as FormData;
@@ -117,6 +119,7 @@ describe("practice interview", () => {
     const user = userEvent.setup();
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /^Start technical practice/ }));
     await screen.findByText("First question");
     return user;
@@ -220,6 +223,7 @@ describe("reland fixes", () => {
     const user = userEvent.setup();
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /^Start technical practice/ }));
     await screen.findByText("First question");
     return user;
@@ -240,6 +244,7 @@ describe("reland fixes", () => {
     const user = userEvent.setup();
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /^Start technical practice/ }));
     await screen.findByText("First question");
     expect(screen.queryByText(/Practice mode/)).not.toBeInTheDocument();

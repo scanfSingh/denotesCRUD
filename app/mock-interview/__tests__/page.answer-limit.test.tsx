@@ -64,6 +64,7 @@ async function start(mode: "practice" | "real" = "real") {
   const user = userEvent.setup();
   render(<MockInterviewPage />);
   await user.upload(screen.getByLabelText(/resume/i), new File(["x"], "cv.pdf", { type: "application/pdf" }));
+  await user.type(screen.getByLabelText("Target role"), "Engineer");
   await user.click(screen.getByRole("button", { name: /^Start technical/ }));
   await screen.findByText("First question");
   return user;

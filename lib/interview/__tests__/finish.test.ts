@@ -134,6 +134,57 @@ describe("exclusion from the verdict", () => {
   });
 });
 
+describe("the minimum number of answers", () => {
+  const answers = (n: number) => [
+    ...Array.from({ length: n }, (_, i) => ({ question: `Q${i}`, answer: `A${i}` })),
+    { question: "blank", answer: "  " },
+    { question: "open" },
+  ];
+  const old = { schemaVersion: undefined };
+
+  it.each<[string, Record<string, unknown>, boolean]>([
+    ["4 answers of 5", { turns: answers(4), minAnswersForVerdict: 5 }, true],
+    ["5 answers of 5", { turns: answers(5), minAnswersForVerdict: 5 }, false],
+    ["1 answer of 5", { turns: answers(1), minAnswersForVerdict: 5 }, true],
+    ["3 answers with a stored minimum of 3", { turns: answers(3), minAnswersForVerdict: 3 }, false],
+    ["5 answers with a stored minimum of 7", { turns: answers(5), minAnswersForVerdict: 7 }, true],
+    ["1 answer without a stored minimum", { turns: answers(1) }, false],
+    ["a short practice interview", { turns: answers(1), minAnswersForVerdict: 5, mode: "practice" }, false],
+  ])("%s: left out is decided by the session, for every way to finish", async (_name, over, excluded) => {
+    for (const via of ["live", "report-tab"] as const) {
+      saveScores.mockClear();
+      const id = add(over);
+      const outcome = await finish(id, via);
+      expect(outcome).toMatchObject({ kind: "report", session: { feedback } });
+      expect(outcome.kind === "report" && outcome.session.excludedFromVerdict === true).toBe(excluded);
+      expect("excludedFromVerdict" in mockDb.read(id)).toBe(excluded);
+      expect(saveScores.mock.calls[0][4]).toEqual(excluded ? { excludedFromVerdict: true } : undefined);
+    }
+  });
+
+  it("keeps the earlier rule for sessions from before the start marker", async () => {
+    const [live, tab] = [add({ ...old, turns: answers(1) }), add({ ...old, turns: answers(6) })];
+    await finish(live);
+    await finish(tab, "report-tab");
+    expect(mockDb.read(live)).not.toHaveProperty("excludedFromVerdict");
+    expect(mockDb.read(tab).excludedFromVerdict).toBe(true);
+  });
+
+  it("counts an answer saved just before the scoring starts", async () => {
+    const id = add({ turns: answers(4), minAnswersForVerdict: 5 });
+    confirmed.mockImplementation(async () => {
+      mockDb.patch(id, { "turns.5.answer": "late" });
+      return { ok: true, providers: ["gemini"] };
+    });
+    await finish(id);
+    expect(mockDb.read(id)).not.toHaveProperty("excludedFromVerdict");
+  });
+
+  it("still closes an interview without answers", async () => {
+    expect(await finish(add({ turns: answers(0), minAnswersForVerdict: 5 }))).toEqual({ kind: "closed" });
+  });
+});
+
 describe("already finished, empty or unknown", () => {
   it("returns the stored report without any AI, limit or budget call", async () => {
     const id = add({ status: "completed", feedback });

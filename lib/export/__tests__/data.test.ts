@@ -41,3 +41,15 @@ it("passes an interview's verdict exclusion on only when it is stored", async ()
   expect((await loadInterview(OWNER, hex(1)))?.excludedFromVerdict).toBe(true);
   expect(await loadInterview(OWNER, hex(2))).not.toHaveProperty("excludedFromVerdict");
 });
+
+it("passes on how many answers are missing, only for a short interview stored as excluded", async () => {
+  const short = { userId: oid(OWNER), role: "Dev", minAnswersForVerdict: 5, turns: [{ question: "Q", answer: "A" }, { question: "Q2" }] };
+  mockDb.data.interviewSessions = [
+    { ...short, _id: oid(hex(1)), excludedFromVerdict: true },
+    { ...short, _id: oid(hex(2)) },
+    { _id: oid(hex(3)), userId: oid(OWNER), role: "Dev", excludedFromVerdict: true },
+  ];
+  expect(await loadInterview(OWNER, hex(1))).toMatchObject({ tooFewAnswers: { answered: 1, needed: 5 } });
+  expect(await loadInterview(OWNER, hex(2))).not.toHaveProperty("tooFewAnswers");
+  expect(await loadInterview(OWNER, hex(3))).not.toHaveProperty("tooFewAnswers");
+});

@@ -10,7 +10,10 @@ jest.mock("@/lib/ai/budget", () => ({
 }));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn(), generateFinalReport: jest.fn() }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { interview: { progressTracking: true } } }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));
@@ -61,7 +64,7 @@ describe("endInterviewEarly", () => {
 
   it("still generates feedback when there is an answered turn", async () => {
     const id = add({ turns: [{ question: "Q1", answer: "A" }, { question: "Q2" }] });
-    expect(await endInterviewEarly(id)).toEqual({ success: true, feedback });
+    expect(await endInterviewEarly(id)).toEqual({ success: true, feedback, detail: expect.objectContaining({ id, feedback }) });
     expect(finalReport).toHaveBeenCalledTimes(1);
     expect(generateInterviewTurn).not.toHaveBeenCalled();
     expect(mockDb.read(id)).toMatchObject({ status: "completed", feedback });
@@ -75,6 +78,16 @@ describe("getMyInterviewSessions", () => {
     const res = await getMyInterviewSessions();
     expect(res[0].endedWithoutAnswers).toBe(true);
     expect(res[0].score).toBeUndefined();
+  });
+
+  it.each([["Backend", true], ["Software Engineer", false], [" ", false]])("says whether the role %p was given", async (role, roleGiven) => {
+    add({ role });
+    expect((await getMyInterviewSessions())[0]).toMatchObject({ role, roleGiven });
+  });
+
+  it("treats any role of an interview with a stored minimum as given", async () => {
+    add({ role: "Software Engineer", minAnswersForVerdict: 5 });
+    expect((await getMyInterviewSessions())[0].roleGiven).toBe(true);
   });
 });
 

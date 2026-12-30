@@ -76,6 +76,7 @@ describe("setup screen CV source", () => {
     const user = userEvent.setup();
     render(<MockInterviewPage />);
     await screen.findByText(/Using your saved CV/);
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     await screen.findByText("Tell me about yourself");
     const [, init] = fetchMock.mock.calls.find((c) => c[0] === "/api/interview/start") as [string, { body: FormData }];
@@ -101,6 +102,7 @@ describe("setup screen CV source", () => {
     await screen.findByText(/Using your saved CV/);
     await user.click(screen.getByRole("button", { name: "Replace" }));
     await user.upload(screen.getByLabelText(/resume/i), new File(["x"], "other.pdf", { type: "application/pdf" }));
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     await screen.findByText("Tell me about yourself");
     expect(screen.getByText("Using uploaded file: other.pdf")).toBeInTheDocument();

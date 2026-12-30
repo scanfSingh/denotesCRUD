@@ -15,7 +15,10 @@ jest.mock("@/lib/ai/budget", () => ({
   getConfirmedProviders: jest.fn(async () => ({ ok: true, providers: ["gemini"] })),
 }));
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn(), generateFinalReport: jest.fn() }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { interview: { progressTracking: true } } }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
@@ -111,8 +114,12 @@ describe("feedback append after completion", () => {
       report: { ...feedback, answerScores: [{ turn: 1, topic: "React", score: 4, feedback: secret, tip: secret }] },
     });
     const ids = [add(timeUp), add(answered)];
-    expect(await submitInterviewAnswer(ids[0], "my answer")).toEqual({ success: true, done: true, feedback });
-    expect(await endInterviewEarly(ids[1])).toEqual({ success: true, feedback });
+    expect(await submitInterviewAnswer(ids[0], "my answer")).toEqual({
+      success: true, done: true, feedback, detail: expect.objectContaining({ id: ids[0], feedback }),
+    });
+    expect(await endInterviewEarly(ids[1])).toEqual({
+      success: true, feedback, detail: expect.objectContaining({ id: ids[1], feedback }),
+    });
 
     const appendLogs = mockLogError.mock.calls.filter((c) => c[0] === "action/appendInterviewFeedback");
     expect(appendLogs.map((c) => c[2])).toEqual(ids.map((sessionId) => ({ userId: USER, sessionId })));

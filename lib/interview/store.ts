@@ -8,6 +8,7 @@ import client from "@/lib/mongodb";
 import { logError } from "@/lib/logger";
 import { QUESTION_LEASE_MS, SCORING_LEASE_MS } from "./finishConfig";
 import type { InterviewTurn } from "./generator";
+import { MIN_ANSWERS_FOR_VERDICT } from "./jobReadyVerdict";
 import {
   normalizeSessionSettings,
   type AnswerFeedback,
@@ -55,6 +56,8 @@ export interface InterviewSessionDoc {
   adaptive?: boolean;
   /** Written by createInterviewSession. Missing = started before this field existed. */
   schemaVersion?: number;
+  /** Answers needed to count towards Job ready, fixed at the start. Missing = started before the rule. */
+  minAnswersForVerdict?: number;
   /** Present while a scoring attempt runs. */
   scoringClaim?: { token: string; startedAt: Date };
   /** Present while the question after the last answer is being fetched. */
@@ -108,6 +111,7 @@ export async function createInterviewSession(input: {
       ? { cvTopicTitles: input.cvTopicTitles }
       : {}),
     schemaVersion: SESSION_SCHEMA_VERSION,
+    minAnswersForVerdict: MIN_ANSWERS_FOR_VERDICT,
     createdAt: now,
     updatedAt: now,
   };

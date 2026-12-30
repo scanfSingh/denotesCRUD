@@ -39,7 +39,7 @@ describe("JobReadyVerdict", () => {
     expect(screen.getByText("No verdict yet")).toBeInTheDocument();
     expect(screen.queryByText("Job ready")).toBeNull();
     expect(screen.queryByText("Not job ready yet")).toBeNull();
-    expect(screen.getByText("Complete 5 interviews to get your verdict (4 of 5 done).")).toBeInTheDocument();
+    expect(screen.getByText("Complete 5 interviews that count to get your verdict (4 of 5 done).")).toBeInTheDocument();
     expect(screen.getAllByTestId("verdict-bar")).toHaveLength(4);
     expect(screen.getAllByTestId("verdict-placeholder")).toHaveLength(1);
     expect(screen.queryByTestId("verdict-average-line")).toBeNull();
@@ -92,6 +92,13 @@ describe("JobReadyVerdict", () => {
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows.map((r) => within(r).getAllByRole("cell")[2].textContent)).toEqual(["7/10", "8/10", "9/10", "8/10", "7/10"]);
     expect(within(rows[0]).getByText("Role0")).toBeInTheDocument();
+  });
+
+  it.each([[[7, 9]], [[]]])("insufficient aria-label for %j has the words on screen", (scores) => {
+    render(<JobReadyVerdict status="ready" trend={trend(scores)} />);
+    const shown = `Complete 5 interviews that count to get your verdict (${scores.length} of 5 done).`;
+    expect(screen.getByText(shown)).toBeInTheDocument();
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain(shown);
   });
 
   it("insufficient aria-label mentions progress", () => {

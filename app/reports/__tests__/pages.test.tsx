@@ -6,6 +6,7 @@ const mockAuth = jest.fn();
 const mockFlags = jest.fn();
 const mockCard = jest.fn();
 const mockCardEnabled = jest.fn();
+const mockScores = jest.fn();
 
 // jsdom resolves bson's browser ESM build, which Jest can't load; the CJS build needs TextEncoder.
 jest.mock("bson", () => {
@@ -16,6 +17,8 @@ jest.mock("bson", () => {
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => mockDb.client.connect() } }));
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({ getAnswerScoresForSession: (...a: unknown[]) => mockScores(...a) }));
+jest.mock("@/lib/logger", () => ({ logError: jest.fn() }));
 jest.mock("@/lib/reportCard/store", () => ({ getMyReportCard: (...a: unknown[]) => mockCard(...a) }));
 jest.mock("@/lib/reportCard/enabled", () => ({ isReportCardEnabled: () => mockCardEnabled() }));
 jest.mock("next/navigation", () => ({
@@ -51,6 +54,7 @@ beforeEach(() => {
   mockAuth.mockResolvedValue({ user: { id: OWNER } });
   mockFlags.mockResolvedValue(flags());
   mockCardEnabled.mockResolvedValue(true);
+  mockScores.mockReset().mockResolvedValue([]);
   mockCard.mockResolvedValue({
     active: true,
     displayName: "Sam",
@@ -147,4 +151,68 @@ it("notes on the interview report that it does not count, only when excluded", a
   mockDb.data.interviewSessions[0].excludedFromVerdict = true;
   render(await interview());
   expect(screen.getByText(MESSAGES.notCounted)).toBeInTheDocument();
+});
+
+describe("scores beside the answers", () => {
+  const row = { turnIndex: 0, question: "How to invalidate?", answer: "With a TTL", score: 4, tip: "Mention events." };
+  const items = () => screen.getAllByText(/^Q: /).map((q) => q.closest("li")?.textContent);
+  beforeEach(() => {
+    mockFlags.mockResolvedValue(flags({ interview: { enabled: true, learningPlan: true, progressTracking: true } }));
+    mockDb.data.interviewSessions[0].turns = [
+      { question: "Skipped?" },
+      { question: "How to invalidate?", answer: "With a TTL", bestScore: 4 },
+      { question: "Why?", answer: "Speed" },
+    ];
+    mockScores.mockResolvedValue([row]);
+  });
+
+  it("shows the score and tip after their answer, and says which answer has none", async () => {
+    render(await interview());
+    expect(items()).toEqual([
+      "Q: Skipped?",
+      "Q: How to invalidate?A: With a TTLScore: 4/10Tip: Mention events.",
+      "Q: Why?A: SpeedNot scored",
+    ]);
+    expect(screen.queryByText(MESSAGES.scoresUnavailable)).toBeNull();
+    expect(mockScores).toHaveBeenCalledWith(OWNER, SESSION);
+  });
+
+  it("shows the score, not a best line, for practice", async () => {
+    mockDb.data.interviewSessions[0].mode = "practice";
+    render(await interview());
+    expect(items()[1]).toContain("Score: 4/10");
+    expect(screen.queryByText(/^Best/)).toBeNull();
+  });
+
+  it("opens without scores when they cannot be read, and says so once", async () => {
+    mockScores.mockRejectedValue(new Error("db down"));
+    render(await interview());
+    expect(screen.getAllByText(MESSAGES.scoresUnavailable)).toHaveLength(1);
+    expect(items()).toEqual(["Q: Skipped?", "Q: How to invalidate?A: With a TTL", "Q: Why?A: Speed"]);
+  });
+
+  it("has no new lines and reads no scores with the scores flag off", async () => {
+    mockFlags.mockResolvedValue(flags());
+    render(await interview());
+    expect(items()).toEqual(["Q: Skipped?", "Q: How to invalidate?A: With a TTL", "Q: Why?A: Speed"]);
+    expect(screen.queryByText(MESSAGES.scoresUnavailable)).toBeNull();
+    expect(mockScores).not.toHaveBeenCalled();
+  });
+});
+
+it("notes on the interview report that it has too few answers, only with the verdict on", async () => {
+  Object.assign(mockDb.data.interviewSessions[0], { excludedFromVerdict: true, minAnswersForVerdict: 5 });
+  const text = "This interview doesn't count towards Job ready. It has 1 answer and needs at least 5.";
+  const on = { enabled: true, learningPlan: true, progressTracking: true, jobReadyVerdict: true };
+  mockFlags.mockResolvedValue(flags({ interview: on }));
+  const { unmount } = render(await interview());
+  expect(screen.getByText(text)).toBeInTheDocument();
+  expect(screen.queryByText(MESSAGES.notCounted)).toBeNull();
+  unmount();
+  for (const off of ["progressTracking", "jobReadyVerdict"]) {
+    mockFlags.mockResolvedValue(flags({ interview: { ...on, [off]: false } }));
+    const view = render(await interview());
+    expect(screen.queryByText(/count towards Job ready/)).toBeNull();
+    view.unmount();
+  }
 });

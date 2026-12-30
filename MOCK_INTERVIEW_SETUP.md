@@ -130,6 +130,15 @@ and tags it with a short topic label. These are stored per user in the
 answer, topic, score). Interviews completed before this feature have no
 per-answer data, so they appear in the score trend only.
 
+The user's own report shows them beside the answers, right after finishing, for
+a past interview and on the print/PDF page: "Score: 7/10", the tip where one is
+stored, or "Not scored" when that answer has no stored score (for example in
+older interviews). Practice keeps its "Best: 7 / 10" line in the transcript. A
+score is shown only when the stored question and answer match the ones in the
+report. If the scores can't be read, the report still opens and says so. Showing
+them makes no AI call. The public report card never shows per-answer scores.
+With the flag off, reports say nothing about per-answer scores.
+
 The **Progress** tab on /mock-interview shows:
 
 - **Score trend** - overall score of each completed session, oldest to newest.
@@ -194,13 +203,22 @@ A "Job ready check" shows whether you are job ready: the **average of your last
 the score trend: a completed session with feedback and a score of 1-10 (early-end
 fallback sessions, sessions without answers and sessions stored with
 `excludedFromVerdict` are ignored). With fewer than 5
-the card shows "Complete 5 interviews to get your verdict (X of 5 done)". The
+the card shows "Complete 5 interviews that count to get your verdict (X of 5
+done)". The
 comparison uses the unrounded average; the displayed average is floored to one
 decimal so a not-ready average never reads 8.0. It appears first on the Progress
 tab and on home. The threshold (8) and window (5) are the constants
 `JOB_READY_THRESHOLD` and `JOB_READY_WINDOW` in `lib/interview/jobReadyVerdict.ts`;
 there is no env var for them. Needs `interview.progressTracking`. Set
 `NEXT_PUBLIC_FF_INTERVIEW_JOB_READY_VERDICT=false` to turn it off.
+
+A real interview counts only with at least 5 answers. The number is the constant
+`MIN_ANSWERS_FOR_VERDICT` in the same file. It is copied onto each session when
+it starts (`minAnswersForVerdict`), whatever the flags, so changing it affects
+only interviews started afterwards. Sessions without the field were started
+before the rule and count as before. Practice interviews never count. The setup
+form states the rule above the start button, and the report of an interview with
+too few answers says why it does not count.
 
 ### CV on the home page (`jobReady.cvOnboarding`, on by default)
 
@@ -246,9 +264,12 @@ NEXT_PUBLIC_FF_INTERVIEW=true
 Optional tuning (defaults shown):
 
 ```bash
-INTERVIEW_MAX_TURNS=6          # question/answer pairs before feedback
+INTERVIEW_MAX_TURNS=40         # question/answer pairs before feedback
 INTERVIEW_MAX_RESUME_BYTES=5242880   # 5MB upload limit
 ```
+
+Keep `INTERVIEW_MAX_TURNS` at 5 or more: with a lower value no new interview can
+reach the number of answers needed to count towards "Job ready".
 
 Like every other flag in this app, `interview.enabled` is also toggleable
 at runtime from the admin dashboard's Feature Flags panel - no redeploy
@@ -260,8 +281,16 @@ Once the flag is on, "Mock Interview" appears in the nav and as a home-screen
 quick action. The first time, upload a resume (PDF or DOCX only - legacy
 `.doc` and scanned image PDFs aren't supported); after that it's remembered,
 so later visits just show "Resume on file" with a "Replace" option instead
-of asking again. Optionally list skills to focus on, pick a difficulty and a
-duration (30/60/90 minutes), and start.
+of asking again. Enter a target role, optionally list skills to focus on, pick
+a difficulty and a duration (30/60/90 minutes), and start.
+
+A target role is required, on the page and on the server: without one,
+`/api/interview/start` replies 400 `ROLE_REQUIRED` before it saves a CV, counts
+towards the daily limit or calls the AI. The field is filled in for you from the
+link (`?role=`), or else from your most recent interview with a role you entered,
+and you can change it. "Software Engineer" is not suggested from earlier
+interviews, because it used to be stored when no role was entered. Existing
+interviews keep their stored role.
 
 Each question can be answered either by typing or - via the "Speak" toggle
 above the answer box - by voice: it reuses the same `AudioRecorder` component
@@ -311,6 +340,9 @@ goes through `finishInterview` in `lib/interview/finish.ts`.
   it that is finished with the Report tab button is stored with
   `excludedFromVerdict: true` and is left out of the Job ready verdict and the
   report card, like a practice interview. No migration is needed.
+- **Too few answers**: a real interview that ends with fewer answers than its
+  stored `minAnswersForVerdict` is stored with the same marker, however it was
+  finished. It still gets its full report and appears in the Progress tab.
 
 The limits are constants in `lib/interview/finishConfig.ts`; the texts are in
 `lib/interview/messages.ts`.
@@ -327,7 +359,9 @@ The limits are constants in `lib/interview/finishConfig.ts`; the texts are in
   submits an answer.
 - **Past interviews**: completed sessions with feedback open a detail view
   (score, feedback, full transcript) via the `getMyInterviewDetail` action,
-  which only returns sessions owned by the signed-in user.
+  which only returns sessions owned by the signed-in user. With
+  `interview.progressTracking` on, each answer has its stored score and tip, and
+  the report shown right after finishing ends with the same transcript.
 
 ## Video interview (`interview.video`, on by default)
 

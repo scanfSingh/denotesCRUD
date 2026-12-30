@@ -19,6 +19,7 @@ jest.mock("@/lib/reportCard/rateLimit", () => ({
 const mockFlags = jest.fn();
 jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockFlags() }));
 
+import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import Page, { generateMetadata } from "../page";
 import NotFound from "../not-found";
 
@@ -43,6 +44,12 @@ describe("public page", () => {
     expect(out).not.toContain("Improved every round");
     expect(out).not.toContain("Open to work");
     expect(out).not.toMatch(/download my cv/i);
+  });
+  it("says which interviews count", async () => {
+    const out = (await html()).replace(/&#x27;/g, "'").replace(/<!-- -->/g, "");
+    expect(out).toContain(
+      `the last 5 completed interviews that count. Practice interviews don't count, and newer interviews need at least ${MIN_ANSWERS_FOR_VERDICT} answers.`
+    );
   });
   it("shows optional parts only when set", async () => {
     mockGet.mockResolvedValue(card({ improving: true, openToWork: true, openToWorkNote: "Pune", linkedinUrl: "https://www.linkedin.com/in/ada" }));

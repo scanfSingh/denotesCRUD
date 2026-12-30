@@ -57,3 +57,17 @@ export interface AnswerInput {
   text: string;
   turnIndex: number;
 }
+
+/** One question of a finished interview, as its owner's report shows it. */
+export interface ReportTurn {
+  question: string;
+  answer?: string;
+  /** Practice only: the best score across attempts. */
+  bestScore?: number;
+  /** The stored score (1-10) and tip of this answer. */
+  score?: number;
+  tip?: string;
+}
+
+/** Missing = scores are switched off: show nothing about them. */
+export type AnswerScoresState = "ready" | "unavailable";

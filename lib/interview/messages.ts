@@ -1,5 +1,7 @@
 /** Every text about continuing, ending, scoring and saving an interview. Pure, safe in client code. */
 
+import type { AnswerShortfall } from "./sessionView";
+
 /** Longest interview answer or practice retry, in characters after trimming. */
 export const MAX_ANSWER_CHARS = 10_000;
 /** The answer box shows its counter from this length. */
@@ -85,6 +87,10 @@ export function answerCounter(n: number): string {
   return `${chars(n)} of ${chars(MAX_ANSWER_CHARS)} characters`;
 }
 
+export function minAnswersRule(min: number): string {
+  return `An interview needs at least ${min} answers to count towards Job ready.`;
+}
+
 export const MESSAGES = {
   scoringInProgress: "Your feedback is already being prepared. Check the Report tab in a minute.",
   movedOn:
@@ -100,6 +106,10 @@ export const MESSAGES = {
   confirmClose: "Close this interview? You can't add answers afterwards.",
   preparing: "Preparing your feedback...",
   notCounted: "This interview was started before an update, so it doesn't count towards Job ready.",
+  roleRequired: "Enter a target role to start your interview.",
+  roleSuggested: "From an earlier interview. You can change it.",
+  scoresUnavailable: "We couldn't load the scores for your answers. Please open this report again later.",
+  practiceNotCounted: "Practice interviews don't count towards Job ready.",
   leaveTitle: "Leave this interview?",
   leaveBody:
     "Your sent answers are saved, but text you haven't sent will be lost. The clock keeps running.",
@@ -115,3 +125,17 @@ export const MESSAGES = {
   gettingQuestion: "Getting your next question...",
   practiceNotContinued: "Practice interviews can't be continued. You can still finish this one here.",
 } as const;
+
+/** Why a finished interview does not count towards Job ready, or null when there is nothing to say. */
+export function verdictNote(
+  report: { excludedFromVerdict?: true; tooFewAnswers?: AnswerShortfall },
+  verdictOn: boolean
+): string | null {
+  if (report.tooFewAnswers) {
+    const { answered, needed } = report.tooFewAnswers;
+    return verdictOn
+      ? `This interview doesn't count towards Job ready. It has ${count(answered)} and needs at least ${needed}.`
+      : null;
+  }
+  return report.excludedFromVerdict ? MESSAGES.notCounted : null;
+}

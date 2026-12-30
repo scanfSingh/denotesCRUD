@@ -64,6 +64,7 @@ const pdf = () => new File(["x"], "cv.pdf", { type: "application/pdf" });
 async function startInterview(user = userEvent.setup()) {
   render(<MockInterviewPage />);
   await user.upload(screen.getByLabelText(/resume/i), pdf());
+  await user.type(screen.getByLabelText("Target role"), "Engineer");
   await user.click(screen.getByRole("button", { name: /start interview/i }));
   await screen.findByText("Tell me about yourself");
   return user;
@@ -122,6 +123,7 @@ describe("setup form", () => {
     );
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), pdf());
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/analysing your resume/i);
     expect(screen.getByRole("button", { name: /analysing your resume/i })).toHaveAttribute("aria-disabled", "true");

@@ -17,7 +17,10 @@ jest.mock("@/lib/interview/generator", () => ({
   generateAnswerFeedback: jest.fn(),
   generateFinalReport: jest.fn(),
 }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));
@@ -140,7 +143,7 @@ describe("finishing with the last answer", () => {
 
   it("scores at the daily limit when the time is up, including that answer", async () => {
     const id = add({ ...timeUp, schemaVersion: undefined });
-    expect(await submitInterviewAnswer(id, { text: "A2", turnIndex: 1 })).toEqual({ success: true, done: true, feedback });
+    expect(await submitInterviewAnswer(id, { text: "A2", turnIndex: 1 })).toEqual({ success: true, done: true, feedback, detail: expect.objectContaining({ id, feedback }) });
     expect(report.mock.calls[0][0].turns).toHaveLength(2);
     expect(mockDb.read(id)).not.toHaveProperty("excludedFromVerdict");
     expect(ask).not.toHaveBeenCalled();
@@ -161,7 +164,7 @@ describe("finishing with the last answer", () => {
       success: false, code: "SCORING_FAILED", error: scoringFailed(2), stage: "scoring", answerSaved: true, answeredCount: 2,
     });
     expect(await submitInterviewAnswer(id, answer)).toMatchObject({ success: true, done: true });
-    expect(await submitInterviewAnswer(id, answer)).toEqual({ success: true, done: true, feedback });
+    expect(await submitInterviewAnswer(id, answer)).toEqual({ success: true, done: true, feedback, detail: expect.objectContaining({ id, feedback }) });
     expect(report).toHaveBeenCalledTimes(2);
   });
 });
@@ -256,7 +259,7 @@ describe("simultaneous requests", () => {
       expect(await endInterviewEarly(id)).toMatchObject({ success: true });
       return { type: "question", question: "late" };
     });
-    expect(await submitInterviewAnswer(id, { text: "A2", turnIndex: 1 })).toEqual({ success: true, done: true, feedback });
+    expect(await submitInterviewAnswer(id, { text: "A2", turnIndex: 1 })).toEqual({ success: true, done: true, feedback, detail: expect.objectContaining({ id, feedback }) });
     expect(mockDb.read(id).turns).toHaveLength(2);
   });
 });
@@ -346,7 +349,9 @@ describe("Report tab", () => {
     expect(JSON.stringify(res)).not.toContain("CV-TEXT");
     expect(await finishPastInterview(id)).toEqual(res);
     expect(await getMyInterviewDetail(id)).toMatchObject({ excludedFromVerdict: true });
-    expect(await endInterviewEarly(id)).toEqual({ success: true, feedback, excludedFromVerdict: true });
+    expect(await endInterviewEarly(id)).toEqual({
+      success: true, feedback, excludedFromVerdict: true, detail: expect.objectContaining({ id, feedback }),
+    });
     expect(report).toHaveBeenCalledTimes(1);
     expect(enforce).not.toHaveBeenCalled();
   });

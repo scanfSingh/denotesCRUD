@@ -18,7 +18,10 @@ jest.mock("@/lib/interview/generator", () => ({
   generateAnswerFeedback: jest.fn(),
   generateFinalReport: jest.fn(),
 }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));

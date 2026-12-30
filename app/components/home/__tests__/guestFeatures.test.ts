@@ -1,6 +1,6 @@
 import * as guestFeatures from "../guestFeatures";
 import { getGuestExamples, getGuestFaq, getGuestFeatures, getGuestHero, getGuestSteps } from "../guestFeatures";
-import { JOB_READY_THRESHOLD, JOB_READY_WINDOW } from "@/lib/interview/jobReadyVerdict";
+import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
 
 const allOn = () => ({
@@ -62,6 +62,11 @@ describe("getGuestSteps", () => {
     expect(stepText(f)).not.toMatch(/score|verdict|job ready/i);
   });
 
+  it("says where the scores are without promising one for every answer", () => {
+    expect(stepText(allOn())).toContain("Your report shows scores out of 10 for your answers.");
+    expect(stepText(allOn())).not.toMatch(/every answer/i);
+  });
+
   it("drops score wording when progressTracking is off but keeps practise", () => {
     const f = allOn();
     f.interview.progressTracking = false;
@@ -119,7 +124,7 @@ describe("getGuestHero", () => {
     const h = getGuestHero(f);
     expect(h.variant).toBe("interview");
     expect(`${h.badge} ${h.line1} ${h.accent} ${h.subcopy}`).not.toMatch(/job ready|verdict/i);
-    expect(h.subcopy).toMatch(/score for every answer/);
+    expect(h.subcopy).toMatch(/ and see scores for your answers\.$/);
   });
 
   it("study variant when interviews are off", () => {
@@ -203,6 +208,7 @@ describe("getGuestFaq", () => {
     expect(a).toContain(`${JOB_READY_THRESHOLD} or more out of 10`);
     expect(a).toContain("last 5");
     expect(a).toContain("8 or more");
+    expect(a).toContain(`Practice interviews don't count, and new interviews need at least ${MIN_ANSWERS_FOR_VERDICT} answers.`);
   });
 
   it("privacy answer: never the file, AI service, Profile only with cvOnboarding, past copy only with interviews", () => {

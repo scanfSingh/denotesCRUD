@@ -1,4 +1,4 @@
-import { countAnsweredTurns, isValidSessionId, toInterviewDetail } from "../sessionView";
+import { answerShortfall, countAnsweredTurns, isValidSessionId, toInterviewDetail } from "../sessionView";
 import type { InterviewSessionDoc } from "../store";
 
 describe("countAnsweredTurns", () => {
@@ -73,4 +73,23 @@ describe("toInterviewDetail round/mode/bestScore", () => {
     expect(view({ excludedFromVerdict: true }).excludedFromVerdict).toBe(true);
     expect(view({})).not.toHaveProperty("excludedFromVerdict");
   });
+  it("carries the missing answers only for an interview stored as excluded", () => {
+    const short = { minAnswersForVerdict: 5 };
+    expect(view({ ...short, excludedFromVerdict: true }).tooFewAnswers).toEqual({ answered: 2, needed: 5 });
+    expect(view(short)).not.toHaveProperty("tooFewAnswers");
+    expect(view({ excludedFromVerdict: true })).not.toHaveProperty("tooFewAnswers");
+    expect(view({ ...short, mode: "practice", excludedFromVerdict: true })).not.toHaveProperty("tooFewAnswers");
+    expect(view(short)).not.toHaveProperty("minAnswersForVerdict");
+  });
+});
+
+describe("answerShortfall", () => {
+  const turns = [{ question: "Q1", answer: "a" }, { question: "Q2", answer: "  " }, { question: "Q3", answer: "b" }, { question: "Q4" }];
+  it.each([
+    [{ turns, minAnswersForVerdict: 3 }, { answered: 2, needed: 3 }],
+    [{ turns, minAnswersForVerdict: 3, mode: "real" as const }, { answered: 2, needed: 3 }],
+    [{ turns, minAnswersForVerdict: 2 }, null],
+    [{ turns }, null],
+    [{ turns, minAnswersForVerdict: 3, mode: "practice" as const }, null],
+  ])("case %#", (session, expected) => expect(answerShortfall(session)).toEqual(expected));
 });

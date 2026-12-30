@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { ObjectId } from "mongodb";
 import { fakeSessions } from "../__testutils__/fakeSessions";
+import { MIN_ANSWERS_FOR_VERDICT } from "../jobReadyVerdict";
 
 const mockDb = fakeSessions();
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => mockDb.client.connect() } }));
@@ -321,6 +322,21 @@ describe("closeWithoutAnswers", () => {
       expect(mockDb.read(sessionId).status).toBe("in_progress");
     }
   });
+});
+
+it.each([undefined, "real", "practice"] as const)("new sessions store the minimum number of answers (mode %s)", async (mode) => {
+  const doc = await createInterviewSession({
+    userId: USER,
+    resumeText: "r",
+    resumeFileName: "f",
+    skills: [],
+    role: "Dev",
+    difficulty: "easy",
+    durationMinutes: 30,
+    firstQuestion: "Q1",
+    ...(mode ? { mode } : {}),
+  });
+  expect(mockDb.read(doc._id.toString()).minAnswersForVerdict).toBe(MIN_ANSWERS_FOR_VERDICT);
 });
 
 it("new sessions carry the start marker", async () => {

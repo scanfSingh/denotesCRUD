@@ -76,7 +76,7 @@ export const MODES: Record<InterviewMode, { label: string; description: string; 
   },
   real: {
     label: "Real interview",
-    description: "No feedback until the end, like the real thing. Counts towards Job ready.",
+    description: "No feedback until the end, like the real thing. Can count towards Job ready.",
     buttonLabel: "interview",
   },
 };

@@ -1,7 +1,22 @@
-/** Pure helpers for prefilling the mock-interview setup form from /job-match. */
+/** Pure helpers for the role and skills in the mock-interview setup form, e.g. prefilled from /job-match. */
 export const PREFILL_MAX_ROLE = 80;
 export const PREFILL_MAX_SKILLS = 12;
 export const PREFILL_MAX_SKILL = 40;
+
+/** Code of the start route's refusal of a missing role. */
+export const ROLE_REQUIRED = "ROLE_REQUIRED";
+/** Stored by earlier versions when no role was entered. */
+const EARLIER_DEFAULT_ROLE = "Software Engineer";
+
+/**
+ * The user gave this role: not blank, and not the earlier default. Interviews
+ * with a stored minimum were started when a role was already required.
+ */
+export function isGivenRole(session: { role: string; minAnswersForVerdict?: number }): boolean {
+  const role = session.role?.trim();
+  if (!role) return false;
+  return role !== EARLIER_DEFAULT_ROLE || session.minAnswersForVerdict !== undefined;
+}
 
 export interface SetupPrefill {
   role: string;

@@ -18,7 +18,10 @@ jest.mock("@/lib/interview/generator", () => ({
   generateAnswerFeedback: jest.fn(),
   generateFinalReport: jest.fn(),
 }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));
@@ -297,7 +300,9 @@ describe("a missing next question", () => {
     });
     const finished = missing();
     beforeClaim(finished, { status: "completed", feedback });
-    expect(await submitInterviewAnswer(finished, resend)).toStrictEqual({ success: true, done: true, feedback });
+    expect(await submitInterviewAnswer(finished, resend)).toStrictEqual({
+      success: true, done: true, feedback, detail: expect.objectContaining({ id: finished, feedback }),
+    });
     noAi();
   });
 

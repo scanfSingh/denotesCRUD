@@ -18,7 +18,7 @@ import { generateFinalReport, type InterviewTurn } from "./generator";
 import { MESSAGES, scoringBudget, scoringFailed, scoringFailedAfterFree, scoringLimit } from "./messages";
 import { sanitizeAnswerScores } from "./progress";
 import { normalizeSessionSettings, type InterviewMode } from "./rounds";
-import { countAnsweredTurns } from "./sessionView";
+import { answerShortfall, countAnsweredTurns } from "./sessionView";
 import {
   claimScoring,
   closeWithoutAnswers,
@@ -151,7 +151,8 @@ async function scoreClaimed(args: {
 
   const { answerScores, ...feedback } = result.report;
   const completedAt = new Date();
-  const excluded = args.via === "report-tab" && session.schemaVersion === undefined;
+  const startedBeforeMarker = args.via === "report-tab" && session.schemaVersion === undefined;
+  const excluded = startedBeforeMarker || answerShortfall(session) !== null;
   if (!(await storeReport({ userId, sessionId, token, feedback, completedAt, excluded }))) {
     const current = await getInterviewSession(sessionId, userId);
     return current?.status === "completed"

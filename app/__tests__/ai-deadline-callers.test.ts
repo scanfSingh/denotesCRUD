@@ -86,7 +86,7 @@ const technical = () => new Error("Could not reach Gemini or Groq. Check GEMINI_
 
 const cvFile = Object.assign(new Blob(["%PDF-1.7"]), { name: "cv.pdf" });
 const form = (field: string, file?: unknown) =>
-  ({ formData: async () => ({ get: (k: string) => (k === field && file) || null }) }) as unknown as NextRequest;
+  ({ formData: async () => ({ get: (k: string) => (k === field && file) || (k === "role" && "Dev") || null }) }) as unknown as NextRequest;
 const chatRequest = { json: async () => ({ message: "hi", sessionId: "s" }) } as unknown as NextRequest;
 const answered = [{ topic: "T", topicKey: "t", question: "Q", answer: "A", score: 2, createdAt: new Date(START) }];
 

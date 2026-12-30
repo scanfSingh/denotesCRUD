@@ -1,4 +1,5 @@
 import {
+  MODES,
   buildStartLabel,
   formatRoundModeLabel,
   levelTrend,
@@ -84,4 +85,8 @@ describe("sanitizeAnswerFeedback", () => {
     expect(sanitizeAnswerFeedback({ score: 11, right: ["a"] })).toBeNull();
     expect(sanitizeAnswerFeedback({ score: 5 })).toBeNull();
   });
+});
+
+it("does not promise that every real interview counts towards Job ready", () => {
+  expect(MODES.real.description).toBe("No feedback until the end, like the real thing. Can count towards Job ready.");
 });
