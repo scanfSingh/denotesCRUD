@@ -447,3 +447,12 @@ describe("privacy link for a signed-in user", () => {
     expect(link.previousElementSibling).toHaveTextContent("Friends");
   });
 });
+
+it("links a signed-in user to the denotes LinkedIn Page in the footer", async () => {
+  mockStatus = "authenticated";
+  render(<Home />);
+  expect(await screen.findByRole("link", { name: /follow on linkedin/i })).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/company/144311869/"
+  );
+});
