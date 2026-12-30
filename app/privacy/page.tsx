@@ -173,7 +173,7 @@ export default async function PrivacyPage() {
       <div key="remove" className="space-y-2">
         <p>
           {cvInProfile
-            ? "To remove your CV: in Profile, choose Delete CV. Tick Also remove my CV text from past mock interviews to clear those copies too. Scores, answers and feedback stay."
+            ? "To remove your CV: in Profile, choose Delete CV, which shows while a CV is saved. Tick Also remove my CV text from past mock interviews to clear those copies too. Scores, answers and feedback stay."
             : `To ask for your CV to be removed, write to ${owner.contactEmail}.`}
         </p>
         <p>

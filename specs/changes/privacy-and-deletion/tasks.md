@@ -14,7 +14,7 @@ Four parts, one commit each, in this order; later parts change some of the same 
 - [x] 1.5 `lib/admin/adminCount.ts`, used by `setUserAdmin`. Depends on 1.3 (7)
 - [x] 1.6 `lib/account/deletion.ts` and the hook in the practice-reminders route. Depends on 1.3 to 1.5 (8, 9, 10, 15, 16, 17)
 - [x] 1.7 Entry points without a session: `lib/auth.ts` (both sign-ins), `app/actions.ts` (sign-up, resend, reset), verify-email route, the sign-up notice in `lib/email.ts`. Depends on 1.6 (14, 15, 17)
-- [x] 1.8 What others can reach: `app/actions.ts`, `app/invite-actions.ts`, `lib/friends/requests.ts`, `lib/invites/landing.ts`, `lib/reportCard/store.ts`, `lib/announcements/store.ts`, `lib/dailyPractice/store.ts`, and `mayNotify` in `lib/email.ts`. Depends on 1.3 (11, 12)
+- [x] 1.8 What others can reach: `app/actions.ts`, `lib/friends/requests.ts`, `lib/invites/landing.ts`, `lib/reportCard/store.ts`, `lib/announcements/store.ts`, `lib/dailyPractice/store.ts`, and `mayNotify` in `lib/email.ts`. Depends on 1.3 (11, 12)
 - [x] 1.9 `lib/account/confirm.ts`, the code email in `lib/email.ts`, and the three actions. Depends on 1.6 (1 to 8, 16)
 - [x] 1.10 Documents: `FEATURE_FLAGS.md`; `QUICK_START.md` section "Account deletion" with the owner's steps (below); `PRODUCTION_CHECKLIST.md`. Depends on 1.9 (18)
 

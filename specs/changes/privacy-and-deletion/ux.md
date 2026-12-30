@@ -195,7 +195,7 @@ Partial saves are allowed; whitespace only is empty. Flag labels: "Account delet
 ## 7. Mock interview FAQ (page and structured data, same string)
 Question unchanged. Answer: "We store the text extracted from it and the file name, not the file. Each mock interview also keeps a copy of that text. The text is sent to an AI service to write your interview questions and feedback."
 Append the first that applies:
-- CV removal in Profile on: " To remove it, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews."
+- CV removal in Profile on: " To remove it while a CV is saved, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews."
 - else deletion on: " To remove it, delete your account in Profile."
 - else privacy page published: " The privacy page says who to ask to remove it."
 - else nothing.

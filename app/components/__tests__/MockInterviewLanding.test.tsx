@@ -118,7 +118,7 @@ describe("what happens to the resume", () => {
     getLandingContent(flags(), way).faq.find((q) => q.question === "What happens to my resume?")!.answer;
 
   it.each<[CvRemovalWay, string]>([
-    ["profile", " To remove it, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews."],
+    ["profile", " To remove it while a CV is saved, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews."],
     ["account", " To remove it, delete your account in Profile."],
     ["privacy-page", " The privacy page says who to ask to remove it."],
     [null, ""],
