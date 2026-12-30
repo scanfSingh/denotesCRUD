@@ -173,7 +173,7 @@ Test it with a **test account only**, never your own:
 7. Type DELETE, enter the password (or the emailed code for a Google account) and confirm.
 8. The page says that the account was deleted. If it says that the account is closed, a part is still unfinished: see below.
 9. Reload the second browser (the second device): it must ask you to sign in.
-10. Open the report card link: it must no longer work.
+10. If you shared a report card, open the report card link: it must no longer work.
 11. As the friend, open Friends, Topics and Tasks: the test account, its topic and its task are gone, and the friend's own task is there, unassigned.
 12. Sign up again with the same address: the new account must be empty.
 

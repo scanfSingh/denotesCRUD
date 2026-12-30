@@ -54,8 +54,8 @@ Depends on part 3.
 
 ### Final check (backend-engineer)
 Depends on parts 1 to 4.
-- [ ] 5.1 `npx tsc --noEmit`, the full Jest suite in two shards, `npm run build`
-- [ ] 5.2 The browser check in test.md; record what was run and what is open
+- [x] 5.1 `npx tsc --noEmit`, the full Jest suite in two shards, `npm run build`
+- [x] 5.2 The browser check in test.md; record what was run and what is open
 
 ## Notes
 - No new dependency, cron, required environment variable or migration. Nothing is deleted automatically except by a confirmed deletion.
