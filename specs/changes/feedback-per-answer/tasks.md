@@ -6,11 +6,11 @@ Three parts, one commit each, one engineer end to end per part. They share files
 
 ### Part 1: scores beside the answers (owner: backend-engineer)
 Depends on nothing. Criteria 1, 4a, 4b.
-- [ ] 1.1 Add the types, `reportScores.ts` and `answerResult.ts` with their tests (1b to 1g)
-- [ ] 1.2 Return `detail` with scores from every finish path and from the past report; remove the duplicated `InterviewDetail` interface. Depends on 1.1 (1a, 1h, 1i)
-- [ ] 1.3 Add `Transcript.tsx`; use it in `InterviewDetailView` and, last, in `FeedbackView`. Depends on 1.2 (1, 1a)
-- [ ] 1.4 Show scores and tips on the print page. Depends on 1.1 (1, 1e)
-- [ ] 1.5 Wording 4a and 4b with their tests; MOCK_INTERVIEW_SETUP.md ("Progress tracking", "Past interviews") and the `progressTracking` entry in FEATURE_FLAGS.md
+- [x] 1.1 Add the types, `reportScores.ts` and `answerResult.ts` with their tests (1b to 1g)
+- [x] 1.2 Return `detail` with scores from every finish path and from the past report; remove the duplicated `InterviewDetail` interface. Depends on 1.1 (1a, 1h, 1i)
+- [x] 1.3 Add `Transcript.tsx`; use it in `InterviewDetailView` and, last, in `FeedbackView`. Depends on 1.2 (1, 1a)
+- [x] 1.4 Show scores and tips on the print page. Depends on 1.1 (1, 1e)
+- [x] 1.5 Wording 4a and 4b with their tests; MOCK_INTERVIEW_SETUP.md ("Progress tracking", "Past interviews") and the `progressTracking` entry in FEATURE_FLAGS.md
 
 ### Part 2: a role is required (owner: frontend-engineer)
 Depends on part 1. Criteria 2 to 2i.

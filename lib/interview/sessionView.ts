@@ -2,7 +2,7 @@
  * Pure helpers for mock interview sessions: answered-turn counting,
  * id validation, and mapping a stored session to the client shapes.
  */
-import type { SavedTurn } from "@/types/interview";
+import type { AnswerScoresState, ReportTurn, SavedTurn } from "@/types/interview";
 import type { InterviewTurn } from "./generator";
 import type { InterviewFeedback, InterviewSessionDoc } from "./store";
 import { normalizeSessionSettings, type InterviewMode, type InterviewRound } from "./rounds";
@@ -19,7 +19,9 @@ export interface InterviewDetailView {
   mode: InterviewMode;
   /** Only ever true: the interview does not count towards Job ready. */
   excludedFromVerdict?: true;
-  turns: { question: string; answer?: string; bestScore?: number }[];
+  turns: ReportTurn[];
+  /** Set by withAnswerScores; missing while scores are switched off. */
+  scores?: AnswerScoresState;
 }
 
 /** Number of turns with a non-blank answer. */

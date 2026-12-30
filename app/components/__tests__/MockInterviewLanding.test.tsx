@@ -24,7 +24,7 @@ const flags = (off: string[] = []): FeatureFlags => {
 const GATED: Record<string, RegExp> = {
   rounds: /Interview rounds you can practise|Practice mode|System design|can adapt/,
   video: /webcam|read aloud/i,
-  scores: /Score every answer/,
+  scores: /Scores for your answers/,
   plan: /Learning plan/,
   verdict: /job.ready/i,
   report: /report card/i,
@@ -45,6 +45,12 @@ describe("MockInterviewLanding", () => {
     const { container } = render(<MockInterviewLanding flags={flags()} />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     for (const re of Object.values(GATED)) expect(container.textContent).toMatch(re);
+  });
+
+  it("says where the scores are without promising one for every answer", () => {
+    const { container } = render(<MockInterviewLanding flags={flags()} />);
+    expect(screen.getByText("See them in your report and track them over time and by topic.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/score every answer/i);
   });
 
   it.each(CASES)("with %j off, hides only what depends on it", (off, hidden) => {

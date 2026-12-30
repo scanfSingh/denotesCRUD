@@ -40,7 +40,12 @@ export function getLandingContent(flags: FeatureFlags): LandingContent {
   const reportCard = verdict && Boolean(flags.jobReady?.reportCard);
 
   const feedback: LandingItem[] = [];
-  if (scores) feedback.push({ title: "Score every answer", description: "Track scores over time and by topic." });
+  if (scores) {
+    feedback.push({
+      title: "Scores for your answers",
+      description: "See them in your report and track them over time and by topic.",
+    });
+  }
   if (interview.learningPlan) {
     feedback.push({ title: "Learning plan", description: "A study plan built from your weak topics." });
   }

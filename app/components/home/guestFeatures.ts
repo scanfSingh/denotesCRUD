@@ -89,7 +89,7 @@ export function getGuestHero(flags: Flags): GuestHero {
       badge: "Notes + interview practice, in one place",
       line1: "Prepare for interviews,",
       accent: "one answer at a time.",
-      subcopy: `${g.cv ? `${cvSentence} ` : ""}Practise mock interviews${g.scores ? " and see a score for every answer" : ""}.`,
+      subcopy: `${g.cv ? `${cvSentence} ` : ""}Practise mock interviews${g.scores ? " and see scores for your answers" : ""}.`,
       figure: g.study ? "preview" : null,
     };
   }
@@ -157,7 +157,7 @@ export function getGuestSteps(flags: Flags): GuestStep[] {
       title: "Practise interviews",
       description:
         "Mock interviews ask about your experience from your CV." +
-        (g.scores ? " Every answer gets a score out of 10." : "") +
+        (g.scores ? " Your report shows scores out of 10 for your answers." : "") +
         (g.cv ? "" : " You upload your CV when you start an interview."),
     });
   }

@@ -5,6 +5,7 @@ import ReportLink from "../components/ReportLink";
 import type { InterviewDetail } from "../interview-actions";
 import { MESSAGES } from "@/lib/interview/messages";
 import { formatRoundModeLabel } from "@/lib/interview/rounds";
+import Transcript from "./Transcript";
 
 export interface Feedback {
   summary: string;
@@ -17,6 +18,8 @@ export interface Feedback {
 function NotCountedNote() {
   return <p className="mb-4 text-xs text-slate-300">{MESSAGES.notCounted}</p>;
 }
+
+const showsBest = (detail: InterviewDetail, roundsOn: boolean) => roundsOn && detail.mode === "practice";
 
 function FeedbackBody({ feedback }: { feedback: Feedback }) {
   return (
@@ -57,11 +60,16 @@ function FeedbackBody({ feedback }: { feedback: Feedback }) {
 /** The report of the interview that has just finished. Takes focus when it opens. */
 export function FeedbackView({
   feedback,
+  detail,
+  roundsOn,
   timeUp,
   sessionId,
   children,
 }: {
   feedback: Feedback & { excluded: boolean };
+  /** The answers with their scores; missing from an older server. */
+  detail?: InterviewDetail;
+  roundsOn: boolean;
   timeUp: boolean;
   sessionId: string | null;
   /** What to do next. */
@@ -97,6 +105,12 @@ export function FeedbackView({
         </div>
       )}
       {children}
+      {detail?.scores && (
+        <div className="mt-6 border-t border-white/[0.08] pt-6">
+          <h3 className="mb-3 text-xs font-medium uppercase tracking-wider text-slate-400">Transcript</h3>
+          <Transcript turns={detail.turns} scores={detail.scores} showBest={showsBest(detail, roundsOn)} />
+        </div>
+      )}
     </div>
   );
 }
@@ -147,28 +161,8 @@ export function InterviewDetailView({
         <ReportLink href={`/reports/interview/${detail.id}`} />
       </div>
 
-      <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Transcript</p>
-      <div className="space-y-4">
-        {detail.turns.map((t, i) => (
-          <div key={i} className="space-y-2">
-            <div className="flex justify-start">
-              <div className="max-w-[85%] rounded-lg bg-white/[0.06] px-3 py-2 text-sm text-slate-100">
-                {t.question}
-              </div>
-            </div>
-            {t.answer && (
-              <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-lg bg-purple-600 px-3 py-2 text-sm text-white whitespace-pre-wrap">
-                  {t.answer}
-                </div>
-              </div>
-            )}
-            {roundsOn && detail.mode === "practice" && typeof t.bestScore === "number" && (
-              <p className="text-right text-xs text-slate-400">Best: {t.bestScore} / 10</p>
-            )}
-          </div>
-        ))}
-      </div>
+      <h3 className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-3">Transcript</h3>
+      <Transcript turns={detail.turns} scores={detail.scores} showBest={showsBest(detail, roundsOn)} />
     </div>
   );
 }

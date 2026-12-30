@@ -54,7 +54,14 @@ import {
   type LevelTrend,
   type SessionSettings,
 } from "@/lib/interview/rounds";
-import { countAnsweredTurns, isValidSessionId, toInterviewDetail, toSavedTurns } from "@/lib/interview/sessionView";
+import { withAnswerScores } from "@/lib/interview/reportScores";
+import {
+  countAnsweredTurns,
+  isValidSessionId,
+  toInterviewDetail,
+  toSavedTurns,
+  type InterviewDetailView,
+} from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
@@ -120,17 +127,34 @@ export type InterviewStepResult =
       levelTrend?: LevelTrend;
       nextLevel?: InterviewLevel;
     }
-  | { success: true; done: true; feedback: InterviewFeedback; excludedFromVerdict?: true }
+  | {
+      success: true;
+      done: true;
+      feedback: InterviewFeedback;
+      excludedFromVerdict?: true;
+      /** The full report. Always sent by this version; an older server leaves it out. */
+      detail?: InterviewDetail;
+    }
   | InterviewFailure;
 
 const excludedField = (doc: Pick<InterviewSessionDoc, "excludedFromVerdict">) =>
   doc.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {};
 
-const doneStep = (doc: InterviewSessionDoc & { feedback: InterviewFeedback }): InterviewStepResult => ({
+/** The full report of a finished interview, with the stored score beside each answer. */
+async function reportDetail(userId: string, doc: Session & { feedback: InterviewFeedback }): Promise<InterviewDetail> {
+  const detail = toInterviewDetail(doc);
+  return { ...detail, ...(await withAnswerScores(userId, detail.id, detail.turns)) };
+}
+
+const doneStep = async (
+  userId: string,
+  doc: Session & { feedback: InterviewFeedback }
+): Promise<InterviewStepResult> => ({
   success: true,
   done: true,
   feedback: doc.feedback,
   ...excludedField(doc),
+  detail: await reportDetail(userId, doc),
 });
 
 /** The step after question `turnIndex` when its next question is already stored. */
@@ -160,10 +184,10 @@ async function storedStep(doc: Session, turnIndex: number): Promise<InterviewSte
 }
 
 /** The step for the saved answer `turnIndex` when no question is to be fetched, else null. */
-async function settledStep(doc: Session, turnIndex: number): Promise<InterviewStepResult | null> {
+async function settledStep(userId: string, doc: Session, turnIndex: number): Promise<InterviewStepResult | null> {
   if (doc.status === "completed") {
     return doc.feedback
-      ? doneStep({ ...doc, feedback: doc.feedback })
+      ? await doneStep(userId, { ...doc, feedback: doc.feedback })
       : fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
   }
   if (doc.turns[turnIndex + 1]) return await storedStep(doc, turnIndex);
@@ -188,7 +212,7 @@ async function explainRefusedAnswer(
   if (!doc) return { result: fail("NOT_FOUND", MESSAGES.notFound) };
   const turn = doc.turns[turnIndex];
   if (turn?.answer?.trim() === text) {
-    const result = await settledStep(doc, turnIndex);
+    const result = await settledStep(userId, doc, turnIndex);
     return result ? { result } : { doc };
   }
   if (isTooLong(text)) return { result: fail("ANSWER_TOO_LONG", answerTooLong(text.length)) };
@@ -206,7 +230,7 @@ async function notOurQuestion(userId: string, sessionId: string, turnIndex: numb
   const doc = await getInterviewSession(sessionId, userId);
   if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);
   return (
-    (await settledStep(doc, turnIndex)) ??
+    (await settledStep(userId, doc, turnIndex)) ??
     fail("QUESTION_FAILED", MESSAGES.questionPending, {
       stage: "question",
       answerSaved: true,
@@ -342,7 +366,7 @@ export async function submitInterviewAnswer(
     if (!isFinal) return await askNextQuestion(userId, doc, turnIndex);
 
     const outcome = await finishInterview(userId, sessionId, "live");
-    if (outcome.kind === "report") return doneStep(outcome.session);
+    if (outcome.kind === "report") return await doneStep(userId, outcome.session);
     if (outcome.kind === "closed") return fail("ALREADY_FINISHED", MESSAGES.alreadyFinished);
     return { ...outcome.failure, answerSaved: true };
   } catch (error) {
@@ -479,7 +503,14 @@ export async function continueInterview(sessionId: string): Promise<ContinueInte
 }
 
 export type EndInterviewResult =
-  | { success: true; feedback: InterviewFeedback; noAnswers?: false; excludedFromVerdict?: true }
+  | {
+      success: true;
+      feedback: InterviewFeedback;
+      noAnswers?: false;
+      excludedFromVerdict?: true;
+      /** The full report. Always sent by this version; an older server leaves it out. */
+      detail?: InterviewDetail;
+    }
   | { success: true; noAnswers: true }
   | InterviewFailure;
 
@@ -495,7 +526,12 @@ export async function endInterviewEarly(sessionId: string): Promise<EndInterview
     const outcome = await finishInterview(userId, sessionId, "live");
     if (outcome.kind === "failed") return outcome.failure;
     if (outcome.kind === "closed") return { success: true, noAnswers: true };
-    return { success: true, feedback: outcome.session.feedback, ...excludedField(outcome.session) };
+    return {
+      success: true,
+      feedback: outcome.session.feedback,
+      ...excludedField(outcome.session),
+      detail: await reportDetail(userId, outcome.session),
+    };
   } catch (error) {
     logError("action/endInterviewEarly", error, { userId: logUserId });
     return fail("SCORING_FAILED", scoringFailed(), { stage: "scoring" });
@@ -519,7 +555,7 @@ export async function finishPastInterview(sessionId: string): Promise<FinishPast
     const outcome = await finishInterview(userId, sessionId, "report-tab");
     if (outcome.kind === "failed") return outcome.failure;
     if (outcome.kind === "closed") return { success: true, noAnswers: true };
-    return { success: true, detail: toInterviewDetail(outcome.session) };
+    return { success: true, detail: await reportDetail(userId, outcome.session) };
   } catch (error) {
     logError("action/finishPastInterview", error, { userId: logUserId });
     return fail("SCORING_FAILED", scoringFailed(), { stage: "scoring" });
@@ -595,20 +631,7 @@ export async function getMyInterviewSessions(): Promise<InterviewSummary[]> {
   });
 }
 
-export interface InterviewDetail {
-  id: string;
-  role: string;
-  difficulty: string;
-  durationMinutes: number;
-  createdAt: string;
-  completedAt?: string;
-  feedback: InterviewFeedback;
-  round: InterviewRound;
-  mode: InterviewMode;
-  /** Only ever true: the interview does not count towards Job ready. */
-  excludedFromVerdict?: true;
-  turns: { question: string; answer?: string; bestScore?: number }[];
-}
+export type InterviewDetail = InterviewDetailView;
 
 /** Full detail of one of the signed-in user's completed interviews, or
  * null if unauthenticated, invalid id, not owned, not completed, or
@@ -623,7 +646,7 @@ export async function getMyInterviewDetail(sessionId: string): Promise<Interview
 
     const doc = await getInterviewSession(sessionId, userId);
     if (!doc || doc.status !== "completed" || !doc.feedback) return null;
-    return toInterviewDetail({ ...doc, feedback: doc.feedback });
+    return await reportDetail(userId, { ...doc, feedback: doc.feedback });
   } catch (error) {
     logError("action/getMyInterviewDetail", error, { userId: logUserId });
     return null;

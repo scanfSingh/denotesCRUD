@@ -130,6 +130,15 @@ and tags it with a short topic label. These are stored per user in the
 answer, topic, score). Interviews completed before this feature have no
 per-answer data, so they appear in the score trend only.
 
+The user's own report shows them beside the answers, right after finishing, for
+a past interview and on the print/PDF page: "Score: 7/10", the tip where one is
+stored, or "Not scored" when that answer has no stored score (for example in
+older interviews). Practice keeps its "Best: 7 / 10" line in the transcript. A
+score is shown only when the stored question and answer match the ones in the
+report. If the scores can't be read, the report still opens and says so. Showing
+them makes no AI call. The public report card never shows per-answer scores.
+With the flag off, reports say nothing about per-answer scores.
+
 The **Progress** tab on /mock-interview shows:
 
 - **Score trend** - overall score of each completed session, oldest to newest.
@@ -327,7 +336,9 @@ The limits are constants in `lib/interview/finishConfig.ts`; the texts are in
   submits an answer.
 - **Past interviews**: completed sessions with feedback open a detail view
   (score, feedback, full transcript) via the `getMyInterviewDetail` action,
-  which only returns sessions owned by the signed-in user.
+  which only returns sessions owned by the signed-in user. With
+  `interview.progressTracking` on, each answer has its stored score and tip, and
+  the report shown right after finishing ends with the same transcript.
 
 ## Video interview (`interview.video`, on by default)
 

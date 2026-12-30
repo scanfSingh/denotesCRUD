@@ -33,6 +33,7 @@ jest.mock("@/lib/interview/insightsStore", () => ({
 jest.mock("@/lib/interview/answerScoreStore", () => ({
   getAnswerScoresForUser: jest.fn().mockResolvedValue([]),
   getAnswerScoresForTopic: jest.fn(),
+  getAnswerScoresForSession: async () => [],
   saveAnswerScores: jest.fn(),
 }));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
@@ -97,7 +98,11 @@ describe("interview AI limit", () => {
 
   it("endInterviewEarly is no longer refused: final scoring is outside the daily limit", async () => {
     const id = mockDb.add(USER, { turns: [{ question: "Q", answer: "A" }] });
-    await expect(endInterviewEarly(id)).resolves.toEqual({ success: true, feedback });
+    await expect(endInterviewEarly(id)).resolves.toEqual({
+      success: true,
+      feedback,
+      detail: expect.objectContaining({ id, feedback }),
+    });
     expect(enforce).not.toHaveBeenCalled();
   });
 

@@ -62,6 +62,11 @@ describe("getGuestSteps", () => {
     expect(stepText(f)).not.toMatch(/score|verdict|job ready/i);
   });
 
+  it("says where the scores are without promising one for every answer", () => {
+    expect(stepText(allOn())).toContain("Your report shows scores out of 10 for your answers.");
+    expect(stepText(allOn())).not.toMatch(/every answer/i);
+  });
+
   it("drops score wording when progressTracking is off but keeps practise", () => {
     const f = allOn();
     f.interview.progressTracking = false;
@@ -119,7 +124,7 @@ describe("getGuestHero", () => {
     const h = getGuestHero(f);
     expect(h.variant).toBe("interview");
     expect(`${h.badge} ${h.line1} ${h.accent} ${h.subcopy}`).not.toMatch(/job ready|verdict/i);
-    expect(h.subcopy).toMatch(/score for every answer/);
+    expect(h.subcopy).toMatch(/ and see scores for your answers\.$/);
   });
 
   it("study variant when interviews are off", () => {

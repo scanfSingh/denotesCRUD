@@ -10,7 +10,10 @@ jest.mock("@/lib/ai/budget", () => ({
 }));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn(), generateFinalReport: jest.fn() }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/featureFlags", () => ({ featureFlags: { interview: { progressTracking: true } } }));
 jest.mock("@/lib/interview/insightsGenerator", () => ({ generateLearningInsights: jest.fn() }));
 jest.mock("@/lib/interview/insightsStore", () => ({ getUserInsights: jest.fn(), saveUserInsights: jest.fn() }));
@@ -61,7 +64,7 @@ describe("endInterviewEarly", () => {
 
   it("still generates feedback when there is an answered turn", async () => {
     const id = add({ turns: [{ question: "Q1", answer: "A" }, { question: "Q2" }] });
-    expect(await endInterviewEarly(id)).toEqual({ success: true, feedback });
+    expect(await endInterviewEarly(id)).toEqual({ success: true, feedback, detail: expect.objectContaining({ id, feedback }) });
     expect(finalReport).toHaveBeenCalledTimes(1);
     expect(generateInterviewTurn).not.toHaveBeenCalled();
     expect(mockDb.read(id)).toMatchObject({ status: "completed", feedback });

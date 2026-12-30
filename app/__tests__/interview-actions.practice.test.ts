@@ -6,7 +6,10 @@ jest.mock("../actions", () => ({ getCurrentUserId: jest.fn() }));
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => mockDb.client.connect() } }));
 jest.mock("@/lib/jobReady/feedbackStore", () => ({ appendInterviewFeedback: jest.fn() }));
 jest.mock("@/lib/interview/generator", () => ({ generateInterviewTurn: jest.fn(), generateAnswerFeedback: jest.fn() }));
-jest.mock("@/lib/interview/answerScoreStore", () => ({ saveAnswerScores: jest.fn() }));
+jest.mock("@/lib/interview/answerScoreStore", () => ({
+  saveAnswerScores: jest.fn(),
+  getAnswerScoresForSession: async () => [],
+}));
 jest.mock("@/lib/featureFlags", () => ({
   featureFlags: { interview: { progressTracking: true, roundsPractice: true } },
 }));

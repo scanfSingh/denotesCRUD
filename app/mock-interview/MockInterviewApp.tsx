@@ -245,7 +245,7 @@ export default function MockInterviewApp() {
   const practiceActive = roundsOn && session.mode === "practice";
 
   // Feedback
-  const [feedback, setFeedback] = useState<(Feedback & { excluded: boolean }) | null>(null);
+  const [feedback, setFeedback] = useState<(Feedback & { excluded: boolean; detail?: InterviewDetail }) | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   // The next scroll of the conversation goes to its end without animation.
@@ -600,8 +600,8 @@ export default function MockInterviewApp() {
     if (refusal.code !== "UNAUTHORIZED") void refreshPast();
   }
 
-  function showFeedback(result: { feedback: Feedback; excludedFromVerdict?: true }) {
-    setFeedback({ ...result.feedback, excluded: result.excludedFromVerdict === true });
+  function showFeedback(result: { feedback: Feedback; excludedFromVerdict?: true; detail?: InterviewDetail }) {
+    setFeedback({ ...result.feedback, excluded: result.excludedFromVerdict === true, detail: result.detail });
     clearLiveTexts();
     setDetail(null);
     setPhase("feedback");
@@ -1481,7 +1481,13 @@ export default function MockInterviewApp() {
           )}
 
           {phase === "feedback" && feedback && (
-            <FeedbackView feedback={feedback} timeUp={timeUp} sessionId={sessionId}>
+            <FeedbackView
+              feedback={feedback}
+              detail={feedback.detail}
+              roundsOn={roundsOn}
+              timeUp={timeUp}
+              sessionId={sessionId}
+            >
               {showLearningPlan ? (
                 <button
                   onClick={() => setActiveTab("learningPlan")}
