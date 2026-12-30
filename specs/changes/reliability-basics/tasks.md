@@ -37,9 +37,9 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 - [x] 4.1 (4a-4c): `lib/health.ts`, `app/api/health/route.ts`, `PRODUCTION_CHECKLIST.md`
 
 ## Part 5: workflows (devops-engineer)
-- [ ] 5.1 CI (5a, 5b): `.github/workflows/ci.yml`
-- [ ] 5.2 Uptime (5b, 5c): `.github/workflows/uptime.yml`. Goes live after part 4
-- [ ] 5.3 `app/__tests__/workflows.test.ts` covers both
+- [x] 5.1 CI (5a, 5b): `.github/workflows/ci.yml`
+- [x] 5.2 Uptime (5b, 5c): `.github/workflows/uptime.yml`. Goes live after part 4
+- [x] 5.3 `app/__tests__/workflows.test.ts` covers both
 
 ## Part 6: timing tests (backend-engineer)
 - [ ] 6.1 (6a): `lib/privacy/__tests__/publicUser.test.ts`
