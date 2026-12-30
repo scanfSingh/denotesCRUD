@@ -111,6 +111,14 @@ it("links to the privacy page in the footer, only while published", () => {
   expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
 });
 
+it("links to the denotes LinkedIn Page in the footer", () => {
+  render(<MockInterviewLanding flags={flags()} />);
+  expect(screen.getByRole("link", { name: /follow on linkedin/i })).toHaveAttribute(
+    "href",
+    "https://www.linkedin.com/company/144311869/"
+  );
+});
+
 describe("what happens to the resume", () => {
   const BASE =
     "We store the text extracted from it and the file name, not the file. Each mock interview also keeps a copy of that text. The text is sent to an AI service to write your interview questions and feedback.";

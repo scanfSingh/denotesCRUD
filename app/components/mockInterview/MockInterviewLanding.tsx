@@ -3,6 +3,7 @@ import type { FeatureFlags } from "@/lib/featureFlags";
 import Logo from "../Logo";
 import { getLandingContent, type LandingItem } from "./landingContent";
 import type { CvRemovalWay } from "@/lib/privacy/cvRemoval";
+import LinkedInLink from "../LinkedInLink";
 import PrivacyLink from "../PrivacyLink";
 
 const FOCUS =
@@ -163,6 +164,7 @@ export default function MockInterviewLanding({
           <Link href={SIGN_IN} className={TEXT_LINK}>
             Sign in
           </Link>
+          <LinkedInLink className={TEXT_LINK} />
           <PrivacyLink variant="footer" className={TEXT_LINK} />
         </nav>
       </footer>

@@ -243,6 +243,10 @@ describe("GuestHome CTA, footer, a11y", () => {
     const nav = within(footer).getByRole("navigation", { name: "Footer" });
     expect(within(nav).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
     expect(within(nav).getByRole("link", { name: "Get started" })).toHaveAttribute("href", "/login?mode=signup");
+    expect(within(nav).getByRole("link", { name: /follow on linkedin/i })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/company/144311869/"
+    );
   });
 
   it("AC-1.1 AC-1.2 gives every link a 44px tap target; sign-up links open create account, Sign in opens sign-in", () => {
