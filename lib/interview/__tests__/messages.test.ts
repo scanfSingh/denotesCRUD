@@ -7,6 +7,7 @@ import {
   answersSaved,
   continueLabel,
   feedbackButtonLabel,
+  minAnswersRule,
   noMoreQuestions,
   questionBudget,
   questionLimit,
@@ -17,6 +18,7 @@ import {
   scoringFailedAfterFree,
   scoringLimit,
   timeUpForInterview,
+  verdictNote,
 } from "../messages";
 
 const MAY = new Date(Date.UTC(2026, 4, 1));
@@ -97,5 +99,29 @@ describe("interview messages", () => {
       gettingQuestion: "Getting your next question...",
       practiceNotContinued: "Practice interviews can't be continued. You can still finish this one here.",
     });
+  });
+});
+
+describe("the minimum number of answers", () => {
+  const short = (answered: number, needed = 5) => ({ excludedFromVerdict: true as const, tooFewAnswers: { answered, needed } });
+
+  it("states the rule", () => {
+    expect(minAnswersRule(5)).toBe("An interview needs at least 5 answers to count towards Job ready.");
+    expect(MESSAGES.practiceNotCounted).toBe("Practice interviews don't count towards Job ready.");
+  });
+
+  it("explains why a short interview does not count, with its own minimum", () => {
+    expect(verdictNote(short(3), true)).toBe(
+      "This interview doesn't count towards Job ready. It has 3 answers and needs at least 5."
+    );
+    expect(verdictNote(short(1, 7), true)).toBe(
+      "This interview doesn't count towards Job ready. It has 1 answer and needs at least 7."
+    );
+    expect(verdictNote(short(3), false)).toBeNull();
+  });
+
+  it.each([true, false])("keeps the earlier note, and has none for an interview that counts (verdict on: %p)", (on) => {
+    expect(verdictNote({ excludedFromVerdict: true }, on)).toBe(MESSAGES.notCounted);
+    expect(verdictNote({}, on)).toBeNull();
   });
 });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadInterview } from "@/lib/export/data";
 import { answerResult } from "@/lib/interview/answerResult";
-import { MESSAGES } from "@/lib/interview/messages";
+import { MESSAGES, verdictNote } from "@/lib/interview/messages";
 import { withAnswerScores } from "@/lib/interview/reportScores";
 import { formatRoundModeLabel, parseMode, parseRound } from "@/lib/interview/rounds";
 import { requireReportUser } from "../../gate";
@@ -27,6 +27,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function InterviewReportPage(props: Props) {
   const { userId, session, feedback, flags } = await load(props);
   const { turns, scores } = await withAnswerScores(userId, session.id, session.turns);
+  const note = verdictNote(session, Boolean(flags.interview.progressTracking && flags.interview.jobReadyVerdict));
   const meta = [
     formatReportDate(session.createdAt),
     flags.interview.roundsPractice ? formatRoundModeLabel(parseRound(session.round), parseMode(session.mode)) : "",
@@ -36,7 +37,7 @@ export default async function InterviewReportPage(props: Props) {
   ];
   return (
     <ReportShell title={`Interview report: ${session.role}`} meta={meta.filter(Boolean).join(" · ")}>
-      {session.excludedFromVerdict && <p className="mt-4">{MESSAGES.notCounted}</p>}
+      {note && <p className="mt-4">{note}</p>}
       <ReportSection title="Summary">
         <p className="whitespace-pre-wrap">{feedback.summary}</p>
       </ReportSection>

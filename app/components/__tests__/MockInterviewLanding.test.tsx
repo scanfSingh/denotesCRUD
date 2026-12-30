@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { featureFlags, mergeWithDefaults, type FeatureFlags } from "@/lib/featureFlags";
 import { faqPage } from "@/lib/seo/jsonld";
+import { minAnswersRule } from "@/lib/interview/messages";
+import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import MockInterviewLanding from "../mockInterview/MockInterviewLanding";
 import { getLandingContent } from "../mockInterview/landingContent";
 
@@ -51,6 +53,15 @@ describe("MockInterviewLanding", () => {
     const { container } = render(<MockInterviewLanding flags={flags()} />);
     expect(screen.getByText("See them in your report and track them over time and by topic.")).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/score every answer/i);
+  });
+
+  it("states the minimum number of answers in the FAQ only with the verdict on", () => {
+    const length = (off: string[] = []) => getLandingContent(flags(off)).faq.find((q) => q.question === "How long does it take?")?.answer;
+    const rule = minAnswersRule(MIN_ANSWERS_FOR_VERDICT);
+    expect(length()).toMatch(/still get feedback\. An interview needs at least/);
+    expect(length()).toContain(rule);
+    expect(length(["jobReadyVerdict"])).toMatch(/still get feedback\.$/);
+    expect(length(["progressTracking"])).toMatch(/still get feedback\.$/);
   });
 
   it.each(CASES)("with %j off, hides only what depends on it", (off, hidden) => {

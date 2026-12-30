@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import ReportLink from "../components/ReportLink";
 import type { InterviewDetail } from "../interview-actions";
-import { MESSAGES } from "@/lib/interview/messages";
+import { verdictNote } from "@/lib/interview/messages";
 import { formatRoundModeLabel } from "@/lib/interview/rounds";
 import Transcript from "./Transcript";
 
@@ -15,8 +15,8 @@ export interface Feedback {
 }
 
 /** Goes directly under the score of an interview left out of "Job ready". */
-function NotCountedNote() {
-  return <p className="mb-4 text-xs text-slate-300">{MESSAGES.notCounted}</p>;
+function NotCountedNote({ text }: { text: string | null }) {
+  return text && <p className="mb-4 text-xs text-slate-300">{text}</p>;
 }
 
 const showsBest = (detail: InterviewDetail, roundsOn: boolean) => roundsOn && detail.mode === "practice";
@@ -62,6 +62,7 @@ export function FeedbackView({
   feedback,
   detail,
   roundsOn,
+  verdictOn,
   timeUp,
   sessionId,
   children,
@@ -70,6 +71,8 @@ export function FeedbackView({
   /** The answers with their scores; missing from an older server. */
   detail?: InterviewDetail;
   roundsOn: boolean;
+  /** "Job ready" is shown in the app. */
+  verdictOn: boolean;
   timeUp: boolean;
   sessionId: string | null;
   /** What to do next. */
@@ -97,7 +100,12 @@ export function FeedbackView({
         </h2>
         <span className="text-2xl font-bold text-purple-300 tabular-nums">{feedback.score}/10</span>
       </div>
-      {feedback.excluded && <NotCountedNote />}
+      <NotCountedNote
+        text={verdictNote(
+          { ...(feedback.excluded ? { excludedFromVerdict: true } : {}), tooFewAnswers: detail?.tooFewAnswers },
+          verdictOn
+        )}
+      />
       <FeedbackBody feedback={feedback} />
       {sessionId && (
         <div className="mb-3">
@@ -119,10 +127,13 @@ export function FeedbackView({
 export function InterviewDetailView({
   detail,
   roundsOn,
+  verdictOn,
   onBack,
 }: {
   detail: InterviewDetail;
   roundsOn: boolean;
+  /** "Job ready" is shown in the app. */
+  verdictOn: boolean;
   onBack: () => void;
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -154,7 +165,7 @@ export function InterviewDetailView({
         </div>
         <span className="text-2xl font-bold text-purple-300 tabular-nums">{detail.feedback.score}/10</span>
       </div>
-      {detail.excludedFromVerdict && <NotCountedNote />}
+      <NotCountedNote text={verdictNote(detail, verdictOn)} />
       <FeedbackBody feedback={detail.feedback} />
 
       <div className="mb-4">

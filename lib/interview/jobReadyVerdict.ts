@@ -4,6 +4,11 @@ import type { TrendPoint } from "@/lib/interview/progress";
 export const JOB_READY_THRESHOLD = 8;
 /** How many of the most recent completed interviews count. */
 export const JOB_READY_WINDOW = 5;
+/**
+ * Answers a real interview needs to count. Copied onto each session when it
+ * starts, so a change applies only to interviews started afterwards.
+ */
+export const MIN_ANSWERS_FOR_VERDICT = 5;
 
 export interface JobReadyVerdict {
   status: "ready" | "not-ready" | "insufficient";
@@ -82,8 +87,8 @@ const scoreList = (v: JobReadyVerdict) => v.lastFive.map((p) => p.score).join(",
 
 export function buildVerdictAriaLabel(v: JobReadyVerdict): string {
   if (v.status === "insufficient") {
-    const so = v.count === 0 ? "No interviews yet." : `Interview scores so far: ${scoreList(v)}.`;
-    return `${so} ${v.count} of ${JOB_READY_WINDOW} interviews done. Complete ${JOB_READY_WINDOW} interviews to get your verdict.`;
+    const so = v.count === 0 ? "No interviews that count yet." : `Interview scores so far: ${scoreList(v)}.`;
+    return `${so} ${formatVerdictSummary(v)}`;
   }
   const verdict = v.status === "ready" ? "job ready" : "not job ready yet";
   return `Last ${JOB_READY_WINDOW} interview scores, oldest to newest: ${scoreList(v)}. Average ${v.displayAverage}. Needed ${v.threshold} to be job ready. Verdict: ${verdict}.`;
@@ -91,7 +96,7 @@ export function buildVerdictAriaLabel(v: JobReadyVerdict): string {
 
 export function formatVerdictSummary(v: JobReadyVerdict): string {
   if (v.status === "insufficient") {
-    return `Complete ${JOB_READY_WINDOW} interviews to get your verdict (${v.count} of ${JOB_READY_WINDOW} done).`;
+    return `Complete ${JOB_READY_WINDOW} interviews that count to get your verdict (${v.count} of ${JOB_READY_WINDOW} done).`;
   }
   if (v.status === "ready") {
     return `Average ${v.displayAverage} across your last ${JOB_READY_WINDOW} interviews.`;

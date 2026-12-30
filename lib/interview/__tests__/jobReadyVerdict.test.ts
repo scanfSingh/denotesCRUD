@@ -1,6 +1,7 @@
 import {
   JOB_READY_THRESHOLD,
   JOB_READY_WINDOW,
+  MIN_ANSWERS_FOR_VERDICT,
   buildVerdictAriaLabel,
   computeJobReadyVerdict,
   formatVerdictSummary,
@@ -18,7 +19,8 @@ function trend(scores: number[], start = Date.UTC(2025, 0, 1)): TrendPoint[] {
 }
 
 describe("constants", () => {
-  it("are 8 and 5", () => {
+  it("are 8, 5 and 5 answers", () => {
+    expect(MIN_ANSWERS_FOR_VERDICT).toBe(5);
     expect(JOB_READY_THRESHOLD).toBe(8);
     expect(JOB_READY_WINDOW).toBe(5);
   });
@@ -79,7 +81,7 @@ describe("computeJobReadyVerdict", () => {
     expect(v.needed).toBe(1);
     expect(v.average).toBe(10);
     expect(v.gap).toBeNull();
-    expect(formatVerdictSummary(v)).toBe("Complete 5 interviews to get your verdict (4 of 5 done).");
+    expect(formatVerdictSummary(v)).toBe("Complete 5 interviews that count to get your verdict (4 of 5 done).");
   });
 
   it("gives a verdict at exactly 5", () => {
@@ -138,10 +140,10 @@ describe("buildVerdictAriaLabel", () => {
 
   it("reports progress when insufficient", () => {
     expect(buildVerdictAriaLabel(computeJobReadyVerdict(trend([7, 9])))).toBe(
-      "Interview scores so far: 7, 9. 2 of 5 interviews done. Complete 5 interviews to get your verdict."
+      "Interview scores so far: 7, 9. Complete 5 interviews that count to get your verdict (2 of 5 done)."
     );
     expect(buildVerdictAriaLabel(computeJobReadyVerdict([]))).toBe(
-      "No interviews yet. 0 of 5 interviews done. Complete 5 interviews to get your verdict."
+      "No interviews that count yet. Complete 5 interviews that count to get your verdict (0 of 5 done)."
     );
   });
 });
@@ -152,4 +154,11 @@ describe("formatVerdictSummary", () => {
       "Average 8.4 across your last 5 interviews."
     );
   });
+});
+
+it("interviews that do not count do not add to the number done", () => {
+  const points = trend([9, 9, 9]).map((p, i) => (i === 0 ? { ...p, excludedFromVerdict: true as const } : p));
+  expect(formatVerdictSummary(computeJobReadyVerdict(points))).toBe(
+    "Complete 5 interviews that count to get your verdict (2 of 5 done)."
+  );
 });

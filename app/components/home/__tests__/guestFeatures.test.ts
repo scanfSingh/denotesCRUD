@@ -1,6 +1,6 @@
 import * as guestFeatures from "../guestFeatures";
 import { getGuestExamples, getGuestFaq, getGuestFeatures, getGuestHero, getGuestSteps } from "../guestFeatures";
-import { JOB_READY_THRESHOLD, JOB_READY_WINDOW } from "@/lib/interview/jobReadyVerdict";
+import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
 
 const allOn = () => ({
@@ -208,6 +208,7 @@ describe("getGuestFaq", () => {
     expect(a).toContain(`${JOB_READY_THRESHOLD} or more out of 10`);
     expect(a).toContain("last 5");
     expect(a).toContain("8 or more");
+    expect(a).toContain(`Practice interviews don't count, and new interviews need at least ${MIN_ANSWERS_FOR_VERDICT} answers.`);
   });
 
   it("privacy answer: never the file, AI service, Profile only with cvOnboarding, past copy only with interviews", () => {

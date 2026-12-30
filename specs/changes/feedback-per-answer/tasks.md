@@ -21,15 +21,15 @@ Depends on part 1. Criteria 2 to 2i.
 
 ### Part 3: minimum number of answers (owner: backend-engineer)
 Depends on part 2. Criteria 3 to 3k, 4c, 4d.
-- [ ] 3.1 Add the constant, store it on new sessions, and extend `isGivenRole` (2h, 3c, 3d)
-- [ ] 3.2 `answerShortfall`, and the exclusion in `finish.ts`. Depends on 3.1 (3, 3a, 3b, 3e)
-- [ ] 3.3 `tooFewAnswers` and `verdictNote` in both reports and on the print page. Depends on 3.2 (3j, 3k)
-- [ ] 3.4 The line above the start button, and the verdict texts (3f to 3i)
-- [ ] 3.5 Wording 4c and 4d with their tests; MOCK_INTERVIEW_SETUP.md ("Job ready verdict", "Finishing an interview", the `INTERVIEW_MAX_TURNS` note) and the `jobReadyVerdict` and `reportCard` entries in FEATURE_FLAGS.md
+- [x] 3.1 Add the constant, store it on new sessions, and extend `isGivenRole` (2h, 3c, 3d)
+- [x] 3.2 `answerShortfall`, and the exclusion in `finish.ts`. Depends on 3.1 (3, 3a, 3b, 3e)
+- [x] 3.3 `tooFewAnswers` and `verdictNote` in both reports and on the print page. Depends on 3.2 (3j, 3k)
+- [x] 3.4 The line above the start button, and the verdict texts (3f to 3i)
+- [x] 3.5 Wording 4c and 4d with their tests; MOCK_INTERVIEW_SETUP.md ("Job ready verdict", "Finishing an interview", the `INTERVIEW_MAX_TURNS` note) and the `jobReadyVerdict` and `reportCard` entries in FEATURE_FLAGS.md
 
 ### Final check (owner: backend-engineer)
 Depends on parts 1 to 3.
-- [ ] 4.1 `npx tsc --noEmit`, the full Jest suite in two shards, `npm run build`
+- [x] 4.1 `npx tsc --noEmit`, the full Jest suite in two shards, `npm run build`
 - [ ] 4.2 The browser check in test.md; record what was run and what is still open
 
 ## Notes

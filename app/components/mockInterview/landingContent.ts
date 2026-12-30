@@ -1,5 +1,6 @@
 import type { FeatureFlags } from "@/lib/featureFlags";
-import { JOB_READY_THRESHOLD, JOB_READY_WINDOW } from "@/lib/interview/jobReadyVerdict";
+import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
+import { minAnswersRule } from "@/lib/interview/messages";
 import { ROUND_IDS, ROUNDS } from "@/lib/interview/rounds";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
 
@@ -86,7 +87,9 @@ export function getLandingContent(flags: FeatureFlags): LandingContent {
   }
   faq.push({
     question: "How long does it take?",
-    answer: "Choose 30, 60 or 90 minutes. Once you have answered a question, you can end early and still get feedback.",
+    answer:
+      "Choose 30, 60 or 90 minutes. Once you have answered a question, you can end early and still get feedback." +
+      (verdict ? ` ${minAnswersRule(MIN_ANSWERS_FOR_VERDICT)}` : ""),
   });
 
   return {

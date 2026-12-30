@@ -46,4 +46,9 @@ describe("isGivenRole", () => {
     ["Software Engineer", false],
     [" Software Engineer ", false],
   ])("%p: %p", (role, given) => expect(isGivenRole({ role })).toBe(given));
+
+  it("accepts the earlier default from an interview with a stored minimum, but never a blank role", () => {
+    expect(isGivenRole({ role: "Software Engineer", minAnswersForVerdict: 5 })).toBe(true);
+    expect(isGivenRole({ role: " ", minAnswersForVerdict: 5 })).toBe(false);
+  });
 });

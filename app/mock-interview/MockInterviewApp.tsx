@@ -11,6 +11,7 @@ import InterviewVideoPanel from "./InterviewVideoPanel";
 import * as tts from "@/lib/interview/tts";
 import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
 import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
+import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import CvBanner from "./CvBanner";
 import { ROLE_REQUIRED, parseSetupPrefill } from "@/lib/interview/setupPrefill";
@@ -30,6 +31,7 @@ import {
   MESSAGES,
   answerCounter,
   answerTooLong,
+  minAnswersRule,
   questionFailed,
   scoringFailed,
 } from "@/lib/interview/messages";
@@ -142,6 +144,7 @@ export default function MockInterviewApp() {
   // Treated as off when the flag is missing (e.g. older flag payloads).
   const showProgress = Boolean(interview.progressTracking);
   const showLearningPlan = Boolean(interview.learningPlan);
+  const verdictOn = showProgress && Boolean(interview.jobReadyVerdict);
 
   // Setup form
   const [role, setRole] = useState("");
@@ -1161,6 +1164,14 @@ export default function MockInterviewApp() {
                   </p>
                 </div>
 
+                {verdictOn && (
+                  <p id="verdict-rule" role="status" className="text-xs text-slate-300">
+                    {roundsOn && mode === "practice"
+                      ? MESSAGES.practiceNotCounted
+                      : minAnswersRule(MIN_ANSWERS_FOR_VERDICT)}
+                  </p>
+                )}
+
                 {setupError && <p role="alert" className="text-xs text-red-400">{setupError}</p>}
 
                 {starting && (
@@ -1173,6 +1184,7 @@ export default function MockInterviewApp() {
                   type="submit"
                   // Not disabled, so focus stays here. handleStart ignores a second submit.
                   aria-disabled={starting || opening || undefined}
+                  aria-describedby={verdictOn ? "verdict-rule" : undefined}
                   className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors aria-disabled:opacity-50"
                 >
                   {starting
@@ -1542,6 +1554,7 @@ export default function MockInterviewApp() {
               feedback={feedback}
               detail={feedback.detail}
               roundsOn={roundsOn}
+              verdictOn={verdictOn}
               timeUp={timeUp}
               sessionId={sessionId}
             >
@@ -1576,7 +1589,13 @@ export default function MockInterviewApp() {
           )}
 
           {detail && (
-            <InterviewDetailView key={detail.id} detail={detail} roundsOn={roundsOn} onBack={closeDetail} />
+            <InterviewDetailView
+              key={detail.id}
+              detail={detail}
+              roundsOn={roundsOn}
+              verdictOn={verdictOn}
+              onBack={closeDetail}
+            />
           )}
                 </>
               ),

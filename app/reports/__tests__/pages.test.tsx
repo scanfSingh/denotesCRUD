@@ -199,3 +199,20 @@ describe("scores beside the answers", () => {
     expect(mockScores).not.toHaveBeenCalled();
   });
 });
+
+it("notes on the interview report that it has too few answers, only with the verdict on", async () => {
+  Object.assign(mockDb.data.interviewSessions[0], { excludedFromVerdict: true, minAnswersForVerdict: 5 });
+  const text = "This interview doesn't count towards Job ready. It has 1 answer and needs at least 5.";
+  const on = { enabled: true, learningPlan: true, progressTracking: true, jobReadyVerdict: true };
+  mockFlags.mockResolvedValue(flags({ interview: on }));
+  const { unmount } = render(await interview());
+  expect(screen.getByText(text)).toBeInTheDocument();
+  expect(screen.queryByText(MESSAGES.notCounted)).toBeNull();
+  unmount();
+  for (const off of ["progressTracking", "jobReadyVerdict"]) {
+    mockFlags.mockResolvedValue(flags({ interview: { ...on, [off]: false } }));
+    const view = render(await interview());
+    expect(screen.queryByText(/count towards Job ready/)).toBeNull();
+    view.unmount();
+  }
+});

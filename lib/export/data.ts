@@ -7,6 +7,7 @@
 import { ObjectId, type Db, type Document } from "mongodb";
 import client from "@/lib/mongodb";
 import { normalizeSessionSettings } from "@/lib/interview/rounds";
+import { answerShortfall, type AnswerShortfall } from "@/lib/interview/sessionView";
 import { sanitizeStoredName } from "@/lib/privacy/publicUser";
 import type { InterviewExport, LearningPlanExport, ReportCardExport } from "./markdown";
 import type { Library, NoteRow, SubjectRow, TopicRow } from "./paths";
@@ -55,8 +56,20 @@ const toNote = (d: Document): NoteRow => ({
   updatedAt: d.updatedAt,
 });
 
-const toInterview = (d: Document): InterviewExport & { round: string; mode: string; excludedFromVerdict?: true } => {
+interface LoadedInterview extends InterviewExport {
+  round: string;
+  mode: string;
+  excludedFromVerdict?: true;
+  /** Only on an interview stored as excluded: why it does not count. */
+  tooFewAnswers?: AnswerShortfall;
+}
+
+const toInterview = (d: Document): LoadedInterview => {
   const { round, mode } = normalizeSessionSettings(d);
+  const shortfall =
+    d.excludedFromVerdict === true
+      ? answerShortfall({ mode: d.mode, turns: list(d.turns), minAnswersForVerdict: d.minAnswersForVerdict })
+      : null;
   return {
     id: String(d._id),
     role: text(d.role),
@@ -69,6 +82,7 @@ const toInterview = (d: Document): InterviewExport & { round: string; mode: stri
     round,
     mode,
     ...(d.excludedFromVerdict === true ? { excludedFromVerdict: true as const } : {}),
+    ...(shortfall ? { tooFewAnswers: shortfall } : {}),
     feedback: d.feedback
       ? {
           summary: text(d.feedback.summary),

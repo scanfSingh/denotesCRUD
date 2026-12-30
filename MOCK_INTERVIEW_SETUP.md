@@ -203,13 +203,22 @@ A "Job ready check" shows whether you are job ready: the **average of your last
 the score trend: a completed session with feedback and a score of 1-10 (early-end
 fallback sessions, sessions without answers and sessions stored with
 `excludedFromVerdict` are ignored). With fewer than 5
-the card shows "Complete 5 interviews to get your verdict (X of 5 done)". The
+the card shows "Complete 5 interviews that count to get your verdict (X of 5
+done)". The
 comparison uses the unrounded average; the displayed average is floored to one
 decimal so a not-ready average never reads 8.0. It appears first on the Progress
 tab and on home. The threshold (8) and window (5) are the constants
 `JOB_READY_THRESHOLD` and `JOB_READY_WINDOW` in `lib/interview/jobReadyVerdict.ts`;
 there is no env var for them. Needs `interview.progressTracking`. Set
 `NEXT_PUBLIC_FF_INTERVIEW_JOB_READY_VERDICT=false` to turn it off.
+
+A real interview counts only with at least 5 answers. The number is the constant
+`MIN_ANSWERS_FOR_VERDICT` in the same file. It is copied onto each session when
+it starts (`minAnswersForVerdict`), whatever the flags, so changing it affects
+only interviews started afterwards. Sessions without the field were started
+before the rule and count as before. Practice interviews never count. The setup
+form states the rule above the start button, and the report of an interview with
+too few answers says why it does not count.
 
 ### CV on the home page (`jobReady.cvOnboarding`, on by default)
 
@@ -255,9 +264,12 @@ NEXT_PUBLIC_FF_INTERVIEW=true
 Optional tuning (defaults shown):
 
 ```bash
-INTERVIEW_MAX_TURNS=6          # question/answer pairs before feedback
+INTERVIEW_MAX_TURNS=40         # question/answer pairs before feedback
 INTERVIEW_MAX_RESUME_BYTES=5242880   # 5MB upload limit
 ```
+
+Keep `INTERVIEW_MAX_TURNS` at 5 or more: with a lower value no new interview can
+reach the number of answers needed to count towards "Job ready".
 
 Like every other flag in this app, `interview.enabled` is also toggleable
 at runtime from the admin dashboard's Feature Flags panel - no redeploy
@@ -328,6 +340,9 @@ goes through `finishInterview` in `lib/interview/finish.ts`.
   it that is finished with the Report tab button is stored with
   `excludedFromVerdict: true` and is left out of the Job ready verdict and the
   report card, like a practice interview. No migration is needed.
+- **Too few answers**: a real interview that ends with fewer answers than its
+  stored `minAnswersForVerdict` is stored with the same marker, however it was
+  finished. It still gets its full report and appears in the Progress tab.
 
 The limits are constants in `lib/interview/finishConfig.ts`; the texts are in
 `lib/interview/messages.ts`.

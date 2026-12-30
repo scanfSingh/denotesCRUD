@@ -1,5 +1,5 @@
 import type { FeatureFlags } from "@/lib/featureFlags";
-import { JOB_READY_THRESHOLD, JOB_READY_WINDOW } from "@/lib/interview/jobReadyVerdict";
+import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
 import { NOT_READY_SAMPLE_SCORES, sampleAverage } from "./guestExamples";
 
@@ -240,7 +240,7 @@ export function getGuestFaq(flags: Flags): GuestFaqItem[] {
     items.push({
       id: "job-ready",
       question: "How is “job ready” decided?",
-      answer: `When the average score of your last ${JOB_READY_WINDOW} completed mock interviews is ${JOB_READY_THRESHOLD} or more out of 10.`,
+      answer: `When the average score of your last ${JOB_READY_WINDOW} completed mock interviews is ${JOB_READY_THRESHOLD} or more out of 10. Practice interviews don't count, and new interviews need at least ${MIN_ANSWERS_FOR_VERDICT} answers.`,
     });
   }
 
