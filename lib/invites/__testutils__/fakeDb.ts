@@ -121,11 +121,15 @@ export function createFakeDb(seed: Record<string, Doc[]> = {}, options: FakeOpti
       if (state.failOn?.(op)) throw new Error("fake db failure");
     };
     const find = (filter: Doc = {}) => rows().filter((d) => matches(d, filter, options));
+    const requireNewId = (_id: any) => {
+      if (rows().some((d) => equal(d._id, _id, options))) throw Object.assign(new Error("dup"), { code: 11000 });
+    };
     const upsert = (filter: Doc, upd: Doc) => {
       const doc: Doc = {};
       for (const [k, v] of Object.entries(filter)) if (!k.startsWith("$") && !(isPlain(v) && Object.keys(v).some((x) => x.startsWith("$")))) doc[k] = clone(v);
       applyUpdate(doc, upd, options, true);
       const row = { ...doc, _id: doc._id ?? new ObjectId() };
+      requireNewId(row._id);
       rows().push(row);
       return row;
     };
@@ -157,6 +161,7 @@ export function createFakeDb(seed: Record<string, Doc[]> = {}, options: FakeOpti
           }
         }
         const _id = doc._id ?? new ObjectId();
+        requireNewId(_id);
         rows().push({ ...clone(doc), _id });
         return { insertedId: _id };
       },

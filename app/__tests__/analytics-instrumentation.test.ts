@@ -22,6 +22,7 @@ jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "h
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
   consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
   hashKey: (v: string) => v,
 }));

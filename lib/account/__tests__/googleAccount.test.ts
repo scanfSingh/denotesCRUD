@@ -13,6 +13,7 @@ jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: async 
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
 import { checkConfirmation, confirmAccount, newConfirmationLink } from "../confirmation";
+import { createAccount } from "../createAccount";
 import { resolveGoogleAccount } from "../googleAccount";
 
 const EMAIL = "ana@example.com";
@@ -141,6 +142,25 @@ it("AC-2.9 confirming at the same moment leaves one confirmed account", async ()
   expect(google).toEqual({ status: "ok", userId: String(ID) });
   expect(fake.data.users).toHaveLength(1);
   expect(fake.data.users[0]).toMatchObject({ _id: ID, provider: "google", emailVerified: true });
+});
+
+it("AC-5.2 two first sign-ins at the same moment use one account", async () => {
+  seed();
+  const results = await Promise.all([resolve(), resolve()]);
+  expect(fake.data.users).toHaveLength(1);
+  expect(results).toEqual(Array(2).fill({ status: "ok", userId: String(fake.data.users[0]._id) }));
+  expect(mockTrack).toHaveBeenCalledTimes(1);
+});
+
+it.each([["sign-up first", true], ["Google first", false]])("AC-5.2 with a sign-up at the same moment: one confirmed account, %s", async (_n, signUpFirst) => {
+  seed();
+  const signUp = () =>
+    createAccount(fake.db, OTHER_CASE, { emailVerified: false, ...newConfirmationLink().fields }, (m) => !m.user && !m.ambiguous);
+  const [a, b] = await Promise.all(signUpFirst ? [signUp(), resolve()] : [resolve(), signUp()]);
+  expect(fake.data.users).toHaveLength(1);
+  expect(fake.data.users[0]).toMatchObject({ provider: "google", emailVerified: true });
+  expect(signUpFirst ? b : a).toEqual({ status: "ok", userId: String(fake.data.users[0]._id) });
+  expect(fake.data.auth_rate_limits).toEqual([]);
 });
 
 it("AC-3.9 several other spellings: creates an account with Google's exact address", async () => {

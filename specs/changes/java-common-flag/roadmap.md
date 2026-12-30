@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 109 exported server actions (45 in `app/actions.ts` + 64 in the 15 `app/*-actions.ts` files) and 22 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 82 actions and 20 route files that are candidates, plus the Auth.js and health routes that stay.
+Counted from the source: 114 exported server actions (45 in `app/actions.ts` + 69 in the 17 `app/*-actions.ts` files) and 22 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 84 actions and 20 route files that are candidates, plus the Auth.js and health routes that stay.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 

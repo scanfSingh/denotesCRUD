@@ -21,6 +21,7 @@ jest.mock("bcryptjs", () => ({
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => ({ findOneAndUpdate: async () => ({ userId: "x" }), deleteOne: async () => ({}) }),
   consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
   hashKey: (v: string) => v,
 }));

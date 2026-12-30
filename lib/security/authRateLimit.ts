@@ -5,7 +5,7 @@ import client from "@/lib/mongodb";
 const COLLECTION = "auth_rate_limits";
 
 export interface AuthStoreDoc {
-  /** Equal to `key` in documents written by `countAttempt` and `passwordAttempts.ts`. */
+  /** Equal to `key` in documents written by `countAttempt`, `passwordAttempts.ts` and `createAccount.ts`. */
   _id: ObjectId | string;
   /** Hashed key; never contains a raw email or IP. */
   key: string;
@@ -13,6 +13,8 @@ export interface AuthStoreDoc {
   /** Counters only. */
   count?: number;
   windowStart?: Date;
+  /** Account reservations only (`lib/account/createAccount.ts`). */
+  userId?: ObjectId;
 }
 
 export interface AuthLimitResult {

@@ -48,10 +48,10 @@ Write the failing test first (`test.md`).
 - [x] 4.4 frontend: `callbackUrl: returnTo` for password sign-in on `/login` (AC-4.6)
 
 ## Part 5: one account per address (commit 5)
-- [ ] 5.1 backend: `lib/invites/__testutils__/fakeDb.ts` reports 11000 for an `_id` that exists, on insert and upsert; full Jest run
-- [ ] 5.2 backend: reservation inside `createAccount` (AC-5.1 to 5.5). After 5.1
-- [ ] 5.3 backend: report script and `package.json` entry (AC-5.6, 5.7)
-- [ ] 5.4 backend: `SKILL.md`, `SECURITY_NOTES.md`. After 5.2, 5.3
-- [ ] 5.5 backend: the browser check in `test.md` on the final build; frontend-engineer fixes what it finds in frontend files
+- [x] 5.1 backend: `lib/invites/__testutils__/fakeDb.ts` reports 11000 for an `_id` that exists, on insert and upsert; full Jest run
+- [x] 5.2 backend: reservation inside `createAccount` (AC-5.1 to 5.5). After 5.1
+- [x] 5.3 backend: report script and `package.json` entry (AC-5.6, 5.7)
+- [x] 5.4 backend: `SKILL.md`, `SECURITY_NOTES.md`. After 5.2, 5.3
+- [x] 5.5 backend: the browser check in `test.md` on the final build; frontend-engineer fixes what it finds in frontend files
 
 No frontend feature work in part 5.

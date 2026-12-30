@@ -25,6 +25,7 @@ jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: (...a: unknown
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
   consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
   hashKey: (v: string) => v,
 }));
@@ -65,7 +66,7 @@ const seed = (user: Record<string, unknown> | null) => {
 const sends = () => mockSendVerification.mock.calls.length + mockSendAccountExists.mock.calls.length;
 const lookups = () => fake.ops.filter((o) => o.collection === "users" && o.method.startsWith("find"));
 const sentToken = () => mockSendVerification.mock.calls[0][2] as string;
-const writes = () => fake.ops.filter((o) => !o.method.startsWith("find"));
+const writes = () => fake.ops.filter((o) => o.collection === "users" && !o.method.startsWith("find"));
 
 /** The first lookup finds nothing, then the insert reports that the address was stored in the meantime. */
 function addedBetweenLookupAndInsert(user: Record<string, unknown> | null) {
@@ -174,6 +175,32 @@ it.each([["a password", withPassword], ["Google only", googleOnly]])(
   }
 );
 
+it.each([["the same address", EMAIL], ["another letter case", "ADA@example.com"]])(
+  "AC-5.1 AC-5.3 two sign-ups at the same moment create one account: %s",
+  async (_n, second) => {
+    seed(null);
+    const other = form();
+    other.set("email", second);
+    const replies = await Promise.all([registerUser(form()), registerUser(other)]);
+    expect(replies).toEqual(Array(2).fill({ success: true, emailSent: true }));
+    expect(fake.data.users).toHaveLength(1);
+    const hashes = mockSendVerification.mock.calls.map((call) => sha256Hex(call[2]));
+    expect(hashes).toHaveLength(2);
+    expect(hashes).toContain(fake.data.users[0].verificationTokenHash);
+    expect(mockTrack).toHaveBeenCalledTimes(1);
+    expect(fake.data.auth_rate_limits).toEqual([]);
+  }
+);
+
+it("AC-5.4 works on the next try after the insert failed", async () => {
+  seed(null);
+  fake.state.failOn = (o) => o.method === "insertOne";
+  expect(await registerUser(form())).toEqual(FORM_ERROR);
+  fake.state.failOn = null;
+  expect(await registerUser(form())).toEqual({ success: true, emailSent: true });
+  expect(fake.data.users).toHaveLength(1);
+});
+
 it("AC-2.6 signing up again replaces the link of the one account", async () => {
   seed(null);
   await registerUser(form());
@@ -252,6 +279,7 @@ describe("server error before the send", () => {
   it.each([
     ["connection", null, () => mockConnect.mockRejectedValue(new Error("x"))],
     ["lookup", null, () => { fake.state.failOn = (o) => o.method === "find"; }],
+    ["reservation", null, () => { fake.state.failOn = (o) => o.method === "findOneAndUpdate"; }],
     ["insert", null, () => { fake.state.failOn = (o) => o.method === "insertOne"; }],
     ["new link", unconfirmed, () => { fake.state.failOn = (o) => o.method === "updateOne"; }],
   ])("AC-3.7 gives the form error and sends nothing: %s", async (_n, user, breakIt) => {

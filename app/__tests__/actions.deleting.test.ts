@@ -18,7 +18,11 @@ jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) })
 const mockAfter = jest.fn();
 jest.mock("next/server", () => ({ after: (...a: unknown[]) => mockAfter(...a) }));
 const mockLimit = jest.fn();
-jest.mock("@/lib/security/authRateLimit", () => ({ consumeAuthLimit: () => mockLimit(), hashKey: (v: string) => v }));
+jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
+  consumeAuthLimit: () => mockLimit(),
+  hashKey: (v: string) => v,
+}));
 const mockContinue = jest.fn();
 jest.mock("@/lib/security/passwordAttempts", () => ({ passwordAccepted: async () => {} }));
 jest.mock("@/lib/account/deletion", () => ({ continueDeletion: (...a: unknown[]) => mockContinue(...a) }));
@@ -52,6 +56,7 @@ beforeEach(() => {
   mockLimit.mockResolvedValue({ allowed: true, count: 1 });
   mockMail.mockResolvedValue(true);
   fake = createFakeDb({
+    auth_rate_limits: [],
     users: [{ _id: ID, email: EMAIL, name: "Owner", password: "h", emailVerified: true, deletingAt: new Date(0) }],
     passwordResets: [{ _id: new ObjectId(), userId: ID, tokenHash: sha256Hex(RESET), used: false, expiresAt: new Date("2099-01-01") }],
   }, { strictIds: true });
@@ -66,6 +71,8 @@ describe("while the account is being deleted", () => {
       expect(mockMail.mock.calls).toEqual([["sendDeletionInProgressEmail", EMAIL]]);
       await runScheduled();
       expect(mockContinue.mock.calls).toEqual([[ID]]);
+      // The id reserved for this address expires on its own; no account data changes.
+      fake.data.auth_rate_limits = [];
       expect(snapshot(fake.data)).toEqual(before);
     }
   );

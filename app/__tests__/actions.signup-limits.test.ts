@@ -26,6 +26,7 @@ jest.mock("next/headers", () => ({
 }));
 const mockConsume = jest.fn();
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
   consumeAuthLimit: (...a: unknown[]) => mockConsume(...a),
   hashKey: (v: string) => `h(${v.trim().toLowerCase()})`,
 }));

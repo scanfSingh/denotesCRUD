@@ -226,9 +226,9 @@ Inside `createAccount`:
 1. **Reserve**: `findOneAndUpdate({ _id: "account-claim:" + A }, { $set: { expiresAt: now + 15 min }, $setOnInsert: { key, userId: new ObjectId() } }, { upsert: true, returnDocument: "after" })`, one retry on 11000.
 2. **Look up**, always after step 1. `mayCreate` false: go to 4 and return the match.
 3. **Insert** with `_id` = the reserved id. 11000: look up again. Any other error: throw and keep the reservation, so a retry uses the same id.
-4. **Release**: `deleteOne({ _id, userId: reservedId })`, best effort.
+4. **Release**, after an insert or when the match is exact: `deleteOne({ _id, userId: reservedId })`, best effort. Otherwise the reservation stays until it expires.
 
-Why there is one account: requests holding the same reservation insert the same `_id`, so one succeeds. A reservation is released only after an account is visible, so a request that reserves later finds that account in step 2. `expiresAt` is renewed on each use, so a reservation in use does not expire (a request lasts at most 60 s). Letter case is folded in the key, so spellings that differ only in case share it.
+Why there is one account: requests holding the same reservation insert the same `_id`, so one succeeds. A reservation is released only after an account with exactly this address is visible, so a request that reserves later finds that account in step 2. `expiresAt` is renewed on each use, so a reservation in use does not expire (a request lasts at most 60 s). Letter case is folded in the key, so spellings that differ only in case share it.
 
 If the reservation cannot be stored, no account is created: sign-up shows its form error and a first Google sign-in is refused. Existing accounts do not reach this code.
 

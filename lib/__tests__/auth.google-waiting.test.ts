@@ -63,7 +63,7 @@ it("AC-2.9 replaces a waiting account that has a password with a new confirmed G
   });
   const { ok, user } = await run();
   expect(ok).toBe(true);
-  expect(methods("deleteOne").map((o) => o.collection)).toEqual(["users"]);
+  expect(methods("deleteOne").filter((o) => o.collection !== "auth_rate_limits").map((o) => o.collection)).toEqual(["users"]);
   expect(methods("deleteMany")[0].filter).toEqual({ userId: _id });
   expect(fake.data.passwordResets).toHaveLength(1);
   expect(fake.data.users).toHaveLength(1);
