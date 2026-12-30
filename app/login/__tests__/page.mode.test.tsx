@@ -192,7 +192,12 @@ describe("return address", () => {
     render(<LoginPage />);
     signIn();
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/mock-interview"));
-    expect(mockSignIn).toHaveBeenCalledWith("credentials", { email: "a@b.co", password: "Password1", redirect: false });
+    expect(mockSignIn).toHaveBeenCalledWith("credentials", {
+      email: "a@b.co",
+      password: "Password1",
+      redirect: false,
+      callbackUrl: "/mock-interview",
+    });
   });
 
   it("AC-1.5 is used for Google, also after switching forms", async () => {

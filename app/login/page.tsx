@@ -230,6 +230,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         email: formData.email,
         password: formData.password,
         redirect: false,
+        callbackUrl: returnTo,
       }).catch(() => undefined);
 
       // No result means the server was not reached.

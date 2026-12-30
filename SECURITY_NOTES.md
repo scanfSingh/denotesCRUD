@@ -22,7 +22,7 @@
 Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__tests__/nextConfig.headers.test.ts`.
 - Enforcing CSP (no Report-Only phase): `default-src 'self'`; `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net` (jsDelivr serves onnxruntime-web for the Kokoro worker); `style-src 'self' 'unsafe-inline'`; `img-src 'self' data: blob: https:`; `font-src 'self' data:`; `media-src 'self' blob: data:`; `connect-src` for self, huggingface.co (+ subdomains), jsDelivr and Vercel Analytics; `worker-src 'self' blob:`; `form-action 'self' https://accounts.google.com`; `frame-ancestors 'none'`; `object-src 'none'`; `base-uri 'self'`.
 - Development adds `'unsafe-eval'` (React refresh); production has no `unsafe-eval` and adds `upgrade-insecure-requests`.
-- Also: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()` (camera stays for the interview media hook).
+- Also: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin` (every page and redirect passes on at most the origin), `Permissions-Policy: microphone=(self), camera=(self), geolocation=(), payment=(), usb=()` (camera stays for the interview media hook).
 - Decision: static headers, not nonces. Nonces need middleware and fully dynamic rendering of every page.
 
 ### Follow-up (not done)
@@ -57,6 +57,9 @@ Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__t
 - Password reset (`lib/account/passwordReset.ts`): `requestPasswordReset` gives one reply to every accepted request. The lookup, the link and the send run after the reply; an account being deleted gets no link. A link lasts 1 hour and works once, and only its sha256 hash is stored (`passwordResets.tokenHash`). `/reset-password` checks the link when it opens, which changes nothing. A reset saves the password exactly as typed, ends the account's other reset links and keeps the Google provider. On an account waiting for confirmation it also confirms the address, ends the confirmation link and redeems invites.
 - Sign-in uses the same lookup, with the address as typed.
 - Each of these changes is one conditional update, so when two requests meet, one applies and the other reads the new state.
+
+## Analytics addresses
+- `app/components/SiteAnalytics.tsx` passes every event through `lib/analytics/cleanEventUrl.ts`. The reset, confirmation, invite and login-with-invite pages are reported by path only (`/invite/[token]`); an address that cannot be read is not reported.
 
 ## Password attempts
 - `lib/security/passwordAttempts.ts` limits password checks at sign-in (per address) and in Profile (per account), counted separately. In each 15-minute window: 10 attempts from one source and 100 from all sources together. A source is the client IP (`lib/security/clientIp.ts`, first `x-forwarded-for` entry).

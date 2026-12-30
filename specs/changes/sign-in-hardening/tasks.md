@@ -42,10 +42,10 @@ Write the failing test first (`test.md`).
 - [x] 3.7 frontend: login hint; sign-in checks only for non-empty fields (AC-3.8, 3.9). After 3.3
 
 ## Part 4: analytics and referrers (commit 4)
-- [ ] 4.1 backend: `cleanEventUrl` (AC-4.1, 4.2, 4.5)
-- [ ] 4.2 backend: `strict-origin`; test that the redirect and the log calls hold no token beyond the redirect target; privacy page and `SECURITY_NOTES.md` (AC-4.3, 4.4, 4.7)
-- [ ] 4.3 frontend: `SiteAnalytics` in `app/layout.tsx` (AC-4.1, 4.2). After 4.1
-- [ ] 4.4 frontend: `callbackUrl: returnTo` for password sign-in on `/login` (AC-4.6)
+- [x] 4.1 backend: `cleanEventUrl` (AC-4.1, 4.2, 4.5)
+- [x] 4.2 backend: `strict-origin`; test that the redirect and the log calls hold no token beyond the redirect target; privacy page and `SECURITY_NOTES.md` (AC-4.3, 4.4, 4.7)
+- [x] 4.3 frontend: `SiteAnalytics` in `app/layout.tsx` (AC-4.1, 4.2). After 4.1
+- [x] 4.4 frontend: `callbackUrl: returnTo` for password sign-in on `/login` (AC-4.6)
 
 ## Part 5: one account per address (commit 5)
 - [ ] 5.1 backend: `lib/invites/__testutils__/fakeDb.ts` reports 11000 for an `_id` that exists, on insert and upsert; full Jest run

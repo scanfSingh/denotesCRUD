@@ -99,7 +99,7 @@ export default async function PrivacyPage() {
         <List
           items={[
             "Vercel hosts denotes, so every request passes through it. Its logs hold account ids, record ids, error details and counts.",
-            "Vercel Web Analytics runs on every page. It receives the page address, the page you came from, your approximate location, your browser and your device. denotes sends it no account id.",
+            "Vercel Web Analytics runs on every page. It receives the page address without the codes in emailed and invite links, the site you came from, your approximate location, your browser and your device. denotes sends it no account id.",
             "When the extra data service is switched on, some requests also go to Amazon Web Services, which uses the same database. Its request logs hold your account id.",
           ]}
         />
