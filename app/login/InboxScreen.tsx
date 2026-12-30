@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { resendVerificationEmail } from "../actions";
 
-// Shared with the login form.
+// Shared with the other sign-in screens.
 export const PRIMARY_BUTTON =
   "group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg hover:shadow-xl";
 export const OUTLINE_BUTTON =
   "w-full flex items-center justify-center gap-3 py-3 px-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200";
 export const UNREACHABLE = "Couldn't reach the server. Check your connection and try again.";
-export const RESEND_FAILED = "Something went wrong. Please try again.";
+export const TRY_AGAIN = "Something went wrong. Please try again.";
 
-const TEXT_BUTTON =
+export const TEXT_BUTTON =
   "inline-flex items-center min-h-11 rounded text-sm font-medium text-blue-700 dark:text-blue-400 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-500";
 const BODY = "text-sm text-gray-700 dark:text-gray-300";
 
@@ -23,6 +23,45 @@ export function Spinner({ className }: { className: string }) {
       <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
     </svg>
   );
+}
+
+/** Label of a button while its request runs. */
+export function Busy({ children }: { children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2">
+      <Spinner className="h-4 w-4" />
+      {children}
+    </span>
+  );
+}
+
+/** Asks for a new confirmation link and returns focus to the button (`buttonRef`) afterwards. */
+export function useResend() {
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  // The button loses focus while it is disabled; give it back unless the user has moved on.
+  useEffect(() => {
+    if (result && document.activeElement === document.body) buttonRef.current?.focus();
+  }, [result]);
+
+  const resend = async (email: string) => {
+    setSending(true);
+    setResult(null);
+    try {
+      const reply = await resendVerificationEmail(email);
+      setResult(
+        reply.success ? { tone: "success", text: reply.message } : { tone: "error", text: reply.error || TRY_AGAIN }
+      );
+    } catch {
+      setResult({ tone: "error", text: UNREACHABLE });
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return { sending, result, buttonRef, resend };
 }
 
 /** Green or red message box; `children` go under the text. */
@@ -80,32 +119,10 @@ interface InboxScreenProps {
 
 /** Shown after every accepted sign-up. It is the same for every address. */
 export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onSignIn }: InboxScreenProps) {
-  const [sending, setSending] = useState(false);
-  const [result, setResult] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const { sending, result, buttonRef, resend } = useResend();
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const resendRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => headingRef.current?.focus(), []);
-
-  // The button loses focus while it is disabled; give it back unless the user has moved on.
-  useEffect(() => {
-    if (result && document.activeElement === document.body) resendRef.current?.focus();
-  }, [result]);
-
-  const resend = async () => {
-    setSending(true);
-    setResult(null);
-    try {
-      const reply = await resendVerificationEmail(email);
-      setResult(
-        reply.success ? { tone: "success", text: reply.message } : { tone: "error", text: reply.error || RESEND_FAILED }
-      );
-    } catch {
-      setResult({ tone: "error", text: UNREACHABLE });
-    } finally {
-      setSending(false);
-    }
-  };
 
   const address = <strong className="font-bold [overflow-wrap:anywhere]">{email}</strong>;
 
@@ -120,7 +137,7 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
       </h1>
 
       {emailSent ? (
-        <p className={`text-center ${BODY}`}>We sent an email to {address}. Open the link in it, then sign in.</p>
+        <p className={`text-center ${BODY}`}>We sent an email to {address}. Open the link in it, then choose your password.</p>
       ) : (
         <MessageBox
           tone="error"
@@ -135,25 +152,18 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
       <p className={`text-center ${BODY}`}>
         {emailSent
           ? "It can take a few minutes. If you can't see it, check your spam folder."
-          : "When an email arrives, open the link in it, then sign in. Check your spam folder too."}
+          : "When an email arrives, open the link in it, then choose your password. Check your spam folder too."}
       </p>
 
       <div>
         <button
-          ref={resendRef}
+          ref={buttonRef}
           type="button"
-          onClick={resend}
+          onClick={() => resend(email)}
           disabled={sending}
           className={emailSent ? OUTLINE_BUTTON : PRIMARY_BUTTON}
         >
-          {sending ? (
-            <span className="flex items-center gap-2">
-              <Spinner className="h-4 w-4" />
-              Sending...
-            </span>
-          ) : (
-            "Resend email"
-          )}
+          {sending ? <Busy>Sending...</Busy> : "Resend email"}
         </button>
         <div role="status" className={result ? "mt-4" : undefined}>
           {result && <MessageBox tone={result.tone} text={result.text} />}
@@ -161,7 +171,7 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
       </div>
 
       <p className={`text-center ${BODY}`}>
-        Signed up before? Use your original password or{" "}
+        Already have an account? Use your existing password or{" "}
         <span className="whitespace-nowrap">
           <Link href="/forgot-password" className={`${TEXT_BUTTON} underline`}>
             reset it

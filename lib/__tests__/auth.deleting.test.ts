@@ -13,6 +13,7 @@ jest.mock("next-auth/providers/credentials", () => ({ __esModule: true, default:
 jest.mock("next-auth/providers/google", () => ({ __esModule: true, default: (o: unknown) => o }));
 const mockCompare = jest.fn();
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { compare: () => mockCompare() } }));
+jest.mock("@/lib/security/passwordAttempts", () => ({ allowPasswordAttempt: async () => true, passwordAccepted: async () => {} }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logger: { info: jest.fn(), warn: jest.fn() } }));
 jest.mock("@/lib/analytics/events", () => ({ trackEvent: jest.fn() }));
 const mockContinue = jest.fn();

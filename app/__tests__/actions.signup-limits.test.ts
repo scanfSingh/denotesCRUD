@@ -1,4 +1,5 @@
 /** @jest-environment node */
+jest.mock("mongodb", () => require("@/lib/invites/__testutils__/mongodbMock"));
 jest.mock("@/lib/logger", () => ({
   logError: jest.fn(),
   logWarn: jest.fn(),
@@ -25,23 +26,23 @@ jest.mock("next/headers", () => ({
 }));
 const mockConsume = jest.fn();
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
   consumeAuthLimit: (...a: unknown[]) => mockConsume(...a),
   hashKey: (v: string) => `h(${v.trim().toLowerCase()})`,
 }));
-const mockFindOne = jest.fn();
-const mockInsertOne = jest.fn();
-const mockUpdateOne = jest.fn();
+let fake: ReturnType<typeof createFakeDb>;
 const mockConnect = jest.fn();
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: { connect: (...a: unknown[]) => mockConnect(...a) },
 }));
 
+import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
 import { registerUser } from "../actions";
 
 const LIMITED = { success: false, error: "Too many requests. Please try again later." };
 const INVALID = { success: false, error: "Please enter a valid email address" };
-const REQUIRED = { success: false, error: "Email and password are required" };
+const REQUIRED = { success: false, error: "Email is required" };
 const HOUR = 3600000;
 
 function form(fields: Record<string, string | Blob> = {}) {
@@ -62,13 +63,9 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockForwarded = "1.2.3.4, 5.6.7.8";
   mockConsume.mockReset().mockResolvedValue({ allowed: true, count: 1 });
-  mockFindOne.mockReset().mockResolvedValue(null);
-  mockInsertOne.mockResolvedValue({ insertedId: "x" });
-  mockHash.mockResolvedValue("hashed");
+  fake = createFakeDb({ users: [] });
   mockSendMail.mockResolvedValue(true);
-  mockConnect.mockResolvedValue({
-    db: () => ({ collection: () => ({ findOne: mockFindOne, insertOne: mockInsertOne, updateOne: mockUpdateOne }) }),
-  });
+  mockConnect.mockImplementation(async () => ({ db: () => fake.db }));
 });
 
 describe("signup address", () => {
@@ -78,17 +75,16 @@ describe("signup address", () => {
   ])("looks up, stores and mails the parsed address for %j", async (entered, parsed) => {
     const res = await registerUser(form({ email: entered, name: "" }));
     expect(res).toEqual({ success: true, emailSent: true });
-    expect(mockFindOne).toHaveBeenCalledWith({ email: parsed });
-    expect(mockInsertOne.mock.calls[0][0]).toMatchObject({ email: parsed, name: parsed });
+    expect(fake.data.users).toEqual([expect.objectContaining({ email: parsed, name: parsed })]);
     expect(mockSendMail).toHaveBeenCalledWith(parsed, parsed, expect.stringMatching(/^[0-9a-f]{64}$/));
   });
 
   it("mails the parsed address again for an unverified account", async () => {
-    mockFindOne.mockResolvedValue({ _id: "1", emailVerified: false });
+    fake.data.users = [{ _id: "1", email: "ada@example.com", emailVerified: false }];
     const res = await registerUser(form({ email: " ada@example.com " }));
     expect(res.success).toBe(true);
     expect(mockSendMail).toHaveBeenCalledWith("ada@example.com", "ada@example.com", expect.any(String));
-    expect(mockInsertOne).not.toHaveBeenCalled();
+    expect(fake.data.users).toHaveLength(1);
   });
 
   it.each([
@@ -106,18 +102,26 @@ describe("signup address", () => {
 
   it.each([
     ["empty email", { email: "" }],
-    ["empty password", { password: "" }],
     ["email that is not text", { email: new Blob(["a"]) }],
-    ["password that is not text", { password: new Blob(["a"]) }],
-  ])("asks for the required fields: %s", async (_n, fields) => {
+  ])("asks for the address: %s", async (_n, fields) => {
     expect(await registerUser(form(fields as Record<string, string | Blob>))).toEqual(REQUIRED);
     expect(mockConsume).not.toHaveBeenCalled();
     expectNoWork();
   });
 
+  it.each([
+    ["empty", { password: "" }],
+    ["not text", { password: new Blob(["a"]) }],
+    ["short", { password: "x" }],
+  ])("AC-2.1 ignores a password field that is %s", async (_n, fields) => {
+    expect(await registerUser(form(fields as Record<string, string | Blob>))).toEqual({ success: true, emailSent: true });
+    expect(mockHash).not.toHaveBeenCalled();
+    expect(fake.data.users[0]).not.toHaveProperty("password");
+  });
+
   it("treats a name that is not text as empty", async () => {
     await registerUser(form({ name: new Blob(["a"]) }));
-    expect(mockInsertOne.mock.calls[0][0].name).toBe("ada@example.com");
+    expect(fake.data.users[0].name).toBe("ada@example.com");
   });
 });
 
@@ -139,15 +143,15 @@ describe("signup limits", () => {
 
   describe.each([
     ["new", null],
-    ["verified", { _id: "1", emailVerified: true }],
-    ["unverified", { _id: "1", emailVerified: false }],
+    ["verified", { _id: "1", email: "ada@example.com", emailVerified: true }],
+    ["unverified", { _id: "1", email: "ada@example.com", emailVerified: false }],
   ])("%s account", (_n, existing) => {
     it.each([["IP", 1], ["address", 2]])("gives the limited reply when the %s counter refuses", async (_c, n) => {
-      mockFindOne.mockResolvedValue(existing);
+      fake.data.users = existing ? [existing] : [];
       mockConsume.mockImplementation(async () => ({ allowed: mockConsume.mock.calls.length !== n, count: 11 }));
       expect(await registerUser(form())).toEqual(LIMITED);
       expect(mockConsume).toHaveBeenCalledTimes(n);
-      expect(mockFindOne).not.toHaveBeenCalled();
+      expect(fake.ops).toEqual([]);
       expectNoWork();
     });
   });

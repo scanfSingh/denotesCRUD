@@ -21,7 +21,7 @@ jest.mock("@/lib/mongodb", () => ({
   },
 }));
 
-import { consumeAuthLimit, hashKey, resetAuthRateLimitForTests } from "../authRateLimit";
+import { consumeAuthLimit, countAttempt, getAuthStore, hashKey, resetAuthRateLimitForTests } from "../authRateLimit";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -71,5 +71,45 @@ describe("consumeAuthLimit", () => {
     resetAuthRateLimitForTests();
     mockFindOneAndUpdate.mockRejectedValue(new Error("boom"));
     expect((await consumeAuthLimit("k", 3, 1000)).allowed).toBe(false);
+  });
+});
+
+describe("countAttempt", () => {
+  it("AC-1.4 counts on the document whose _id is the key", async () => {
+    mockFindOneAndUpdate.mockResolvedValueOnce({ count: 3 }).mockResolvedValueOnce({ count: 4 });
+    expect(await countAttempt("k", 3, 1000)).toBe(true);
+    expect(await countAttempt("k", 3, 1000)).toBe(false);
+    expect(mockUpdateOne.mock.calls[0][0]).toMatchObject({ _id: "k" });
+    const [filter, update] = mockFindOneAndUpdate.mock.calls[0];
+    expect(filter).toEqual({ _id: "k" });
+    expect(update.$setOnInsert).toMatchObject({ key: "k" });
+  });
+
+  it("AC-1.4 retries once when two requests create the counter", async () => {
+    mockFindOneAndUpdate.mockRejectedValueOnce({ code: 11000 }).mockResolvedValueOnce({ count: 2 });
+    expect(await countAttempt("k", 3, 1000)).toBe(true);
+  });
+
+  it("AC-1.9 throws when the store cannot be used", async () => {
+    mockFindOneAndUpdate.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce(null);
+    await expect(countAttempt("k", 3, 1000)).rejects.toThrow("boom");
+    await expect(countAttempt("k", 3, 1000)).rejects.toThrow();
+    connectFails = true;
+    await expect(countAttempt("k", 3, 1000)).rejects.toThrow("down");
+  });
+});
+
+describe("getAuthStore", () => {
+  it("AC-1.9 does not wait for the indexes, and asks again after a failure", async () => {
+    mockCreateIndex.mockReturnValueOnce(new Promise(() => {}));
+    await expect(getAuthStore()).resolves.toBeDefined();
+
+    resetAuthRateLimitForTests();
+    mockCreateIndex.mockReset().mockRejectedValueOnce(new Error("no index"));
+    await getAuthStore();
+    await new Promise(setImmediate);
+    await getAuthStore();
+    await new Promise(setImmediate);
+    expect(mockCreateIndex).toHaveBeenCalledTimes(3);
   });
 });

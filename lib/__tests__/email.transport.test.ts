@@ -140,6 +140,7 @@ describe("email messages built by nodemailer", () => {
     const raw = mockSent[0].message.toString("utf8");
     expect(header(raw, "Subject")).toBe("Password Reset Request - Denotes App");
     expect(part(raw, "text/html")).toContain(`<a href="${url}"`);
+    expect(part(raw, "text/html")).toContain("This link will expire in 1 hour.");
   });
 
   it("returns false and logs when the transport fails", async () => {

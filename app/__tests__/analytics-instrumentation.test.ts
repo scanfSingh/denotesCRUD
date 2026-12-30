@@ -22,6 +22,7 @@ jest.mock("bcryptjs", () => ({ __esModule: true, default: { hash: async () => "h
 jest.mock("next/cache", () => ({ revalidatePath: jest.fn() }));
 jest.mock("next/headers", () => ({ headers: async () => ({ get: () => null }) }));
 jest.mock("@/lib/security/authRateLimit", () => ({
+  getAuthStore: async () => fake.db.collection("auth_rate_limits"),
   consumeAuthLimit: async () => ({ allowed: true, count: 1 }),
   hashKey: (v: string) => v,
 }));
@@ -64,12 +65,12 @@ describe("analytics instrumentation", () => {
   });
 
   it.each([
-    ["lib/auth.ts", 'void trackEvent(user.id, "signup")'],
+    ["lib/account/googleAccount.ts", 'void trackEvent(userId, "signup")'],
     ["app/api/job-ready/cv/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
     ["app/api/interview/start/route.ts", 'void trackEvent(userId, "cv_uploaded")'],
     ["app/report-card-actions.ts", 'void trackEvent(userId, "report_card_shared")'],
     ["app/daily-practice-actions.ts", 'void trackEvent(userId, "daily_practice_answered")'],
-    ["app/actions.ts", 'void trackEvent(inserted?.insertedId?.toString(), "signup")'],
+    ["app/actions.ts", 'void trackEvent(result.created._id.toString(), "signup")'],
   ])("%s fires the event without awaiting it", (file, call) => {
     const src = read(file);
     expect(src).toContain(call);

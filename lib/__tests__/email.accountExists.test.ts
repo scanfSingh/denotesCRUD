@@ -50,6 +50,7 @@ it.each([
   "Someone used this email address to sign up for Denotes. It already has an account, so nothing has changed.",
   "Or copy and paste this link into your browser:",
   "Forgot your password? Reset it here:",
+  "When you sign in or reset your password, type your address exactly as you signed up, including any capital letters.",
   "If you normally sign in with Google, choose Sign in with Google on the sign-in page.",
   "If this wasn't you, you can ignore this email.",
   "This is an automated message, please do not reply to this email.",

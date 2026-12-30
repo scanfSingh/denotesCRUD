@@ -35,6 +35,7 @@ describe("ensureAppIndexes", () => {
     expect(calls).toHaveLength(APP_INDEXES.length);
     expect(calls.map((c) => `${c.collection}:${JSON.stringify(c.keys)}`)).toEqual(
       expect.arrayContaining([
+        'users:{"email":1}',
         'interviewAnswerScores:{"userId":1,"createdAt":-1}',
         'interviewAnswerScores:{"userId":1,"topicKey":1}',
         'interviewAnswerScores:{"userId":1,"sessionId":1,"turnIndex":1}',
@@ -57,6 +58,12 @@ describe("ensureAppIndexes", () => {
     expect(
       calls.some((c) => c.collection === "interviewAnswerScores" && c.options && "unique" in c.options)
     ).toBe(false);
+  });
+
+  it("AC-5.5 keeps the users email index non-unique", () => {
+    const index = APP_INDEXES.find((i) => i.collection === "users" && "email" in (i.keys as object));
+    expect(index).toBeDefined();
+    expect(index?.options ?? {}).not.toHaveProperty("unique");
   });
 
   it("creates unique reportCards indexes on slug and userId", async () => {

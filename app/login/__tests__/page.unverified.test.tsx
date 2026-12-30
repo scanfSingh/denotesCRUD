@@ -19,6 +19,9 @@ jest.mock("../../components/Navigation", () => ({ __esModule: true, default: () 
 
 import LoginPage from "../page";
 
+const CONFIRM_FIRST =
+  "Please confirm your email first. Open the link we emailed you and choose your password there.";
+
 function submit() {
   fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: "a@b.co" } });
   fireEvent.change(screen.getByLabelText(/Password/), { target: { value: "Password1" } });
@@ -27,13 +30,16 @@ function submit() {
 
 beforeEach(() => jest.clearAllMocks());
 
-it("AC-3.12 shows the verify message and resend button for email_not_verified", async () => {
+it("AC-2.11 shows the confirm message and resend button for email_not_verified", async () => {
   mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "email_not_verified" });
   mockResend.mockResolvedValue({ success: true, message: "GENERIC-MSG" });
   render(<LoginPage />);
   submit();
-  expect(await screen.findByText("Please verify your email first")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Resend verification email" }));
+  expect(await screen.findByText(CONFIRM_FIRST)).toBeInTheDocument();
+  expect(document.activeElement).toHaveTextContent(CONFIRM_FIRST);
+  expect(document.activeElement).toContainElement(screen.getByRole("button", { name: "Send a new link" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
   await waitFor(() => expect(mockResend).toHaveBeenCalledWith("a@b.co"));
   expect(await screen.findByText("GENERIC-MSG")).toBeInTheDocument();
 });
@@ -43,19 +49,19 @@ it("shows the generic error and no resend button for other failures", async () =
   render(<LoginPage />);
   submit();
   expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send a new link" })).toBeNull();
 });
 
 describe("resend from the sign-in error", () => {
   const ACCEPTED =
     "Request received. We send a new link only if this address is waiting to be confirmed. If nothing arrives in a few minutes, check spam or try again later.";
-  const resendButton = () => screen.getByRole("button", { name: "Resend verification email" });
+  const resendButton = () => screen.getByRole("button", { name: "Send a new link" });
 
   async function showOffer() {
     mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "email_not_verified" });
     render(<LoginPage />);
     submit();
-    await screen.findByText("Please verify your email first");
+    await screen.findByText(CONFIRM_FIRST);
   }
   const clickResend = () =>
     act(async () => {
@@ -71,6 +77,7 @@ describe("resend from the sign-in error", () => {
     await act(async () => finish({ success: true, message: ACCEPTED }));
     const box = screen.getByRole("status");
     expect(box).toHaveTextContent(ACCEPTED);
+    expect(document.activeElement).toContainElement(box);
     expect(box.className).not.toContain("animate-pulse");
     expect(screen.queryByRole("alert")).toBeNull();
   });
@@ -90,7 +97,7 @@ describe("resend from the sign-in error", () => {
     arrange();
     await showOffer();
     await clickResend();
-    expect(screen.getByRole("alert")).toHaveTextContent(text);
+    expect(document.activeElement).toHaveTextContent(text);
     expect(resendButton()).toBeEnabled();
   });
 
@@ -99,7 +106,7 @@ describe("resend from the sign-in error", () => {
     mockSignIn.mockResolvedValue({ error: "CredentialsSignin", code: "credentials" });
     submit();
     expect(await screen.findByText("Invalid email or password")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send a new link" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "create a new account" }));
     expect(screen.queryByRole("alert")).toBeNull();
   });

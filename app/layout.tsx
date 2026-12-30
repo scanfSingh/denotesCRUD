@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Instrument_Sans } from "next/font/google";
-import { Analytics } from "@vercel/analytics/react";
 import "@/styles/globals.css";
+import SiteAnalytics from "./components/SiteAnalytics";
 import Providers from "./providers";
 import { getAllFeatureFlags } from "./feature-flags-actions";
 import { getPublishedPrivacy } from "@/lib/privacy/settings";
@@ -112,7 +112,7 @@ export default async function RootLayout({
     <html lang="en" className={instrumentSans.variable}>
       <body className={instrumentSans.className}>
         <Providers flags={flags} privacyPublished={privacy !== null}>{children}</Providers>
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );

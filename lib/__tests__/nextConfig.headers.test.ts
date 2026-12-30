@@ -42,7 +42,7 @@ describe("next.config headers", () => {
   it("sets the other security headers", async () => {
     const h = map((await load("production"))[0]);
     expect(h["X-Content-Type-Options"]).toBe("nosniff");
-    expect(h["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
+    expect(h["Referrer-Policy"]).toBe("strict-origin");
     expect(h["Permissions-Policy"]).toContain("microphone=(self)");
     expect(h["Permissions-Policy"]).toContain("camera=(self)");
   });

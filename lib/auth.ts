@@ -7,10 +7,12 @@ import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
-import { findDeletingByEmail, isDeleting, isSessionUserActive } from "@/lib/account/marker";
+import { clientIp } from "@/lib/security/clientIp";
+import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
+import { findByAddress } from "@/lib/account/findByAddress";
+import { resolveGoogleAccount } from "@/lib/account/googleAccount";
+import { isDeleting, isSessionUserActive } from "@/lib/account/marker";
 import { resumeDeletionLater } from "@/lib/account/resume";
-import { deleteReportCardForUser } from "@/lib/reportCard/store";
-import { trackEvent } from "@/lib/analytics/events";
 
 // Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
 // Imports are lazy so a problem in the invite modules can never break module load of auth.
@@ -61,6 +63,16 @@ export class AccountDeletingError extends CredentialsSignin {
   code = "account_deleting";
 }
 
+/** Thrown before any account is looked up; the client reads `code`. */
+export class TooManyAttemptsError extends CredentialsSignin {
+  code = "too_many_attempts";
+}
+
+const MAX_ADDRESS_LENGTH = 1024;
+
+/** Hash of a random value, compared when there is no stored password, so every attempt does the same work. */
+const NO_PASSWORD_HASH = "$2b$10$CsDz9uOqPF15vi/IbGcu.OXQU5YiulWUcFJYHX2VBGBCfjUYVo/i2";
+
 export const authOptions = {
   providers: [
     GoogleProvider({
@@ -73,37 +85,22 @@ export const authOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          return null;
-        }
+      async authorize(credentials, request) {
+        const { email, password } = credentials ?? {};
+        if (typeof email !== "string" || typeof password !== "string") return null;
+        if (!email || !password || email.length > MAX_ADDRESS_LENGTH) return null;
 
         try {
+          const ip = clientIp(request?.headers);
+          if (!(await allowPasswordAttempt({ kind: "signin", address: email }, ip))) {
+            throw new TooManyAttemptsError();
+          }
+
           const mongoClient = await client.connect();
-          const db = mongoClient.db();
-          const usersCollection = db.collection("users");
+          const { user } = await findByAddress(mongoClient.db(), email);
 
-          const user = await usersCollection.findOne({
-            email: credentials.email,
-          });
-
-          if (!user) {
-            return null;
-          }
-
-          // Check if user signed up with OAuth (no password)
-          if (!user.password) {
-            return null;
-          }
-
-          const isPasswordValid = await bcrypt.compare(
-            credentials.password as string,
-            user.password as string
-          );
-
-          if (!isPasswordValid) {
-            return null;
-          }
+          const matches = await bcrypt.compare(password, user?.password || NO_PASSWORD_HASH);
+          if (!user?.password || !matches) return null;
 
           if (isDeleting(user)) {
             resumeDeletionLater(user._id);
@@ -114,6 +111,8 @@ export const authOptions = {
             throw new EmailNotVerifiedError();
           }
 
+          await passwordAccepted({ userId: user._id.toString(), address: user.email }, ip);
+
           return {
             id: user._id.toString(),
             email: user.email,
@@ -121,7 +120,7 @@ export const authOptions = {
             emailVerified: true,
           };
         } catch (error) {
-          if (error instanceof EmailNotVerifiedError || error instanceof AccountDeletingError) throw error;
+          if (error instanceof CredentialsSignin) throw error;
           logError("lib/auth/authorize", error, { operation: "credentials-authorize" });
           return null;
         }
@@ -138,76 +137,21 @@ export const authOptions = {
     async signIn({ user, account }: any) {
       // For OAuth providers, create or update user in database
       if (account?.provider === "google") {
+        if (!user.email) return false;
         try {
           const mongoClient = await client.connect();
           const db = mongoClient.db();
-          const usersCollection = db.collection("users");
-
-          const existingUser = await usersCollection.findOne({
+          const result = await resolveGoogleAccount(db, {
             email: user.email,
+            name: user.name,
+            image: user.image,
+            providerAccountId: account.providerAccountId,
           });
-
-          const deleting = existingUser ? isDeleting(existingUser) && existingUser : await findDeletingByEmail(db, user.email);
-          if (deleting) {
-            resumeDeletionLater(deleting._id);
+          if (result.status === "deleting") {
+            resumeDeletionLater(result.userId);
             return "/login?error=account-deleting";
           }
-
-          const insertGoogleUser = async () => {
-            const result = await usersCollection.insertOne({
-              email: user.email,
-              name: user.name || user.email,
-              image: user.image,
-              provider: "google",
-              providerId: account.providerAccountId,
-              emailVerified: true,
-              emailVerifiedAt: new Date(),
-              createdAt: new Date(),
-            });
-            user.id = result.insertedId.toString();
-            void trackEvent(user.id, "signup");
-          };
-
-          if (!existingUser) {
-            // Create new user for Google OAuth
-            await insertGoogleUser();
-          } else if (existingUser.password && existingUser.emailVerified !== true) {
-            // Unverified password account: the email owner was never proven, so it may be a squatter.
-            // Replace it (new _id, no password/isAdmin) instead of merging; see specs/changes/account-security.
-            await usersCollection.deleteOne({ _id: existingUser._id });
-            await db.collection("passwordResets").deleteMany({ userId: existingUser._id });
-            try {
-              await deleteReportCardForUser(existingUser._id);
-            } catch (cleanupError) {
-              logError("lib/auth/signIn", cleanupError, { operation: "reportCard-cleanup" });
-            }
-            await insertGoogleUser();
-          } else {
-            // Update existing user with Google info if needed
-            const updateFields: Record<string, any> = {
-              updatedAt: new Date(),
-            };
-            
-            if (!existingUser.provider) {
-              updateFields.provider = "google";
-              updateFields.providerId = account.providerAccountId;
-              updateFields.image = user.image;
-            }
-            
-            // Mark as verified if not already (Google verifies emails)
-            if (!existingUser.emailVerified) {
-              updateFields.emailVerified = true;
-              updateFields.emailVerifiedAt = new Date();
-            }
-            
-            if (Object.keys(updateFields).length > 1) {
-              await usersCollection.updateOne(
-                { _id: existingUser._id },
-                { $set: updateFields }
-              );
-            }
-            user.id = existingUser._id.toString();
-          }
+          user.id = result.userId;
         } catch (error) {
           logError("lib/auth/signIn", error, { operation: "google-signin" });
           return false;

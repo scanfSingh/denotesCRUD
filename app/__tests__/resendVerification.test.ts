@@ -1,4 +1,5 @@
 /** @jest-environment node */
+jest.mock("mongodb", () => require("@/lib/invites/__testutils__/mongodbMock"));
 const mockAfter = jest.fn();
 jest.mock("next/server", () => ({ after: (...a: unknown[]) => mockAfter(...a) }));
 const mockLogError = jest.fn();
@@ -22,25 +23,32 @@ jest.mock("@/lib/security/authRateLimit", () => ({
   consumeAuthLimit: (...a: unknown[]) => mockConsume(...a),
   hashKey: (v: string) => `h(${v.toLowerCase()})`,
 }));
-const mockFindOne = jest.fn();
-const mockUpdateOne = jest.fn();
+let fake: ReturnType<typeof createFakeDb>;
 const mockConnect = jest.fn();
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
   default: {
     connect: (...a: unknown[]) => {
       mockConnect(...a);
-      return Promise.resolve({ db: () => ({ collection: () => ({ findOne: mockFindOne, updateOne: mockUpdateOne }) }) });
+      return Promise.resolve({ db: () => fake.db });
     },
   },
 }));
 
+import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
+import { sha256Hex } from "@/lib/security/addressKey";
 import { resendVerificationEmail } from "../actions";
 
 const GENERIC =
   "Request received. We send a new link only if this address is waiting to be confirmed. If nothing arrives in a few minutes, check spam or try again later.";
 const ACCEPTED = { success: true, message: GENERIC };
 const FAILED = { success: false, error: "Something went wrong. Please try again." };
+
+const WAITING = { _id: "1", email: "a@b.co", name: "N", emailVerified: false };
+const seed = (...users: Record<string, unknown>[]) => {
+  fake = createFakeDb({ users });
+};
+const writes = () => fake.ops.filter((op) => !op.method.startsWith("find"));
 
 /** Runs the work scheduled for after the reply. */
 async function runScheduled() {
@@ -52,34 +60,33 @@ async function runScheduled() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockAfter.mockReset();
-  mockFindOne.mockReset();
-  mockUpdateOne.mockReset();
+  seed();
   mockConsume.mockReset().mockResolvedValue({ allowed: true, count: 1 });
   mockSendVerification.mockResolvedValue(true);
 });
 
 describe.each([
   ["unknown", null],
-  ["confirmed", { _id: "1", emailVerified: true }],
-  ["unconfirmed", { _id: "1", name: "N", emailVerified: false }],
+  ["confirmed", { ...WAITING, emailVerified: true }],
+  ["unconfirmed", WAITING],
 ])("%s address", (_n, user) => {
   it("AC-3.9 gets the accepted reply before the scheduled work runs", async () => {
-    mockFindOne.mockResolvedValue(user);
+    seed(...(user ? [user] : []));
     expect(await resendVerificationEmail("a@b.co")).toEqual(ACCEPTED);
     expect(mockAfter).toHaveBeenCalledTimes(1);
     expect(mockConnect).not.toHaveBeenCalled();
     expect(mockSendVerification).not.toHaveBeenCalled();
     await runScheduled();
-    expect(mockFindOne).toHaveBeenCalledWith({ email: "a@b.co" });
+    expect(fake.ops.filter((op) => op.method.startsWith("find"))).toHaveLength(1);
   });
 });
 
 it.each([
-  ["lookup", () => mockFindOne.mockRejectedValue(new Error("x"))],
-  ["save", () => mockUpdateOne.mockRejectedValue(new Error("x"))],
+  ["lookup", () => { fake.state.failOn = (op) => op.method === "find"; }],
+  ["save", () => { fake.state.failOn = (op) => op.method === "updateOne"; }],
   ["send", () => mockSendVerification.mockRejectedValue(new Error("x"))],
 ])("AC-3.9 gives the accepted reply and logs once when the %s fails", async (_n, breakIt) => {
-  mockFindOne.mockResolvedValue({ _id: "1", name: "N" });
+  seed(WAITING);
   breakIt();
   expect(await resendVerificationEmail("a@b.co")).toEqual(ACCEPTED);
   await expect(runScheduled()).resolves.toBeUndefined();
@@ -88,8 +95,8 @@ it.each([
 });
 
 it("AC-3.9 does not send when the new link was not saved", async () => {
-  mockFindOne.mockResolvedValue({ _id: "1", name: "N" });
-  mockUpdateOne.mockRejectedValue(new Error("x"));
+  seed(WAITING);
+  fake.state.failOn = (op) => op.method === "updateOne";
   await resendVerificationEmail("a@b.co");
   await runScheduled();
   expect(mockSendVerification).not.toHaveBeenCalled();
@@ -104,24 +111,35 @@ it.each([
   expect(mockConnect).not.toHaveBeenCalled();
 });
 
-it("rotates the token and sends only for unverified users", async () => {
-  mockFindOne.mockResolvedValueOnce(null).mockResolvedValueOnce({ _id: "1", emailVerified: true });
-  await resendVerificationEmail("a@b.co");
+it.each([
+  ["unknown", []],
+  ["confirmed", [{ ...WAITING, emailVerified: true }]],
+  ["being deleted", [{ ...WAITING, deletingAt: new Date(0) }]],
+  ["one of two spellings that match neither", [{ ...WAITING, email: "A@b.co" }, { ...WAITING, _id: "2", email: "a@B.co" }]],
+])("writes and sends nothing for an address that is %s", async (_n, users) => {
+  seed(...users);
   await resendVerificationEmail("a@b.co");
   await runScheduled();
-  expect(mockFindOne).toHaveBeenCalledTimes(2);
-  expect(mockUpdateOne).not.toHaveBeenCalled();
+  expect(writes()).toEqual([]);
   expect(mockSendVerification).not.toHaveBeenCalled();
+});
 
-  mockFindOne.mockResolvedValueOnce({ _id: "1", name: "N" });
+it("AC-2.6 AC-2.10 replaces the link, stores its hash and sends it to the stored address", async () => {
+  seed({ ...WAITING, email: "A@b.co", verificationToken: "earlier", verificationTokenHash: "earlier" });
   await resendVerificationEmail("a@b.co");
   await runScheduled();
-  expect(mockUpdateOne).toHaveBeenCalledTimes(1);
-  expect(mockSendVerification).toHaveBeenCalledWith("a@b.co", "N", expect.stringMatching(/^[0-9a-f]{64}$/));
+  expect(mockSendVerification.mock.calls).toEqual([["A@b.co", "N", expect.stringMatching(/^[0-9a-f]{64}$/)]]);
+  expect(fake.data.users).toEqual([
+    {
+      ...WAITING,
+      email: "A@b.co",
+      verificationTokenHash: sha256Hex(mockSendVerification.mock.calls[0][2]),
+      verificationTokenExpiry: expect.any(Date),
+    },
+  ]);
 });
 
 it("checks the IP then the email limit with hashed keys", async () => {
-  mockFindOne.mockResolvedValue(null);
   await resendVerificationEmail("A@b.co");
   expect(mockConsume.mock.calls[0]).toEqual(["resend:ip:h(1.2.3.4)", 10, 3600000]);
   expect(mockConsume.mock.calls[1]).toEqual(["resend:email:h(a@b.co)", 3, 3600000]);
@@ -142,10 +160,9 @@ it("rejects invalid email before any limiter or db work", async () => {
 });
 
 it("uses the shared address parser", async () => {
-  mockFindOne.mockResolvedValue({ _id: "1", name: "N" });
+  seed({ ...WAITING, email: "Ada+Notes@Example.com" });
   await resendVerificationEmail("  Ada+Notes@Example.com ");
   await runScheduled();
-  expect(mockFindOne).toHaveBeenCalledWith({ email: "Ada+Notes@Example.com" });
   expect(mockSendVerification).toHaveBeenCalledWith("Ada+Notes@Example.com", "N", expect.any(String));
 
   jest.clearAllMocks();

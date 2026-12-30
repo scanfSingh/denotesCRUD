@@ -4,13 +4,17 @@ import client from "@/lib/mongodb";
 
 const COLLECTION = "auth_rate_limits";
 
-interface AuthRateLimitDoc {
-  _id?: ObjectId;
-  /** Hashed counter key; never contains a raw email or IP. */
+export interface AuthStoreDoc {
+  /** Equal to `key` in documents written by `countAttempt`, `passwordAttempts.ts` and `createAccount.ts`. */
+  _id: ObjectId | string;
+  /** Hashed key; never contains a raw email or IP. */
   key: string;
-  count: number;
-  windowStart: Date;
   expiresAt: Date;
+  /** Counters only. */
+  count?: number;
+  windowStart?: Date;
+  /** Account reservations only (`lib/account/createAccount.ts`). */
+  userId?: ObjectId;
 }
 
 export interface AuthLimitResult {
@@ -23,9 +27,9 @@ export function hashKey(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
 }
 
-async function getCollection(): Promise<Collection<AuthRateLimitDoc>> {
+async function getCollection(): Promise<Collection<AuthStoreDoc>> {
   const mongoClient = await client.connect();
-  return mongoClient.db().collection<AuthRateLimitDoc>(COLLECTION);
+  return mongoClient.db().collection<AuthStoreDoc>(COLLECTION);
 }
 
 let indexesPromise: Promise<void> | null = null;
@@ -44,6 +48,12 @@ function ensureIndexes(): Promise<void> {
   return indexesPromise;
 }
 
+/** The shared store. Requests the indexes without waiting: documents keyed by `_id` do not depend on them. */
+export async function getAuthStore(): Promise<Collection<AuthStoreDoc>> {
+  void ensureIndexes().catch(() => {});
+  return getCollection();
+}
+
 /** Test helper: forget the memoized index promise. */
 export function resetAuthRateLimitForTests(): void {
   indexesPromise = null;
@@ -51,6 +61,40 @@ export function resetAuthRateLimitForTests(): void {
 
 function isDuplicateKey(error: unknown): boolean {
   return typeof error === "object" && error !== null && (error as { code?: unknown }).code === 11000;
+}
+
+/** Adds one use to the counter found by `filter` and returns the new count. Throws on any store error. */
+async function increment(
+  collection: Collection<AuthStoreDoc>,
+  filter: { key: string } | { _id: string },
+  windowMs: number,
+  onInsert: { key?: string } = {}
+): Promise<number> {
+  const now = new Date();
+  const window = { windowStart: now, expiresAt: new Date(now.getTime() + windowMs) };
+
+  // Expired window: reset the counter in one atomic update.
+  await collection.updateOne(
+    { ...filter, windowStart: { $lte: new Date(now.getTime() - windowMs) } },
+    { $set: { count: 0, ...window } }
+  );
+
+  const run = () =>
+    collection.findOneAndUpdate(
+      filter,
+      { $inc: { count: 1 }, $setOnInsert: { ...onInsert, ...window } },
+      { upsert: true, returnDocument: "after" }
+    );
+
+  let doc;
+  try {
+    doc = await run();
+  } catch (error) {
+    if (!isDuplicateKey(error)) throw error;
+    doc = await run();
+  }
+  if (!doc || typeof doc.count !== "number") throw new Error("The rate limit store returned no counter");
+  return doc.count;
 }
 
 /**
@@ -61,36 +105,14 @@ function isDuplicateKey(error: unknown): boolean {
 export async function consumeAuthLimit(key: string, limit: number, windowMs: number): Promise<AuthLimitResult> {
   try {
     await ensureIndexes();
-    const collection = await getCollection();
-    const now = new Date();
-    const windowStartCutoff = new Date(now.getTime() - windowMs);
-
-    // Expired window: reset the counter in one atomic update.
-    await collection.updateOne(
-      { key, windowStart: { $lte: windowStartCutoff } },
-      { $set: { count: 0, windowStart: now, expiresAt: new Date(now.getTime() + windowMs) } }
-    );
-
-    const run = () =>
-      collection.findOneAndUpdate(
-        { key },
-        {
-          $inc: { count: 1 },
-          $setOnInsert: { windowStart: now, expiresAt: new Date(now.getTime() + windowMs) },
-        },
-        { upsert: true, returnDocument: "after" }
-      );
-
-    let doc;
-    try {
-      doc = await run();
-    } catch (error) {
-      if (!isDuplicateKey(error)) throw error;
-      doc = await run();
-    }
-    if (!doc || typeof doc.count !== "number") return { allowed: false, count: 0 };
-    return { allowed: doc.count <= limit, count: doc.count };
+    const count = await increment(await getCollection(), { key }, windowMs);
+    return { allowed: count <= limit, count };
   } catch {
     return { allowed: false, count: 0 };
   }
+}
+
+/** Counts one use. True within the limit. Throws when the store cannot be used. */
+export async function countAttempt(key: string, limit: number, windowMs: number): Promise<boolean> {
+  return (await increment(await getAuthStore(), { _id: key }, windowMs, { key })) <= limit;
 }

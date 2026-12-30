@@ -14,6 +14,7 @@
     "topics:duplicate-shares": "node scripts/report-duplicate-shares.js",
     "topics:merge-share-records": "node scripts/merge-duplicate-share-records.js",
     "friends:self": "node scripts/report-self-friendships.js",
+    "users:duplicate-emails": "node scripts/report-duplicate-emails.js",
     "cv:kept-topics": "node scripts/report-cv-kept-topics.js",
     "notes:oversize": "node scripts/report-oversize-notes.js",
     "generate:brand": "node scripts/generate-brand-assets.js",

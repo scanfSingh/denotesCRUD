@@ -14,6 +14,8 @@ interface IndexDef {
 export const APP_INDEXES: IndexDef[] = [
   // Only accounts that are being deleted have the field.
   { collection: "users", keys: { deletingAt: 1 }, options: { sparse: true } },
+  // Not unique: stored addresses may repeat.
+  { collection: "users", keys: { email: 1 } },
   { collection: "interviewAnswerScores", keys: { userId: 1, createdAt: -1 } },
   { collection: "interviewAnswerScores", keys: { userId: 1, topicKey: 1 } },
   // Non-unique: saveAnswerScores upserts on these fields, but without a prior unique

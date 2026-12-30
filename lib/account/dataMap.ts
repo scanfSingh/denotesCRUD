@@ -155,7 +155,7 @@ export const DATA_STEPS: DataStep[] = [
 
 /** Collections that deletion leaves alone, with the reason. */
 export const KEPT: Record<string, string> = {
-  auth_rate_limits: "counters under one-way codes that expire within about an hour",
+  auth_rate_limits: "records under one-way codes: counters expire within about an hour, known sources after 30 days",
   ai_spend: "totals per provider and month, nothing about a user",
   settings: "site settings; who saved them is not stored",
 };

@@ -38,7 +38,7 @@ it("creates a verified Google user when none exists", async () => {
   expect(user.id).toBe(fake.data.users[0]._id.toString());
 });
 
-it("keeps linking for a verified password user (same _id, no replace)", async () => {
+it("keeps linking for a verified password user (same _id)", async () => {
   const _id = new ObjectId();
   fake = createFakeDb({ users: [{ _id, email: EMAIL, password: "h", emailVerified: true }] });
   const { user } = await run();
@@ -47,7 +47,7 @@ it("keeps linking for a verified password user (same _id, no replace)", async ()
   expect(methods("insertOne")).toHaveLength(0);
 });
 
-it("keeps linking for a Google-only existing user", async () => {
+it("keeps the _id of a waiting account without a password", async () => {
   const _id = new ObjectId();
   fake = createFakeDb({ users: [{ _id, email: EMAIL, emailVerified: false }] });
   const { user } = await run();
@@ -55,15 +55,15 @@ it("keeps linking for a Google-only existing user", async () => {
   expect(methods("deleteOne")).toHaveLength(0);
 });
 
-it("replaces an unverified password account with a clean verified Google user", async () => {
+it("AC-2.9 replaces a waiting account that has a password with a new confirmed Google user", async () => {
   const _id = new ObjectId();
   fake = createFakeDb({
-    users: [{ _id, email: EMAIL, password: "squatter", emailVerified: false, isAdmin: true, inviteHash: "x" }],
+    users: [{ _id, email: EMAIL, password: "h", emailVerified: false, isAdmin: true, inviteHash: "x" }],
     passwordResets: [{ userId: _id, token: "t" }, { userId: new ObjectId(), token: "other" }],
   });
   const { ok, user } = await run();
   expect(ok).toBe(true);
-  expect(methods("deleteOne").map((o) => o.collection)).toEqual(["users"]);
+  expect(methods("deleteOne").filter((o) => o.collection !== "auth_rate_limits").map((o) => o.collection)).toEqual(["users"]);
   expect(methods("deleteMany")[0].filter).toEqual({ userId: _id });
   expect(fake.data.passwordResets).toHaveLength(1);
   expect(fake.data.users).toHaveLength(1);
@@ -73,4 +73,11 @@ it("replaces an unverified password account with a clean verified Google user", 
   expect(created.password).toBeUndefined();
   expect(created.isAdmin).toBeUndefined();
   expect(user.id).toBe(created._id.toString());
+});
+
+it("gives no session when Google sends no address", async () => {
+  fake = createFakeDb({ users: [] });
+  const result = await (authOptions.callbacks.signIn as any)({ user: { name: "G" }, account: { provider: "google", providerAccountId: "p" } });
+  expect(result).toBe(false);
+  expect(fake.data.users).toEqual([]);
 });

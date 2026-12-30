@@ -28,7 +28,7 @@ it("shows the message for ?error=account-deleting", () => {
   params = new URLSearchParams("error=account-deleting");
   render(<LoginPage />);
   expect(screen.getByRole("alert")).toHaveTextContent(MESSAGE);
-  expect(screen.queryByRole("button", { name: /Resend/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send a new link" })).toBeNull();
 });
 
 it("shows the message for the password sign-in code", async () => {
