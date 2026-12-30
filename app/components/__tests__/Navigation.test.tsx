@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { getWhatsNew } from "@/app/announcements-actions";
 import { isCurrentUserAdmin } from "@/app/actions";
 import Navigation from "@/app/components/Navigation";
@@ -176,6 +176,27 @@ describe("Navigation", () => {
       await waitFor(() => expect(isCurrentUserAdmin).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole("link", { name: /admin/i })).toBeNull();
     });
+  });
+});
+
+describe("widths", () => {
+  it("switches from the menu to the links at lg, and the menu scrolls to its last entry", async () => {
+    (isCurrentUserAdmin as jest.Mock).mockResolvedValue(true);
+    const { container } = render(<Navigation />);
+    const bar = container.querySelector("nav")!;
+    const links = within(bar).getByRole("link", { name: "Topics" }).parentElement!;
+    expect(links).toHaveClass("hidden", "lg:flex");
+    const toggle = screen.getByRole("button", { name: "Toggle menu" });
+    expect(toggle.parentElement).toHaveClass("lg:hidden");
+    fireEvent.click(toggle);
+    const admin = await screen.findByRole("link", { name: /admin/i });
+    const menu = admin.closest(".absolute") as HTMLElement;
+    expect(menu).toHaveClass("lg:hidden", "max-h-[calc(100dvh-4rem)]", "overflow-y-auto");
+    [links, toggle.parentElement!, menu].forEach((el) => expect(el.className).not.toContain("md:"));
+    const hrefs = within(menu).getAllByRole("link").map((l) => l.getAttribute("href"));
+    within(links).getAllByRole("link").forEach((l) => expect(hrefs).toContain(l.getAttribute("href")));
+    expect(hrefs).toEqual(expect.arrayContaining(["/profile", "/friends", "/admin"]));
+    expect(within(menu).getByRole("button", { name: /logout/i })).toBeInTheDocument();
   });
 });
 

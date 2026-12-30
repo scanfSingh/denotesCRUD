@@ -149,7 +149,7 @@ export default function Navigation() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden lg:flex items-center gap-1">
             {navLinks.map((link) => {
               const active = isActive(link.href);
               return (
@@ -315,7 +315,7 @@ export default function Navigation() {
           </div>
 
           {/* Mobile Menu Button & Theme Toggle */}
-          <div className="md:hidden flex items-center gap-2">
+          <div className="lg:hidden flex items-center gap-2">
             {showWhatsNew && <WhatsNew />}
             {showDarkMode && <ThemeToggle />}
             <button
@@ -342,7 +342,7 @@ export default function Navigation() {
       {mobileMenuOpen && (
         <div
           ref={menuRef}
-          className="md:hidden absolute top-16 left-0 right-0 bg-white dark:bg-gray-900 mono:bg-white border-b border-gray-200 dark:border-gray-800 mono:border-black shadow-xl z-40"
+          className="lg:hidden absolute top-16 left-0 right-0 max-h-[calc(100dvh-4rem)] overflow-y-auto bg-white dark:bg-gray-900 mono:bg-white border-b border-gray-200 dark:border-gray-800 mono:border-black shadow-xl z-40"
         >
           <div className="px-4 py-3 space-y-1">
             {/* User info card for mobile */}

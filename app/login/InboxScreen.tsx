@@ -39,6 +39,8 @@ export function Busy({ children }: { children: ReactNode }) {
 export function useResend() {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  // Stays true: a later refusal does not undo an accepted request.
+  const [accepted, setAccepted] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   // The button loses focus while it is disabled; give it back unless the user has moved on.
@@ -51,6 +53,7 @@ export function useResend() {
     setResult(null);
     try {
       const reply = await resendVerificationEmail(email);
+      if (reply.success) setAccepted(true);
       setResult(
         reply.success ? { tone: "success", text: reply.message } : { tone: "error", text: reply.error || TRY_AGAIN }
       );
@@ -61,7 +64,7 @@ export function useResend() {
     }
   };
 
-  return { sending, result, buttonRef, resend };
+  return { sending, result, accepted, buttonRef, resend };
 }
 
 /** Green or red message box; `children` go under the text. */
@@ -119,7 +122,8 @@ interface InboxScreenProps {
 
 /** Shown after every accepted sign-up. It is the same for every address. */
 export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onSignIn }: InboxScreenProps) {
-  const { sending, result, buttonRef, resend } = useResend();
+  const { sending, result, accepted, buttonRef, resend } = useResend();
+  const inboxView = emailSent || accepted;
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => headingRef.current?.focus(), []);
@@ -133,11 +137,15 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
         tabIndex={-1}
         className="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white focus:outline-none"
       >
-        {emailSent ? "Check your inbox" : "We couldn't send your email"}
+        {inboxView ? "Check your inbox" : "We couldn't send your email"}
       </h1>
 
       {emailSent ? (
         <p className={`text-center ${BODY}`}>We sent an email to {address}. Open the link in it, then choose your password.</p>
+      ) : accepted ? (
+        <p className={`text-center ${BODY}`}>
+          Look for an email to {address}. If it arrives, open the link in it, then choose your password.
+        </p>
       ) : (
         <MessageBox
           tone="error"
@@ -150,7 +158,7 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
         />
       )}
       <p className={`text-center ${BODY}`}>
-        {emailSent
+        {inboxView
           ? "It can take a few minutes. If you can't see it, check your spam folder."
           : "When an email arrives, open the link in it, then choose your password. Check your spam folder too."}
       </p>
@@ -161,7 +169,7 @@ export default function InboxScreen({ email, emailSent, onUseDifferentEmail, onS
           type="button"
           onClick={() => resend(email)}
           disabled={sending}
-          className={emailSent ? OUTLINE_BUTTON : PRIMARY_BUTTON}
+          className={inboxView ? OUTLINE_BUTTON : PRIMARY_BUTTON}
         >
           {sending ? <Busy>Sending...</Busy> : "Resend email"}
         </button>

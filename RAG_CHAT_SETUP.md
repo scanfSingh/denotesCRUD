@@ -186,6 +186,7 @@ feature on) but isn't required day to day.
 - Chat history is stored in the `rag_chat_sessions` MongoDB collection,
   scoped per user + session ID, and trimmed to the last
   `RAG_MAX_HISTORY_TURNS` turns.
+- A chat message can have up to 2,000 characters and a session ID up to 100 (`lib/rag/limits.ts`).
 
 ## Extending this
 

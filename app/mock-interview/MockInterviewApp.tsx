@@ -92,6 +92,9 @@ const DURATION_DESCRIPTIONS = {
   90: "Extended deep-dive session",
 } as const;
 
+/** Events after which the page no longer scrolls by itself. */
+const USER_INPUT = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
+
 function formatCountdown(totalSeconds: number): string {
   const clamped = Math.max(0, totalSeconds);
   const mins = Math.floor(clamped / 60);
@@ -237,6 +240,8 @@ export default function MockInterviewApp() {
   // own startedAt + durationMinutes so the countdown matches what the
   // backend actually enforces, not just a client-side guess.
   const [deadline, setDeadline] = useState<number | null>(null);
+  // Changes at once, so a timer tick that comes before the next render can see it is out of date.
+  const deadlineRef = useRef<number | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const autoEndedRef = useRef(false);
   // Always points at the latest function so the timer effect never calls a stale closure.
@@ -421,6 +426,7 @@ export default function MockInterviewApp() {
     if (phase !== "interview" || deadline === null) return;
 
     const tick = () => {
+      if (deadlineRef.current !== deadline) return;
       const secondsLeft = Math.round((deadline - Date.now()) / 1000);
       setRemainingSeconds(secondsLeft);
       if (secondsLeft <= 0 && !autoEndedRef.current) {
@@ -447,7 +453,22 @@ export default function MockInterviewApp() {
   useEffect(() => {
     if (!justOpenedRef.current) return;
     justOpenedRef.current = false;
-    cardRef.current?.scrollIntoView({ block: "start" });
+    const card = cardRef.current;
+    if (!card) return;
+    card.scrollIntoView({ block: "start" });
+    // The answer box is at the end of the card. Keep it on screen until the user does something.
+    const showEnd = () => {
+      if (card.getBoundingClientRect().bottom > window.innerHeight) card.scrollIntoView({ block: "end" });
+    };
+    showEnd();
+    const observer = new ResizeObserver(showEnd);
+    observer.observe(card);
+    const stop = () => {
+      observer.disconnect();
+      USER_INPUT.forEach((type) => window.removeEventListener(type, stop));
+    };
+    USER_INPUT.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    return stop;
   }, [phase, sessionId]);
 
   // Level 1 video interview (camera self-view + spoken questions). Hooks
@@ -558,7 +579,7 @@ export default function MockInterviewApp() {
       );
       setCurrentLevel((data.level as InterviewLevel) ?? difficulty);
       clearLiveState();
-      setDeadline(new Date(data.startedAt).getTime() + data.durationMinutes * 60_000);
+      changeDeadline(new Date(data.startedAt).getTime() + data.durationMinutes * 60_000);
       if (data.resumeFileName) {
         setStoredResume({ fileName: data.resumeFileName, updatedAt: new Date().toISOString() });
       }
@@ -609,7 +630,7 @@ export default function MockInterviewApp() {
     setSessionId(id);
     showSavedTurns(result.turns);
     setSession({ round: DEFAULT_ROUND, mode: DEFAULT_MODE, adaptive: false });
-    setDeadline(repliedAt + result.remainingMs);
+    changeDeadline(repliedAt + result.remainingMs);
     setContinued(true);
     justOpenedRef.current = true;
     setPhase("interview");
@@ -916,7 +937,13 @@ export default function MockInterviewApp() {
     setSlotText(null);
   }
 
+  function changeDeadline(ms: number | null) {
+    deadlineRef.current = ms;
+    setDeadline(ms);
+  }
+
   function clearLiveState() {
+    changeDeadline(null);
     clearLiveTexts();
     setTimeUp(false);
     setContinued(false);
@@ -941,7 +968,6 @@ export default function MockInterviewApp() {
     setPastError(null);
     setResumeFile(null);
     setShowResumeInput(false);
-    setDeadline(null);
     void refreshPast();
   }
 
@@ -1239,6 +1265,7 @@ export default function MockInterviewApp() {
           {phase === "interview" && (
             <div
               ref={cardRef}
+              data-live-interview=""
               className="scroll-mt-20 rounded-2xl border border-purple-500/20 bg-gradient-to-br from-purple-500/[0.08] via-white/[0.03] to-transparent overflow-hidden"
             >
               <div className="flex items-center justify-between px-5 py-4 bg-gradient-to-r from-purple-600 to-indigo-600">

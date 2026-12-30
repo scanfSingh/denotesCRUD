@@ -1,5 +1,6 @@
 /** Texts about AI features that are off, unavailable or given too much input. Pure, safe in client code. */
 import { MAX_PROCESS_CHARS } from "@/lib/audio/limits";
+import { MAX_CHAT_MESSAGE_CHARS } from "@/lib/rag/limits";
 
 export const FEATURE_OFF = {
   "interview.enabled": "Mock interviews are switched off right now.",
@@ -14,6 +15,10 @@ export const TRANSCRIPT_TOO_LONG = `This text is too long to process. The limit 
 /** Audio Notes page, once such a transcript is saved. */
 export const TRANSCRIPT_SAVED_WITHOUT_AI =
   "This recording is too long for AI notes, so we saved the full transcript as a basic note.";
+
+/** Notes chat: on the page before sending, and the 413 reply of /api/rag/chat. */
+export const chatMessageTooLong = (length: number) =>
+  `Your message is too long: ${length.toLocaleString("en-US")} characters. The limit is ${MAX_CHAT_MESSAGE_CHARS.toLocaleString("en-US")}. Shorten it and send it again. Your text is still in the box.`;
 
 const TRY_LATER = "Please try again in a few minutes.";
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { clearSession } from "@/lib/rag/history";
+import { isChatSessionId, MAX_CHAT_SESSION_ID_CHARS } from "@/lib/rag/limits";
 import { logError } from "@/lib/logger";
 
 export const runtime = "nodejs";
@@ -20,9 +21,12 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const sessionId: string = body?.sessionId;
-    if (!sessionId) {
-      return NextResponse.json({ error: "'sessionId' is required" }, { status: 400 });
+    const sessionId: unknown = body?.sessionId;
+    if (!isChatSessionId(sessionId)) {
+      return NextResponse.json(
+        { error: `'sessionId' must be a string of 1 to ${MAX_CHAT_SESSION_ID_CHARS} characters` },
+        { status: 400 }
+      );
     }
 
     await clearSession(userId, sessionId);

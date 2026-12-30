@@ -125,3 +125,51 @@ describe("resend", () => {
     expect(screen.getByRole("link", { name: "reset it" })).toHaveFocus();
   });
 });
+
+describe("resend after the first email was not sent", () => {
+  it("accepted: replaces the red box and its heading, without saying that an email was sent", async () => {
+    mockResend.mockResolvedValue({ success: true, message: ACCEPTED });
+    const { container } = show(false);
+    await clickResend();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Check your inbox");
+    expect(container).toHaveTextContent(
+      `Look for an email to ${ADDRESS}. If it arrives, open the link in it, then choose your password.`
+    );
+    expect(container).toHaveTextContent("It can take a few minutes. If you can't see it, check your spam folder.");
+    expect(screen.getByRole("status")).toHaveTextContent(ACCEPTED);
+    expect(container).not.toHaveTextContent(/couldn't send|we sent|delivered/i);
+  });
+
+  it("refused: keeps the red box", async () => {
+    mockResend.mockResolvedValue({ success: false, error: LIMITED });
+    const { container } = show(false);
+    await clickResend();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("We couldn't send your email");
+    expect(container).toHaveTextContent(`We couldn't send an email to ${ADDRESS} just now.`);
+    expect(screen.getByRole("status")).toHaveTextContent(LIMITED);
+  });
+
+  it("accepted, then refused: shows only the new error", async () => {
+    mockResend.mockResolvedValueOnce({ success: true, message: ACCEPTED });
+    const { container } = show(false);
+    await clickResend();
+    mockResend.mockResolvedValueOnce({ success: false, error: LIMITED });
+    await clickResend();
+    expect(screen.getByRole("status")).toHaveTextContent(LIMITED);
+    expect(container).not.toHaveTextContent(/couldn't send|Request received/i);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Check your inbox");
+  });
+
+  it("accepted: focus returns to the same button", async () => {
+    let finish!: (v: unknown) => void;
+    mockResend.mockReturnValue(new Promise((r) => (finish = r)));
+    show(false);
+    const before = resendButton();
+    await clickResend();
+    (document.activeElement as HTMLElement).blur();
+    await act(async () => finish({ success: true, message: ACCEPTED }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Check your inbox");
+    expect(resendButton()).toBe(before);
+    expect(before).toHaveFocus();
+  });
+});

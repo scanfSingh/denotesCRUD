@@ -1,4 +1,4 @@
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import RagChatWidget, { OPEN_RAG_CHAT_EVENT } from "../RagChatWidget";
 
 let mockPath = "/";
@@ -124,4 +124,35 @@ it("keeps the question box focusable while waiting for an answer", () => {
   const box = screen.getByPlaceholderText("Ask a question...");
   expect(box).toHaveAttribute("readonly");
   expect(box).toBeEnabled();
+});
+
+it("marks the widget only while the panel is closed, and keeps it fixed", () => {
+  const { container } = render(<RagChatWidget />);
+  const widget = container.firstElementChild;
+  expect(widget).toHaveAttribute("data-rag-chat-closed");
+  expect(widget).toHaveClass("fixed", "bottom-6", "right-6");
+  act(() => void window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT)));
+  expect(widget).not.toHaveAttribute("data-rag-chat-closed");
+  expect(widget).toHaveClass("fixed", "bottom-6", "right-6");
+  fireEvent.click(screen.getByTitle("Close"));
+  expect(widget).toHaveAttribute("data-rag-chat-closed");
+});
+
+it("scrolls to a new error, and does not cut text in the box", () => {
+  const { rerender } = render(<RagChatWidget />);
+  act(() => void window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT)));
+  expect(screen.getByPlaceholderText("Ask a question...")).not.toHaveAttribute("maxlength");
+  (Element.prototype.scrollTo as jest.Mock).mockClear();
+  mockError = "Your message is too long";
+  rerender(<RagChatWidget />);
+  expect(Element.prototype.scrollTo).toHaveBeenCalledTimes(1);
+});
+
+it("scrolls to the message again when the same text is sent again", () => {
+  mockError = "Your message is too long";
+  render(<RagChatWidget />);
+  act(() => void window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT)));
+  (Element.prototype.scrollTo as jest.Mock).mockClear();
+  fireEvent.submit(screen.getByPlaceholderText("Ask a question...").closest("form")!);
+  expect(Element.prototype.scrollTo).toHaveBeenCalledTimes(1);
 });
