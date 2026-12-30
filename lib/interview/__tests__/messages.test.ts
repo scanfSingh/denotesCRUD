@@ -1,5 +1,9 @@
 import {
+  ANSWER_COUNTER_FROM,
+  MAX_ANSWER_CHARS,
   MESSAGES,
+  answerCounter,
+  answerTooLong,
   answersSaved,
   continueLabel,
   feedbackButtonLabel,
@@ -18,6 +22,14 @@ import {
 const MAY = new Date(Date.UTC(2026, 4, 1));
 
 describe("interview messages", () => {
+  it("names the real length and the limit of an answer", () => {
+    expect([ANSWER_COUNTER_FROM, MAX_ANSWER_CHARS]).toEqual([9_000, 10_000]);
+    expect(answerTooLong(10_250)).toBe(
+      "Your answer is too long: 10,250 characters. The limit is 10,000. Shorten it and send it again. Your text is still in the box."
+    );
+    expect(answerCounter(9_120)).toBe("9,120 of 10,000 characters");
+  });
+
   it("counts answers in the singular and plural", () => {
     expect(feedbackButtonLabel(1)).toBe("Get feedback on your 1 answer");
     expect(feedbackButtonLabel(4)).toBe("Get feedback on your 4 answers");

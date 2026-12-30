@@ -20,6 +20,8 @@ it.each([
   ["MOVED_ON", undefined, OPEN, "open", []],
   ["ANSWER_BLOCKED_BY_SCORING", undefined, OPEN, "open", []],
   ["EMPTY_ANSWER", undefined, OPEN, "open", []],
+  ["ANSWER_TOO_LONG", undefined, OPEN, "open", []],
+  ["ANSWER_TOO_LONG", undefined, LATE, "open", []],
   ["AI_LIMIT_REACHED", "retry", OPEN, "open", []],
   ["AI_BUDGET_REACHED", "retry", OPEN, "open", []],
   ["RETRY_FAILED", undefined, OPEN, "open", []],

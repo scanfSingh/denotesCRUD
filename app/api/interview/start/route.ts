@@ -13,6 +13,7 @@ import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
+import { featureGateResponse } from "@/lib/featureGate";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { parseAdaptive, parseMode, parseRound, DEFAULT_MODE, DEFAULT_ROUND } from "@/lib/interview/rounds";
 
@@ -51,6 +52,8 @@ export async function POST(request: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const switchedOff = await featureGateResponse("interview.enabled");
+    if (switchedOff) return switchedOff;
 
     if (!interviewConfig.gemini.apiKey && !interviewConfig.groq.apiKey) {
       return NextResponse.json(

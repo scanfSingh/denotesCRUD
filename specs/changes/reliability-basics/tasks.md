@@ -6,15 +6,15 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 
 ## Part 1: input and cost
 ### 1A backend-engineer
-- [ ] 1.1 Texts, limits and failure code (1a, 1b, 1e, 1g, 1h): `lib/interview/messages.ts`, `types/interview.ts`, `lib/audio/limits.ts`, `lib/ai/messages.ts`
-- [ ] 1.2 Answer limit (1a, 1c): `app/interview-actions.ts`
-- [ ] 1.3 Processing limit and audio cost (1e, 1f): `app/api/audio/process/route.ts`, `lib/ai/spend.ts`
-- [ ] 1.4 Feature gate (1g, 1h): `lib/featureGate.ts`, `app/api/interview/start/route.ts`, `app/api/rag/chat/route.ts`, `FEATURE_FLAGS.md`
+- [x] 1.1 Texts, limits and failure code (1a, 1b, 1e, 1g, 1h): `lib/interview/messages.ts`, `types/interview.ts`, `lib/audio/limits.ts`, `lib/ai/messages.ts`
+- [x] 1.2 Answer limit (1a, 1c): `app/interview-actions.ts`
+- [x] 1.3 Processing limit and audio cost (1e, 1f): `app/api/audio/process/route.ts`, `lib/ai/spend.ts`
+- [x] 1.4 Feature gate (1g, 1h): `lib/featureGate.ts`, `app/api/interview/start/route.ts`, `app/api/rag/chat/route.ts`, `FEATURE_FLAGS.md`
 
 ### 1B frontend-engineer
-- [ ] 1.5 Answer box, counter and refusal (1a-1c): `app/mock-interview/MockInterviewApp.tsx`, `liveNotice.ts`
-- [ ] 1.6 Phrases once (1d): `app/components/AudioRecorder.tsx`
-- [ ] 1.7 Audio Notes message (1e): `app/audio-notes/page.tsx`
+- [x] 1.5 Answer box, counter and refusal (1a-1c): `app/mock-interview/MockInterviewApp.tsx`, `liveNotice.ts`
+- [x] 1.6 Phrases once (1d): `app/components/AudioRecorder.tsx`
+- [x] 1.7 Audio Notes message (1e): `app/audio-notes/page.tsx`
 
 ## Part 2: time limits
 ### 2A backend-engineer

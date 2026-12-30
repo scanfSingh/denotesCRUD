@@ -23,7 +23,15 @@ import { liveNoticeFor, type NoticeAction } from "./liveNotice";
 import LiveSlot from "./LiveSlot";
 import PastInterviews, { pastInterviewId } from "./PastInterviews";
 import type { InterviewFailure, SavedTurn } from "@/types/interview";
-import { MESSAGES, questionFailed, scoringFailed } from "@/lib/interview/messages";
+import {
+  ANSWER_COUNTER_FROM,
+  MAX_ANSWER_CHARS,
+  MESSAGES,
+  answerCounter,
+  answerTooLong,
+  questionFailed,
+  scoringFailed,
+} from "@/lib/interview/messages";
 import {
   DEFAULT_MODE,
   DEFAULT_ROUND,
@@ -98,6 +106,24 @@ function validateResumeFile(file: File): string | null {
     return `That file is too large (max ${Math.round(MAX_RESUME_BYTES / 1024 / 1024)}MB).`;
   }
   return null;
+}
+
+/** Tells screen readers the length only when it crosses a limit, once typing pauses. */
+function AnswerLengthStatus({ length }: { length: number }) {
+  const [said, setSaid] = useState({ zone: 0, text: "" });
+  useEffect(() => {
+    const zone = length > MAX_ANSWER_CHARS ? 2 : length >= ANSWER_COUNTER_FROM ? 1 : 0;
+    const timer = setTimeout(
+      () => setSaid((prev) => (prev.zone === zone ? prev : { zone, text: zone ? answerCounter(length) : "" })),
+      1000
+    );
+    return () => clearTimeout(timer);
+  }, [length]);
+  return (
+    <p role="status" className="sr-only">
+      {said.text}
+    </p>
+  );
 }
 
 export default function MockInterviewApp() {
@@ -242,6 +268,9 @@ export default function MockInterviewApp() {
   const finishedElsewhere = failure?.code === "ALREADY_FINISHED";
   const formHidden = !questionOpen || liveNotice?.form === "hidden";
   const canSend = !submitting && !finishedElsewhere;
+  const answerLength = answer.trim().length;
+  const answerFits = answerLength <= MAX_ANSWER_CHARS;
+  const counterShown = answerLength >= ANSWER_COUNTER_FROM;
   const listVisible = phase !== "feedback" && !detail;
   // What is on screen now, for replies that arrive later.
   const screenRef = useRef({ phase, activeTab, detail });
@@ -323,6 +352,12 @@ export default function MockInterviewApp() {
   useEffect(() => {
     if (phase === "interview") answerRef.current?.focus({ preventScroll: justOpenedRef.current });
   }, [phase, turns.length, sessionId]);
+
+  // The refusal of a long answer goes once an edit makes the text fit.
+  useEffect(() => {
+    if (answerFits) setFailure((prev) => (prev?.code === "ANSWER_TOO_LONG" ? null : prev));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answer]);
 
   // After "Retry this question" the answer box replaces the feedback panel: focus it.
   useEffect(() => {
@@ -583,7 +618,22 @@ export default function MockInterviewApp() {
       setSlotText("Enter an answer first");
       return;
     }
+    if (!answerFits) {
+      refuseLongAnswer();
+      return;
+    }
     await (retrying ? sendRetry(sessionId, trimmed) : sendAnswer(sessionId, trimmed));
+  }
+
+  /** Nothing is sent. The message is set a frame after clearing it, so a repeat is announced again. */
+  function refuseLongAnswer() {
+    clearSlot();
+    setFocusNext({ el: () => answerRef.current });
+    requestAnimationFrame(() => {
+      // Not when the text changed or a request started meanwhile.
+      if (busyRef.current || answerRef.current?.value !== answer) return;
+      setFailure({ success: false, code: "ANSWER_TOO_LONG", error: answerTooLong(answerLength) });
+    });
   }
 
   /** `resend`: the answer is already saved and only its next question is missing. */
@@ -1293,13 +1343,26 @@ export default function MockInterviewApp() {
                   onKeyDown={handleAnswerKeyDown}
                   aria-label="Your answer"
                   // A log that appears already filled is not read out.
-                  aria-describedby={continued ? "clock-note current-question" : undefined}
+                  aria-describedby={
+                    [continued && "clock-note current-question", counterShown && "answer-counter"]
+                      .filter(Boolean)
+                      .join(" ") || undefined
+                  }
+                  aria-invalid={!answerFits || undefined}
                   placeholder={answerMode === "speak" ? "Your transcribed answer will appear here - edit if needed..." : "Type your answer..."}
                   // Read-only instead of disabled, so focus stays in the box.
                   readOnly={submitting}
                   rows={3}
-                  className="read-only:opacity-60 w-full resize-none rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
+                  className={`read-only:opacity-60 w-full resize-none rounded-lg border bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                    answerFits ? "border-white/[0.1] focus:border-purple-500" : "border-red-400 focus:border-red-400"
+                  }`}
                 />
+                {counterShown && (
+                  <p id="answer-counter" className={`text-xs ${answerFits ? "text-slate-300" : "font-medium text-red-400"}`}>
+                    {answerCounter(answerLength)}
+                  </p>
+                )}
+                <AnswerLengthStatus length={answerLength} />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-xs text-slate-500">Ctrl/Cmd + Enter to send</span>
                   <button

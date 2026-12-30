@@ -7,6 +7,7 @@ import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
+import { featureGateResponse } from "@/lib/featureGate";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -26,6 +27,8 @@ export async function POST(request: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    const switchedOff = await featureGateResponse("ragChat.enabled");
+    if (switchedOff) return switchedOff;
 
     const body = await request.json();
     const message: string = (body?.message || "").trim();

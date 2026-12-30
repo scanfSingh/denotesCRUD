@@ -9,7 +9,9 @@ import { generateAnswerFeedback, generateInterviewTurn } from "@/lib/interview/g
 import { finishInterview } from "@/lib/interview/finish";
 import { AI_DEADLINE_MS } from "@/lib/interview/finishConfig";
 import {
+  MAX_ANSWER_CHARS,
   MESSAGES,
+  answerTooLong,
   noMoreQuestions,
   questionBudget,
   questionFailed,
@@ -100,6 +102,8 @@ function readAnswer(sessionId: unknown, answer: unknown): { text: string; turnIn
   return { text, turnIndex };
 }
 
+const isTooLong = (text: string) => text.length > MAX_ANSWER_CHARS;
+
 export type InterviewStepResult =
   | {
       success: true;
@@ -171,7 +175,7 @@ async function settledStep(doc: Session, turnIndex: number): Promise<InterviewSt
   return null;
 }
 
-/** Why saveAnswer refused; `doc` when this answer is stored and only the next step is missing. */
+/** Why the answer was not saved; `doc` when this answer is stored and only the next step is missing. */
 async function explainRefusedAnswer(
   userId: string,
   sessionId: string,
@@ -185,6 +189,7 @@ async function explainRefusedAnswer(
     const result = await settledStep(doc, turnIndex);
     return result ? { result } : { doc };
   }
+  if (isTooLong(text)) return { result: fail("ANSWER_TOO_LONG", answerTooLong(text.length)) };
   if (doc.status === "completed") return { result: fail("ALREADY_FINISHED", MESSAGES.alreadyFinished) };
   // A question that is open again was refused because of a scoring that has just ended.
   const openAgain = turnIndex === doc.turns.length - 1 && !turn?.answer?.trim();
@@ -319,7 +324,10 @@ export async function submitInterviewAnswer(
       turnIndex = current.turns.length - 1;
     }
 
-    let doc = await saveAnswer({ userId, sessionId, turnIndex, answer: input.text });
+    // A long answer is never saved, but one saved before the limit can still move on.
+    let doc = isTooLong(input.text)
+      ? null
+      : await saveAnswer({ userId, sessionId, turnIndex, answer: input.text });
     if (!doc) {
       const refused = await explainRefusedAnswer(userId, sessionId, turnIndex, input.text);
       if ("result" in refused) return refused.result;
@@ -362,6 +370,7 @@ export async function retryInterviewAnswer(
 
     const input = readAnswer(sessionId, answer);
     if ("success" in input) return input;
+    if (isTooLong(input.text)) return fail("ANSWER_TOO_LONG", answerTooLong(input.text.length));
 
     const doc = await getInterviewSession(sessionId, userId);
     if (!doc) return fail("NOT_FOUND", MESSAGES.notFound);

@@ -6,7 +6,9 @@ import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
+import { TRANSCRIPT_TOO_LONG } from "@/lib/ai/messages";
 import { recordTokenSpend } from "@/lib/ai/spend";
+import { MAX_PROCESS_CHARS } from "@/lib/audio/limits";
 
 // Generate a basic note without AI
 function createBasicNote(transcription: string, topicId?: string) {
@@ -45,11 +47,15 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { transcription, topicId, skipAI } = body;
 
-    if (!transcription || transcription.trim() === "") {
+    if (typeof transcription !== "string" || transcription.trim() === "") {
       return NextResponse.json(
         { error: "No transcription provided" },
         { status: 400 }
       );
+    }
+
+    if (transcription.trim().length > MAX_PROCESS_CHARS) {
+      return NextResponse.json({ error: TRANSCRIPT_TOO_LONG }, { status: 413 });
     }
 
     // If skipAI is true or no API key, use basic note creation
@@ -153,17 +159,11 @@ Please respond in the following JSON format:
         warning: "AI processing unavailable, created basic note instead.",
       });
     }
-  } catch (error: any) {
+  } catch (error) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
     if (error instanceof AiBudgetError) return aiBudgetResponse(error);
     logError("api/audio/process", error, { status: 500 });
-    return NextResponse.json(
-      {
-        error: "Failed to process audio",
-        details: error.message || "Unknown error",
-      },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to process audio" }, { status: 500 });
   }
 }
 
