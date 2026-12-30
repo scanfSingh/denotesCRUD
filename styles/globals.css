@@ -286,6 +286,15 @@ body {
   }
 }
 
+/* Live interview below lg: the closed chat button goes under the page, so it never covers the answer area. */
+@media (width < 64rem) {
+  body:has([data-live-interview]) [data-rag-chat-closed] {
+    position: static;
+    padding: 0 1.5rem 1.5rem;
+    background: var(--color-slate-950);
+  }
+}
+
 /* Auth loader: the pen writes the logo (see specs/changes/auth-loader-animation). */
 @keyframes logo-draw {
   0% { stroke-dashoffset: 60; }

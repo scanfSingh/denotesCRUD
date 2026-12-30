@@ -30,3 +30,20 @@
   - 1: at 375 and 768 px, scroll the live interview from top to bottom: nothing is covered, no light strip under the page, the chat opens and closes. At 1024 and 1280 px, on `/topics`, and after the interview, the button floats as before.
   - 2: Continue on a long interview at 375x667, 375x812, 768x1024 and 1280x850, with the camera refused and allowed, and with a missing question: box and "Submit answer" are on screen. A short interview opens at its top. Scrolling up by hand is never undone.
   - 6: `scrollWidth <= clientWidth` at 320, 375, 768, 820, 1023, 1024 and 1280 px, signed in and out. At 844x390 the open menu scrolls to its last link. What's new opens on screen at 768 px.
+
+## Results
+- `npx tsc --noEmit`: 0 errors. Jest in two shards: 465 suites, 6187 tests passed. `npm run build`: passes.
+- Chrome, production build, with stand-ins for the database, AI, vector store and mail. The same scripts ran on `main` first, where they failed for every fixed item.
+
+| Item | Result |
+| ---- | ------ |
+| 1 | Sweep of the whole page in 40 px steps at 375x667, 375x812, 768x1024 and 1280x850: the closed button never covers the answer box or "Submit answer". The chat opens in all four, and floats as before on `/topics` |
+| 2 | Box and "Submit answer" on screen in the same four sizes with the camera refused and allowed, and at 375x667 with a question that arrives later. A short interview shows its top. Scrolling by hand is not undone after a resize |
+| 3 | At 375, 768 and 1280 px: "Check your inbox", no red box, green reply, focus on the button |
+| 4 | Five link variants: signed in, the message never appeared (same on `main`) |
+| 5 | Creation stopped after 3 of 5 topics: tile says 3. After "Try again": 5 |
+| 6 | No sideways scroll at 10 widths from 320 to 1280 px, signed in and out. At 844x390 the menu scrolls to its last entry |
+| 7 | Tick forced into the opening: "End interview" is there and the clock is right |
+| 8 | Refusals and accepted limits as in 8b, nothing stored or counted for a refusal. On the page: message, text kept, no request; gone once it fits; a stored id of 400 characters is replaced |
+
+- **Not checked:** a real phone with its on-screen keyboard, other browsers, a screen reader, real outside services.

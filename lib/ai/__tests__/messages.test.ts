@@ -1,6 +1,7 @@
 import { MAX_PROCESS_CHARS } from "@/lib/audio/limits";
 import {
   CHAT_FAILED,
+  chatMessageTooLong,
   FEATURE_CHECK_FAILED,
   FEATURE_OFF,
   INTERVIEW_START_FAILED,
@@ -25,6 +26,12 @@ describe("AI messages", () => {
     expect(TRANSCRIPT_TOO_LONG).toBe("This text is too long to process. The limit is 100,000 characters.");
     expect(TRANSCRIPT_SAVED_WITHOUT_AI).toBe(
       "This recording is too long for AI notes, so we saved the full transcript as a basic note."
+    );
+  });
+
+  it("has the exact text of a chat message that is too long", () => {
+    expect(chatMessageTooLong(2_001)).toBe(
+      "Your message is too long: 2,001 characters. The limit is 2,000. Shorten it and send it again. Your text is still in the box."
     );
   });
 

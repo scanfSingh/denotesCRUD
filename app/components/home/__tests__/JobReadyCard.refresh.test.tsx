@@ -281,3 +281,13 @@ describe("AC-2.7 without a summary to show", () => {
     expect(topics).toHaveBeenCalledTimes(1);
   });
 });
+
+it("a run that stops part-way refreshes the topics once, but not the summary", async () => {
+  mockFetch()
+    .mockResolvedValueOnce(reply(cvView("running", 3)))
+    .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: "Server said no." }) });
+  await open(cvView("running", 0), null);
+  expect(screen.getByRole("alert")).toHaveTextContent("Server said no.");
+  expect(topics).toHaveBeenCalledTimes(1);
+  expect(summary).not.toHaveBeenCalled();
+});

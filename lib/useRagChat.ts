@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { syncMyNotesToRag } from "@/app/rag-actions";
-import { CHAT_FAILED } from "@/lib/ai/messages";
+import { CHAT_FAILED, chatMessageTooLong } from "@/lib/ai/messages";
+import { isChatSessionId, MAX_CHAT_MESSAGE_CHARS } from "@/lib/rag/limits";
 
 export interface ChatSource {
   url: string;
@@ -37,6 +38,8 @@ export function useRagChat() {
   const [input, setInputState] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set instead of sending. Goes once the text in the box fits; other errors stay while editing.
+  const [tooLong, setTooLong] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
@@ -48,13 +51,14 @@ export function useRagChat() {
   const setInput = (text: string) => {
     inputRef.current = text;
     setInputState(text);
+    if (text.trim().length <= MAX_CHAT_MESSAGE_CHARS) setTooLong(null);
   };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
       let sid = window.localStorage.getItem(SESSION_STORAGE_KEY);
-      if (!sid) {
+      if (!isChatSessionId(sid)) {
         sid = newId();
         window.localStorage.setItem(SESSION_STORAGE_KEY, sid);
       }
@@ -71,6 +75,10 @@ export function useRagChat() {
   async function sendMessage(override?: string) {
     const question = (override ?? input).trim();
     if (!question || loading) return;
+    if (question.length > MAX_CHAT_MESSAGE_CHARS) {
+      setTooLong(chatMessageTooLong(question.length));
+      return;
+    }
 
     const conversation = conversationRef.current;
     const questionId = newId();
@@ -139,6 +147,7 @@ export function useRagChat() {
     conversationRef.current += 1;
     setMessages([]);
     setError(null);
+    setTooLong(null);
     try {
       await fetch("/api/rag/chat/reset", {
         method: "POST",
@@ -155,7 +164,7 @@ export function useRagChat() {
     input,
     setInput,
     loading,
-    error,
+    error: tooLong ?? error,
     syncing,
     syncStatus,
     lastSyncedAt,

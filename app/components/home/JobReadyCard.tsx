@@ -60,7 +60,9 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
         setRefreshed(true);
       }
       onTopicsChanged?.();
-    }
+    },
+    // The topics made before a run stopped are saved.
+    () => onTopicsChanged?.()
   );
   const [dismissFailed, setDismissFailed] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);

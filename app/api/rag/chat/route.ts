@@ -6,7 +6,8 @@ import { logError } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
-import { CHAT_FAILED } from "@/lib/ai/messages";
+import { CHAT_FAILED, chatMessageTooLong } from "@/lib/ai/messages";
+import { isChatSessionId, MAX_CHAT_MESSAGE_CHARS, MAX_CHAT_SESSION_ID_CHARS } from "@/lib/rag/limits";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { featureGateResponse } from "@/lib/featureGate";
 
@@ -33,12 +34,22 @@ export async function POST(request: NextRequest) {
     if (switchedOff) return switchedOff;
 
     const body = await request.json();
-    const message: string = (body?.message || "").trim();
+    const message = typeof body?.message === "string" ? body.message.trim() : "";
     if (!message) {
       return NextResponse.json({ error: "'message' is required" }, { status: 400 });
     }
 
-    const sessionId: string = body?.sessionId || randomUUID();
+    if (message.length > MAX_CHAT_MESSAGE_CHARS) {
+      return NextResponse.json({ error: chatMessageTooLong(message.length) }, { status: 413 });
+    }
+
+    const sessionId: unknown = body.sessionId ?? randomUUID();
+    if (!isChatSessionId(sessionId)) {
+      return NextResponse.json(
+        { error: `'sessionId' must be a string of 1 to ${MAX_CHAT_SESSION_ID_CHARS} characters` },
+        { status: 400 }
+      );
+    }
 
     await enforceAiUse(userId, "rag");
 

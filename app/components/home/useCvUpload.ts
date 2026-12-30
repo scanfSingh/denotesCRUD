@@ -56,7 +56,9 @@ export function useCvUpload(
   initial: JobReadyView | null,
   onChange?: (view: JobReadyView) => void,
   /** Once per run of this page that ends "done" or "partial", in the same tick as onChange. */
-  onFinished?: (view: JobReadyView) => void
+  onFinished?: (view: JobReadyView) => void,
+  /** Once per generating run of this page that ends early: an error, a lost connection or no progress. */
+  onStopped?: () => void
 ) {
   const [view, setView] = useState<JobReadyView | null>(initial);
   const [phase, setPhase] = useState<CvPhase>("idle");
@@ -68,6 +70,8 @@ export function useCvUpload(
   onChangeRef.current = onChange;
   const onFinishedRef = useRef(onFinished);
   onFinishedRef.current = onFinished;
+  const onStoppedRef = useRef(onStopped);
+  onStoppedRef.current = onStopped;
 
   const end = useCallback((run: Run) => {
     if (runRef.current !== run) return;
@@ -76,18 +80,31 @@ export function useCvUpload(
     setPhase("idle");
   }, []);
 
+  const stopEarly = useCallback(
+    (run: Run) => {
+      if (runRef.current !== run) return;
+      end(run);
+      onStoppedRef.current?.();
+    },
+    [end]
+  );
+
   const armTimer = useCallback(
     (run: Run) => {
       clearTimeout(run.timer);
       run.timer = setTimeout(() => {
-        end(run);
-        run.controller.abort();
         // During the upload there may be no plan to continue yet.
-        if (run.kind === "uploading") setError(UNREACHABLE);
-        else setStalled(true);
+        if (run.kind === "uploading") {
+          end(run);
+          setError(UNREACHABLE);
+        } else {
+          stopEarly(run);
+          setStalled(true);
+        }
+        run.controller.abort();
       }, STALL_MS);
     },
-    [end]
+    [end, stopEarly]
   );
 
   const begin = useCallback(
@@ -149,7 +166,8 @@ export function useCvUpload(
         if (!current()) return;
         if (!res.ok || !body.view) {
           setError(body.error ?? "Couldn't create your topics. Please try again.");
-          break;
+          stopEarly(run);
+          return;
         }
         apply(run, body.view);
         const gen = body.view.generation;
@@ -164,10 +182,11 @@ export function useCvUpload(
       }
     } catch {
       if (current()) setError(UNREACHABLE);
+      stopEarly(run);
     } finally {
       end(run);
     }
-  }, [apply, begin, end, finish]);
+  }, [apply, begin, end, finish, stopEarly]);
 
   // Resume a run that was left mid-way (refresh, closed tab).
   useEffect(() => {

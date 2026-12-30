@@ -14,7 +14,7 @@ jest.mock("@/lib/aiLimits/guard", () => {
 import { NextRequest } from "next/server";
 import { chat } from "@/lib/rag/pipeline";
 import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard";
-import { FEATURE_CHECK_FAILED, FEATURE_OFF } from "@/lib/ai/messages";
+import { chatMessageTooLong, FEATURE_CHECK_FAILED, FEATURE_OFF } from "@/lib/ai/messages";
 import { POST } from "../route";
 import { AiBudgetError } from "@/lib/ai/budget";
 
@@ -83,4 +83,41 @@ it("returns 503 AI_BUDGET_REACHED with Retry-After and does not call chat when t
 it("validates input before the preflight (an invalid request never reaches the budget check)", async () => {
   await POST(req({ message: "" }));
   expect(enforceAiUse).not.toHaveBeenCalled();
+});
+
+describe("input limits", () => {
+  const BAD_SESSION_ID = "'sessionId' must be a string of 1 to 100 characters";
+  beforeEach(() => {
+    (enforceAiUse as jest.Mock).mockResolvedValue({ limit: 50, used: 1, remaining: 49 });
+    (chat as jest.Mock).mockResolvedValue({ answer: "hi", sources: [] });
+  });
+
+  it.each([
+    ["a message over the limit", { message: ` ${"a".repeat(2_001)} ` }, 413, chatMessageTooLong(2_001)],
+    ["a message that is a number", { message: 5 }, 400, "'message' is required"],
+    ["a message that is an object", { message: { trim: 1 } }, 400, "'message' is required"],
+    ["an empty session id", { message: "hello", sessionId: "" }, 400, BAD_SESSION_ID],
+    ["a session id of 101 characters", { message: "hello", sessionId: "s".repeat(101) }, 400, BAD_SESSION_ID],
+    ["a session id that is a number", { message: "hello", sessionId: 5 }, 400, BAD_SESSION_ID],
+    ["a session id that is an object", { message: "hello", sessionId: { $ne: null } }, 400, BAD_SESSION_ID],
+  ])("refuses %s before usage or the AI", async (_name, body, status, error) => {
+    const res = await POST(req(body));
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+    expect(enforceAiUse).not.toHaveBeenCalled();
+    expect(chat).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, null])("starts a new conversation when the session id is %s", async (sessionId) => {
+    const res = await POST(req({ message: "hello", sessionId }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).sessionId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("accepts a message and a session id of exactly the limit", async () => {
+    const [message, sessionId] = ["a".repeat(2_000), "s".repeat(100)];
+    const res = await POST(req({ message: ` ${message} `, sessionId }));
+    expect(res.status).toBe(200);
+    expect(chat).toHaveBeenCalledWith("u1", sessionId, message, expect.anything());
+  });
 });

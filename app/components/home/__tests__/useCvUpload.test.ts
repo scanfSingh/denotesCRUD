@@ -263,3 +263,72 @@ describe("AC-2.6 no progress for 3 minutes", () => {
     expect(result.current.stalled).toBe(false);
   });
 });
+
+describe("onStopped", () => {
+  const onFinished = jest.fn();
+  const onStopped = jest.fn();
+  const refused = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });
+  const start = (initial: JobReadyView = atStart) =>
+    renderHook(() => useCvUpload(initial, undefined, onFinished, onStopped));
+  const flush = (ms = 0) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+  beforeEach(() => {
+    jest.useFakeTimers();
+    onFinished.mockClear();
+    onStopped.mockClear();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ["an error reply", () => mockFetch().mockResolvedValueOnce(refused(500, "Server said no."))],
+    ["the daily limit", () => mockFetch().mockResolvedValueOnce(refused(429, "Daily limit."))],
+    ["a lost connection", () => mockFetch().mockRejectedValueOnce(new Error("offline"))],
+    ["no progress", () => mockFetch().mockReturnValueOnce(new Promise(() => {}))],
+  ])("is called once when a run ends by %s", async (_name, stop) => {
+    mockFetch().mockResolvedValueOnce(ok(running(3)));
+    stop();
+    const { result } = start();
+    await flush(STALL_MS);
+    expect(result.current.phase).toBe("idle");
+    expect(onStopped).toHaveBeenCalledTimes(1);
+    expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it.each(["done", "partial"] as const)("is not called when a run ends %s", async (status) => {
+    mockFetch().mockResolvedValue(ok(view({ status, done: 4, total: 6, failed: 2 })));
+    start();
+    await flush();
+    expect(onFinished).toHaveBeenCalledTimes(1);
+    expect(onStopped).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["refused", () => mockFetch().mockResolvedValue(refused(429, "Please wait."))],
+    ["never answered", () => mockFetch().mockReturnValue(new Promise(() => {}))],
+  ])("is not called for an upload that is %s", async (_name, arrange) => {
+    arrange();
+    const { result } = start(storedView);
+    act(() => void result.current.upload(pdf()));
+    await flush(STALL_MS);
+    expect(result.current.error).not.toBeNull();
+    expect(onStopped).not.toHaveBeenCalled();
+  });
+
+  it("is not called after the page was left, also when the reply comes later", async () => {
+    let answer!: (v: unknown) => void;
+    mockFetch().mockReturnValue(new Promise((r) => (answer = r)));
+    const { unmount } = start();
+    unmount();
+    await act(async () => answer(refused(500, "Server said no.")));
+    await flush(STALL_MS);
+    expect(onStopped).not.toHaveBeenCalled();
+  });
+
+  it("is called again when a retry stops again", async () => {
+    mockFetch().mockResolvedValue(refused(500, "Server said no."));
+    const { result } = start();
+    await flush();
+    expect(onStopped).toHaveBeenCalledTimes(1);
+    await act(async () => void (await result.current.retry()));
+    expect(onStopped).toHaveBeenCalledTimes(2);
+  });
+});

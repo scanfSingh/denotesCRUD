@@ -33,7 +33,7 @@ export default function RagChatWidget() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, loading]);
+  }, [messages, loading, error]);
 
   useEffect(() => {
     const openWidget = () => setIsOpen(true);
@@ -48,7 +48,8 @@ export default function RagChatWidget() {
   if (pathname === "/") return null;
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
+    // The attribute moves the closed button under the page during a live interview (styles/globals.css).
+    <div data-rag-chat-closed={isOpen ? undefined : ""} className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
       {isOpen && (
         <div className="mb-3 flex h-[32rem] w-96 max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-lg bg-white shadow-2xl dark:bg-gray-800">
           <div className="flex items-center justify-between bg-gradient-to-r from-purple-600 to-indigo-600 px-4 py-3">

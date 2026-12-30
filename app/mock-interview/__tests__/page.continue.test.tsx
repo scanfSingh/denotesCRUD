@@ -281,6 +281,105 @@ describe("the view", () => {
   });
 });
 
+describe("the end of the interview card", () => {
+  let bottom: number;
+  let grow: () => void;
+  let rect: jest.SpyInstance;
+  const observe = jest.fn();
+  const disconnect = jest.fn();
+  const original = global.ResizeObserver;
+  const blocks = () => scrollIntoView.mock.calls.map(([o]) => o.block);
+  beforeEach(() => {
+    bottom = window.innerHeight;
+    rect = jest
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockImplementation(() => ({ top: 0, left: 0, right: 0, x: 0, y: 0, width: 0, height: 0, bottom }) as DOMRect);
+    global.ResizeObserver = class {
+      constructor(callback: () => void) {
+        grow = callback;
+      }
+      observe = observe;
+      disconnect = disconnect;
+      unobserve() {}
+    } as unknown as typeof ResizeObserver;
+  });
+  afterEach(() => {
+    rect.mockRestore();
+    global.ResizeObserver = original;
+  });
+
+  it("opens at the top when the whole card fits", async () => {
+    await open();
+    expect(blocks()).toEqual(["start"]);
+  });
+
+  it("shows the end of a card that does not fit", async () => {
+    bottom = window.innerHeight + 1;
+    await open();
+    expect(blocks()).toEqual(["start", "end"]);
+    expect(scrollIntoView.mock.contexts[1]).toBe(scrollIntoView.mock.contexts[0]);
+  });
+
+  it("shows the end again when the card grows past the screen", async () => {
+    await open();
+    expect(observe).toHaveBeenCalledWith(scrollIntoView.mock.contexts[0]);
+    act(() => grow());
+    expect(blocks()).toEqual(["start"]);
+    bottom = window.innerHeight + 200;
+    act(() => grow());
+    expect(blocks()).toEqual(["start", "end"]);
+  });
+
+  it("still follows the size when a missing question brings the answer box", async () => {
+    const reply = deferred();
+    a.submitInterviewAnswer.mockReturnValue(reply.promise);
+    await open(MISSING);
+    await reply.resolve({ success: true, done: false, question: "Q three" });
+    expect(box()).toBeInTheDocument();
+    expect(disconnect).not.toHaveBeenCalled();
+    bottom = window.innerHeight + 200;
+    act(() => grow());
+    expect(blocks()).toEqual(["start", "end"]);
+  });
+
+  it.each(["wheel", "touchmove", "pointerdown", "keydown"])("stops at the first %s", async (type) => {
+    await open();
+    expect(disconnect).not.toHaveBeenCalled();
+    fireEvent(box(), new Event(type, { bubbles: true }));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    fireEvent(box(), new Event(type, { bubbles: true }));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops when the page is left, and never watches after Start", async () => {
+    const { view } = await open();
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    observe.mockClear();
+    const { user } = await list();
+    await pickCv(user);
+    await click(user, /^Start technical/);
+    expect(observe).not.toHaveBeenCalled();
+  });
+});
+
+it("marks the page only while an interview is live", async () => {
+  const live = () => document.querySelector("[data-live-interview]");
+  a.endInterviewEarly.mockResolvedValue({ success: true, feedback: report });
+  const { user } = await list();
+  await user.click(tab("Interview"));
+  expect(live()).toBeNull();
+  await user.click(tab("Report"));
+  a.continueInterview.mockResolvedValue(opened());
+  await click(user, /^Continue/);
+  expect(live()).toContainElement(box());
+  await user.click(button("End interview"));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "End interview" }));
+  await settle();
+  expect(screen.getByText("Nice job")).toBeVisible();
+  expect(live()).toBeNull();
+});
+
 describe("while opening", () => {
   async function opening() {
     const reply = deferred();
@@ -414,6 +513,37 @@ describe("the clock", () => {
     jest.setSystemTime(Date.now() + 10 * MIN);
     await settle(1000);
     expect(screen.getByRole("timer")).toHaveTextContent("4:59");
+  });
+
+  it("a late tick of the earlier interview does not touch the one just opened, which ends once at its own time", async () => {
+    a.submitInterviewAnswer.mockResolvedValue(fail("ALREADY_FINISHED", MESSAGES.alreadyFinished));
+    a.endInterviewEarly.mockReturnValue(new Promise(() => {}));
+    const { user } = await list();
+    await pickCv(user);
+    const intervals = jest.spyOn(global, "setInterval");
+    await click(user, /^Start technical/);
+    const ticks = intervals.mock.calls.filter(([, ms]) => ms === 1000).map(([callback]) => callback);
+    intervals.mockRestore();
+    expect(ticks).not.toHaveLength(0);
+    await user.type(box(), "draft");
+    await click(user, "Submit answer");
+    await user.click(tab("Report"));
+    a.continueInterview.mockImplementation(async () => {
+      // Past the end of the earlier interview, before the page has rendered the next one.
+      jest.setSystemTime(START + 40 * MIN);
+      a.getMyInterviewSessions.mockImplementationOnce(async () => {
+        ticks.forEach((tick) => tick());
+        return [past()];
+      });
+      return opened(ONE_OPEN, 5000);
+    });
+    await click(user, /^Continue/);
+    expect(screen.getByRole("timer")).toHaveTextContent("0:05");
+    expect(screen.queryByText(/Time's up/)).toBeNull();
+    expect(button("End interview")).toBeInTheDocument();
+    expect(a.endInterviewEarly).not.toHaveBeenCalled();
+    await settle(8000);
+    expect(a.endInterviewEarly.mock.calls).toEqual([["old"]]);
   });
 
   it("time up with the interview open ends it once; no row offers Continue", async () => {
