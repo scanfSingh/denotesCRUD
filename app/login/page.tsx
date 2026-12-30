@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense, type ReactNode } from "react";
 import { signIn, useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -27,6 +27,15 @@ const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please 
 const EMPTY_FORM = { email: "", password: "", name: "" };
 const ACCOUNT_DELETING =
   "This account is still being deleted. You can't sign in with this address yet. Try again later.";
+const TOO_MANY_ATTEMPTS = (
+  <>
+    Too many sign-in attempts. Wait 15 minutes,{" "}
+    <Link href="/forgot-password" className="underline underline-offset-2">
+      reset your password
+    </Link>
+    , or continue with Google.
+  </>
+);
 
 type Mode = "signin" | "signup";
 
@@ -45,7 +54,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const [seenUrlMode, setSeenUrlMode] = useState<Mode>(urlMode);
   const isLogin = mode === "signin";
   const [formData, setFormData] = useState(EMPTY_FORM);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ReactNode>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<ValidationErrors>({});
   const [loading, setLoading] = useState(false);
@@ -56,7 +65,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
   const [inbox, setInbox] = useState<{ email: string; emailSent: boolean } | null>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const focusNextRef = useRef<{ field: "email" | "password"; select?: boolean } | null>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
+  const focusNextRef = useRef<{ field: "email" | "password" | "submit" | "message"; select?: boolean } | null>(null);
   // Goes up when a request starts and when the form changes, so late replies can be ignored.
   const attemptRef = useRef(0);
   const submitting = loading || googleLoading;
@@ -65,11 +76,17 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     attemptRef.current++;
   }, [mode]);
 
-  // Moves focus once the field is on the page with its error text.
+  // Moves focus once the field or message is on the page.
   useEffect(() => {
     const next = focusNextRef.current;
     if (!next) return;
     focusNextRef.current = null;
+    if (next.field === "message") return messageRef.current?.focus();
+    if (next.field === "submit") {
+      // The button loses focus while it is disabled; give it back unless the user has moved on.
+      if (document.activeElement === document.body) submitRef.current?.focus();
+      return;
+    }
     const input = next.field === "email" ? emailRef.current : passwordRef.current;
     input?.focus();
     if (next.select) input?.select();
@@ -229,6 +246,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
       // No result means the server was not reached.
       if (!result || result.error) {
         if (attempt !== attemptRef.current) return;
+        focusNextRef.current = { field: "submit" };
         if (!result) {
           setError(UNREACHABLE);
         } else if (result.code === "email_not_verified") {
@@ -236,8 +254,12 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
           setShowResendVerification(true);
         } else if (result.code === "account_deleting") {
           setError(ACCOUNT_DELETING);
+        } else if (result.code === "too_many_attempts") {
+          setError(TOO_MANY_ATTEMPTS);
+          focusNextRef.current = { field: "message" };
         } else {
           setError("Invalid email or password");
+          focusNextRef.current = { field: "password", select: true };
         }
         setLoading(false);
       } else {
@@ -345,7 +367,17 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
 
       {success && <MessageBox tone="success" role="status" text={success} />}
 
-      {error && (
+      {error === TOO_MANY_ATTEMPTS && (
+        <div
+          ref={messageRef}
+          tabIndex={-1}
+          className="rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <MessageBox tone="error" text={error} />
+        </div>
+      )}
+
+      {error && error !== TOO_MANY_ATTEMPTS && (
         <MessageBox tone="error" role="alert" text={error}>
           {showResendVerification && formData.email && (
             <div className="mt-3 flex justify-end">
@@ -467,6 +499,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
 
         <div>
           <button
+            ref={submitRef}
             type="submit"
             disabled={submitting}
             className={PRIMARY_BUTTON}

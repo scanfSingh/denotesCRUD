@@ -1,14 +1,30 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Navigation from "../components/Navigation";
 import { getUserProfile, updateUserProfile, UserProfile } from "../actions";
+import { UNREACHABLE } from "../login/InboxScreen";
 import CvSection from "./CvSection";
 import PracticeReminderToggle from "./PracticeReminderToggle";
 import DownloadDataSection from "./DownloadDataSection";
 import DeleteAccountSection from "./DeleteAccountSection";
+
+const resetLink = (text: string) => (
+  <Link href="/forgot-password" className="underline underline-offset-2">
+    {text}
+  </Link>
+);
+
+/** Password errors that offer a reset link, by the `code` of the reply. */
+const PASSWORD_ERRORS = {
+  limited: (
+    <>Too many attempts. Wait 15 minutes or {resetLink("reset your password")}. Nothing was changed.</>
+  ),
+  "no-password": <>This account has no password yet. To add one, {resetLink("ask for a reset link")}.</>,
+};
 
 export default function ProfilePage() {
   const { data: session, status } = useSession();
@@ -19,7 +35,8 @@ export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: ReactNode } | null>(null);
+  const messageRef = useRef<HTMLDivElement>(null);
   
   const [formData, setFormData] = useState({
     name: "",
@@ -49,6 +66,11 @@ export default function ProfilePage() {
     loadProfile();
   }, [status]);
 
+  // The box is above the card: focus brings it into view and has it read once.
+  useEffect(() => {
+    if (message) messageRef.current?.focus();
+  }, [message]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setMessage(null);
@@ -70,9 +92,12 @@ export default function ProfilePage() {
       form.append("newPassword", formData.newPassword);
     }
 
-    const result = await updateUserProfile(form);
+    // No result means the server was not reached.
+    const result = await updateUserProfile(form).catch(() => null);
 
-    if (result.success) {
+    if (!result) {
+      setMessage({ type: "error", text: UNREACHABLE });
+    } else if (result.success) {
       setMessage({ type: "success", text: "Profile updated successfully!" });
       setFormData((prev) => ({
         ...prev,
@@ -81,12 +106,15 @@ export default function ProfilePage() {
         confirmPassword: "",
       }));
       // Refresh profile data
-      const data = await getUserProfile();
+      const data = await getUserProfile().catch(() => profile);
       setProfile(data);
       setIsEditing(false);
       setIsChangingPassword(false);
     } else {
-      setMessage({ type: "error", text: result.error || "Failed to update profile" });
+      setMessage({
+        type: "error",
+        text: result.code ? PASSWORD_ERRORS[result.code] : result.error || "Failed to update profile",
+      });
     }
 
     setSaving(false);
@@ -148,7 +176,9 @@ export default function ProfilePage() {
           {/* Success/Error Message */}
           {message && (
             <div
-              className={`mb-6 p-4 rounded-lg flex items-center gap-3 ${
+              ref={messageRef}
+              tabIndex={-1}
+              className={`mb-6 p-4 rounded-lg flex items-center gap-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 mono:focus:ring-black ${
                 message.type === "success"
                   ? "bg-green-50 dark:bg-green-900/20 mono:bg-gray-100 text-green-800 dark:text-green-200 mono:text-black border border-green-200 dark:border-green-800 mono:border-black"
                   : "bg-red-50 dark:bg-red-900/20 mono:bg-gray-100 text-red-800 dark:text-red-200 mono:text-black border border-red-200 dark:border-red-800 mono:border-black"

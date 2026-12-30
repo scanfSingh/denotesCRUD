@@ -10,6 +10,8 @@ import crypto from "crypto";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
+import { clientIp } from "@/lib/security/clientIp";
+import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
 import { parseSingleEmail } from "@/lib/security/emailAddress";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail, sendAccountExistsEmail, sendDeletionInProgressEmail } from "@/lib/email";
 import { findDeletingByEmail, isDeleting, NOT_DELETING } from "@/lib/account/marker";
@@ -125,8 +127,7 @@ const RESEND_WINDOW_MS = 60 * 60 * 1000;
 
 /** Consumes the IP counter, then the address counter. True when both allow the request. */
 async function withinMailLimits(kind: "signup" | "resend" | "reset", email: string): Promise<boolean> {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim() || "unknown";
+  const ip = clientIp(await headers()) ?? "unknown";
 
   const ipLimit = await consumeAuthLimit(`${kind}:ip:${hashKey(ip)}`, 10, RESEND_WINDOW_MS);
   if (!ipLimit.allowed) return false;
@@ -315,8 +316,12 @@ export async function getUserProfile(): Promise<UserProfile | null> {
   }
 }
 
+export type UpdateProfileResult =
+  | { success: true }
+  | { success: false; error: string; code?: "limited" | "no-password" };
+
 // PROFILE - Update current user profile
-export async function updateUserProfile(formData: FormData) {
+export async function updateUserProfile(formData: FormData): Promise<UpdateProfileResult> {
   let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
@@ -352,10 +357,28 @@ export async function updateUserProfile(formData: FormData) {
         return { success: false, error: "User not found" };
       }
 
+      if (!user.password) {
+        return {
+          success: false,
+          code: "no-password",
+          error: "This account has no password yet. To add one, ask for a reset link.",
+        };
+      }
+
+      const ip = clientIp(await headers());
+      if (!(await allowPasswordAttempt({ kind: "profile", userId, address: user.email }, ip))) {
+        return {
+          success: false,
+          code: "limited",
+          error: "Too many attempts. Wait 15 minutes or reset your password. Nothing was changed.",
+        };
+      }
+
       const isPasswordValid = await bcrypt.compare(currentPassword, user.password as string);
       if (!isPasswordValid) {
         return { success: false, error: "Current password is incorrect" };
       }
+      await passwordAccepted({ userId, address: user.email }, ip);
 
       // Hash new password
       updateData.password = await bcrypt.hash(newPassword, 10);

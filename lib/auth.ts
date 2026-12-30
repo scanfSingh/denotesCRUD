@@ -7,6 +7,8 @@ import client from "./mongodb";
 import bcrypt from "bcryptjs";
 import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
+import { clientIp } from "@/lib/security/clientIp";
+import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
 import { findDeletingByEmail, isDeleting, isSessionUserActive } from "@/lib/account/marker";
 import { resumeDeletionLater } from "@/lib/account/resume";
 import { deleteReportCardForUser } from "@/lib/reportCard/store";
@@ -61,6 +63,16 @@ export class AccountDeletingError extends CredentialsSignin {
   code = "account_deleting";
 }
 
+/** Thrown before any account is looked up; the client reads `code`. */
+export class TooManyAttemptsError extends CredentialsSignin {
+  code = "too_many_attempts";
+}
+
+const MAX_ADDRESS_LENGTH = 1024;
+
+/** Hash of a random value, compared when there is no stored password, so every attempt does the same work. */
+const NO_PASSWORD_HASH = "$2b$10$CsDz9uOqPF15vi/IbGcu.OXQU5YiulWUcFJYHX2VBGBCfjUYVo/i2";
+
 export const authOptions = {
   providers: [
     GoogleProvider({
@@ -73,37 +85,22 @@ export const authOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
-          return null;
-        }
+      async authorize(credentials, request) {
+        const { email, password } = credentials ?? {};
+        if (typeof email !== "string" || typeof password !== "string") return null;
+        if (!email || !password || email.length > MAX_ADDRESS_LENGTH) return null;
 
         try {
+          const ip = clientIp(request?.headers);
+          if (!(await allowPasswordAttempt({ kind: "signin", address: email }, ip))) {
+            throw new TooManyAttemptsError();
+          }
+
           const mongoClient = await client.connect();
-          const db = mongoClient.db();
-          const usersCollection = db.collection("users");
+          const user = await mongoClient.db().collection("users").findOne({ email });
 
-          const user = await usersCollection.findOne({
-            email: credentials.email,
-          });
-
-          if (!user) {
-            return null;
-          }
-
-          // Check if user signed up with OAuth (no password)
-          if (!user.password) {
-            return null;
-          }
-
-          const isPasswordValid = await bcrypt.compare(
-            credentials.password as string,
-            user.password as string
-          );
-
-          if (!isPasswordValid) {
-            return null;
-          }
+          const matches = await bcrypt.compare(password, user?.password || NO_PASSWORD_HASH);
+          if (!user?.password || !matches) return null;
 
           if (isDeleting(user)) {
             resumeDeletionLater(user._id);
@@ -114,6 +111,8 @@ export const authOptions = {
             throw new EmailNotVerifiedError();
           }
 
+          await passwordAccepted({ userId: user._id.toString(), address: user.email }, ip);
+
           return {
             id: user._id.toString(),
             email: user.email,
@@ -121,7 +120,7 @@ export const authOptions = {
             emailVerified: true,
           };
         } catch (error) {
-          if (error instanceof EmailNotVerifiedError || error instanceof AccountDeletingError) throw error;
+          if (error instanceof CredentialsSignin) throw error;
           logError("lib/auth/authorize", error, { operation: "credentials-authorize" });
           return null;
         }

@@ -65,7 +65,7 @@ export default async function PrivacyPage() {
           "Reminders and announcements, so they are not sent twice: the days a reminder was sent to you, which announcements were emailed to you and when you last read announcements.",
           "Recent AI chat questions and answers, so a conversation can continue.",
           "Usage records: how many AI requests you make each day, and the first time you sign up, upload a CV, share a report card and answer daily practice.",
-          "Security counters that limit repeated requests. They hold one-way codes of your email address, account id or IP address, and expire on their own after about an hour.",
+          "Security records that limit repeated requests and remember connections where your password was accepted. They hold one-way codes of your email address, account id or IP address. Counters expire on their own after about an hour, remembered connections after 30 days.",
         ]}
       />,
     ],

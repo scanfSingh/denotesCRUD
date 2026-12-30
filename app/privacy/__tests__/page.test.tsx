@@ -103,6 +103,12 @@ it("names what is stored, the services and what admins see", async () => {
   expect(text).not.toMatch(/compliant|GDPR|guarantee|never shared/i);
 });
 
+it("AC-0.7 describes the sign-in records and how long they are kept", async () => {
+  expect(await show()).toContain(
+    "Security records that limit repeated requests and remember connections where your password was accepted. They hold one-way codes of your email address, account id or IP address. Counters expire on their own after about an hour, remembered connections after 30 days."
+  );
+});
+
 it.each([
   [true, true],
   [true, false],

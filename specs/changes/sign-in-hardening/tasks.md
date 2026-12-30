@@ -11,14 +11,14 @@ Five parts, in order, one commit each. Inside a part the backend tasks come firs
 Write the failing test first (`test.md`).
 
 ## Part 1: password attempts (commit 1)
-- [ ] 1.1 backend: `clientIp`, `addressKey`; use `clientIp` in `withinMailLimits` (AC-1.4)
-- [ ] 1.2 backend: `getAuthStore`, `countAttempt`; existing exports unchanged (AC-1.3, 1.4, 1.9). After 1.1
-- [ ] 1.3 backend: `passwordAttempts.ts` (AC-1.1 to 1.4, 1.7, 1.9). After 1.2
-- [ ] 1.4 backend: `authorize` steps 1 to 6 with today's `findOne`, `TooManyAttemptsError` (AC-0.1, 1.5). After 1.3
-- [ ] 1.5 backend: `updateUserProfile` (AC-1.8). After 1.3
-- [ ] 1.6 backend: `dataMap.ts` text, privacy page, `SECURITY_NOTES.md` (AC-0.5, 0.7)
-- [ ] 1.7 frontend: login limit message with focus, and wrong-password focus (AC-1.6). After 1.4
-- [ ] 1.8 frontend: Profile messages with links, focus and `UNREACHABLE` (AC-1.8). After 1.5
+- [x] 1.1 backend: `clientIp`, `addressKey`; use `clientIp` in `withinMailLimits` (AC-1.4)
+- [x] 1.2 backend: `getAuthStore`, `countAttempt`; existing exports unchanged (AC-1.3, 1.4, 1.9). After 1.1
+- [x] 1.3 backend: `passwordAttempts.ts` (AC-1.1 to 1.4, 1.7, 1.9). After 1.2
+- [x] 1.4 backend: `authorize` steps 1 to 6 with today's `findOne`, `TooManyAttemptsError` (AC-0.1, 1.5). After 1.3
+- [x] 1.5 backend: `updateUserProfile` (AC-1.8). After 1.3
+- [x] 1.6 backend: `dataMap.ts` text, privacy page, `SECURITY_NOTES.md` (AC-0.5, 0.7)
+- [x] 1.7 frontend: login limit message with focus, and wrong-password focus (AC-1.6). After 1.4
+- [x] 1.8 frontend: Profile messages with links, focus and `UNREACHABLE` (AC-1.8). After 1.5
 
 ## Part 2: confirmation (commit 2)
 - [ ] 2.1 backend: `findByAddress` and the `email` index (rules of AC-3.8, 3.9)

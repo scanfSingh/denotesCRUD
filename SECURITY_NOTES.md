@@ -53,6 +53,14 @@ Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__t
 - `lib/security/emailAddress.ts` (`parseSingleEmail`) is the one definition of a valid address for signup, resend, reset and invites. `sendEmail` applies it to every recipient. Sign-in does not use it.
 - Google sign-in: a verified or password-less existing user is linked as before. An unverified account that has a password is **replaced**: the old user document and its `passwordResets` are deleted and a new verified Google user (new `_id`, no password, no `isAdmin`) is inserted. Merging would hand the squatter's data and credential to the real owner. The squatter's orphaned data is not deleted yet (future cleanup job).
 
+## Password attempts
+- `lib/security/passwordAttempts.ts` limits password checks at sign-in (per address) and in Profile (per account), counted separately. In each 15-minute window: 10 attempts from one source and 100 from all sources together. A source is the client IP (`lib/security/clientIp.ts`, first `x-forwarded-for` entry).
+- An attempt is counted before the account lookup at sign-in, and before the comparison in both places. An attempt refused by the source limit does not count towards the overall limit.
+- A source where the password was accepted is known for 30 days, renewed on each success. The overall limit does not apply to it; its own limit of 10 does. Each success also clears the source counters.
+- Records live in `auth_rate_limits` with `_id` equal to `key`. Keys hold sha256 codes of the address (A to Z folded), account id and IP, never the values.
+- If the store cannot be used, the same limits apply with a counter in each server instance, and the operation and error name are logged. The next attempt tries the store again.
+- `authorize` does one lookup and one bcrypt comparison for every counted attempt. A wrong password, an unknown address and an account without a password give the same reply. At the limit it throws `TooManyAttemptsError` (`code = "too_many_attempts"`), for known and unknown addresses alike.
+
 ## Public report cards (`/u/<slug>`)
 - `/u/<slug>` and `/u/<slug>/opengraph-image` are public (no login) and `noindex`. They are rate limited per IP (page 60/min, image 120/min; hashed keys `reportcard:page:` and `reportcard:og:` via `consumeAuthLimit`, fail closed).
 - Cards are opt-in snapshots in the `reportCards` collection (one per user). The verdict is recomputed server-side on share. Public reads use a projection that excludes `_id` and `userId`; email, answers, questions and CV text are never stored on the card. Details the owner clears are removed from the card on save.
