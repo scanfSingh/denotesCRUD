@@ -3,6 +3,12 @@ export const PREFILL_MAX_ROLE = 80;
 export const PREFILL_MAX_SKILLS = 12;
 export const PREFILL_MAX_SKILL = 40;
 
+/** Limits of the setup form, counted after trimming; skills are the whole entry. */
+export const MAX_ROLE_CHARS = 100;
+export const MAX_SKILLS_CHARS = 600;
+export const ROLE_TOO_LONG = "ROLE_TOO_LONG";
+export const SKILLS_TOO_LONG = "SKILLS_TOO_LONG";
+
 /** Code of the start route's refusal of a missing role. */
 export const ROLE_REQUIRED = "ROLE_REQUIRED";
 /** Stored by earlier versions when no role was entered. */

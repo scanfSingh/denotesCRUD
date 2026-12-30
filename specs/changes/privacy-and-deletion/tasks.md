@@ -42,15 +42,15 @@ Depends on part 1.
 
 ### Part 3: existing public text (frontend-engineer)
 Depends on part 2.
-- [ ] 3.1 The mock interview FAQ and its structured data (28)
-- [ ] 3.2 The guest home FAQ and the sentence in "Your data" (29)
-- [ ] 3.3 Read every row of "Public text corrections" and the final text of `/privacy` against the code once more (25, 27, 29)
+- [x] 3.1 The mock interview FAQ and its structured data (28)
+- [x] 3.2 The guest home FAQ and the sentence in "Your data" (29)
+- [x] 3.3 Read every row of "Public text corrections" and the final text of `/privacy` against the code once more (25, 27, 29)
 
 ### Part 4: interview role and skills
 Depends on part 3.
-- [ ] 4.1 backend-engineer: constants, texts and the check in `app/api/interview/start/route.ts` (30, 31, 33)
-- [ ] 4.2 frontend-engineer: the form in `MockInterviewApp.tsx`. Depends on 4.1 (30 to 33)
-- [ ] 4.3 backend-engineer: `MOCK_INTERVIEW_SETUP.md`
+- [x] 4.1 backend-engineer: constants, texts and the check in `app/api/interview/start/route.ts` (30, 31, 33)
+- [x] 4.2 frontend-engineer: the form in `MockInterviewApp.tsx`. Depends on 4.1 (30 to 33)
+- [x] 4.3 backend-engineer: `MOCK_INTERVIEW_SETUP.md`
 
 ### Final check (backend-engineer)
 Depends on parts 1 to 4.

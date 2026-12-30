@@ -1,5 +1,6 @@
 /** Every text about continuing, ending, scoring and saving an interview. Pure, safe in client code. */
 
+import { MAX_ROLE_CHARS, MAX_SKILLS_CHARS } from "./setupPrefill";
 import type { AnswerShortfall } from "./sessionView";
 
 /** Longest interview answer or practice retry, in characters after trimming. */
@@ -107,6 +108,8 @@ export const MESSAGES = {
   preparing: "Preparing your feedback...",
   notCounted: "This interview was started before an update, so it doesn't count towards Job ready.",
   roleRequired: "Enter a target role to start your interview.",
+  roleTooLong: `Use ${MAX_ROLE_CHARS} characters or fewer for the target role.`,
+  skillsTooLong: `Use ${MAX_SKILLS_CHARS} characters or fewer for skills.`,
   roleSuggested: "From an earlier interview. You can change it.",
   scoresUnavailable: "We couldn't load the scores for your answers. Please open this report again later.",
   practiceNotCounted: "Practice interviews don't count towards Job ready.",
