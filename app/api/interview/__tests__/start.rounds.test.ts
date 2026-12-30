@@ -1,5 +1,7 @@
 /** @jest-environment node */
 jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn() }));
+// The feature gate has its own tests; here the feature is on.
+jest.mock("@/lib/featureGate", () => ({ featureGateResponse: async () => null }));
 const mockAuth = jest.fn();
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: jest.fn() }));
@@ -63,7 +65,8 @@ it("passes valid round, mode and adaptive to the generator and store", async () 
   expect(body).toMatchObject({ round: "hr", mode: "practice", adaptive: true, level: "hard" });
   expect(generateInterviewTurn).toHaveBeenCalledWith(
     expect.objectContaining({ round: "hr", mode: "practice", adaptive: true }),
-    false
+    false,
+    { deadlineAt: expect.any(Number) }
   );
   expect(createInterviewSession).toHaveBeenCalledWith(
     expect.objectContaining({ round: "hr", mode: "practice", adaptive: true })

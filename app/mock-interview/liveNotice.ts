@@ -40,6 +40,7 @@ export function liveNoticeFor(
     case "MOVED_ON":
     case "ANSWER_BLOCKED_BY_SCORING":
     case "EMPTY_ANSWER":
+    case "ANSWER_TOO_LONG":
       return notice("open");
     default:
       return unlessBlocked();

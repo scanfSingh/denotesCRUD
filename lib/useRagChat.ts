@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { syncMyNotesToRag } from "@/app/rag-actions";
+import { CHAT_FAILED } from "@/lib/ai/messages";
 
 export interface ChatSource {
   url: string;
@@ -33,17 +34,21 @@ function newId(): string {
  */
 export function useRagChat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInputState] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const sessionIdRef = useRef<string>("");
-  // The last question actually sent to the backend - kept separate from
-  // `input` (which is cleared immediately) so a failed request can be
-  // retried without the user having to retype it.
-  const lastQuestionRef = useRef<string>("");
+  // Counts conversations, so a reply to an earlier one is ignored.
+  const conversationRef = useRef(0);
+  // The text in the box now, for a reply that arrives later.
+  const inputRef = useRef("");
+  const setInput = (text: string) => {
+    inputRef.current = text;
+    setInputState(text);
+  };
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -61,11 +66,19 @@ export function useRagChat() {
     }
   }, []);
 
-  /** Does the actual round trip for one question - split out from
-   * sendMessage() so retry() can redo just the network call without
-   * appending a duplicate user bubble. */
-  async function runQuery(question: string) {
-    lastQuestionRef.current = question;
+  /** `override` lets a caller (e.g. a suggestion chip) send a specific
+   * question without first having to route it through the input box. */
+  async function sendMessage(override?: string) {
+    const question = (override ?? input).trim();
+    if (!question || loading) return;
+
+    const conversation = conversationRef.current;
+    const questionId = newId();
+    setMessages((prev) => [
+      ...prev,
+      { id: questionId, role: "user", content: question, timestamp: Date.now() },
+    ]);
+    setInput("");
     setLoading(true);
     setError(null);
 
@@ -74,43 +87,29 @@ export function useRagChat() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: question, sessionId: sessionIdRef.current }),
-      });
-      const data = await res.json();
+      }).catch(() => null);
+      // A platform error page is not JSON.
+      const data = await res?.json().catch(() => null);
 
-      if (!res.ok) {
-        throw new Error(data?.error || "Something went wrong");
+      if (conversation !== conversationRef.current) return;
+
+      if (!res?.ok || !data) {
+        setError(typeof data?.error === "string" ? data.error : CHAT_FAILED);
+        // Back into the box, unless something new was typed. Its bubble goes, so sending it again shows it once.
+        if (!inputRef.current.trim()) {
+          setInput(question);
+          setMessages((prev) => prev.filter((m) => m.id !== questionId));
+        }
+        return;
       }
 
       setMessages((prev) => [
         ...prev,
         { id: newId(), role: "assistant", content: data.answer, sources: data.sources, timestamp: Date.now() },
       ]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setLoading(false);
     }
-  }
-
-  /** `override` lets a caller (e.g. a suggestion chip) send a specific
-   * question without first having to route it through the input box. */
-  async function sendMessage(override?: string) {
-    const question = (override ?? input).trim();
-    if (!question || loading) return;
-
-    setMessages((prev) => [
-      ...prev,
-      { id: newId(), role: "user", content: question, timestamp: Date.now() },
-    ]);
-    setInput("");
-    await runQuery(question);
-  }
-
-  /** Re-asks the last question after a failed request, without adding
-   * a second copy of the user's message to the transcript. */
-  function retry() {
-    if (!lastQuestionRef.current || loading) return;
-    runQuery(lastQuestionRef.current);
   }
 
   async function syncMyNotes() {
@@ -129,17 +128,17 @@ export function useRagChat() {
       } else {
         setSyncStatus(result.error);
       }
-    } catch (err) {
-      setSyncStatus(err instanceof Error ? err.message : "Failed to sync your notes");
+    } catch {
+      setSyncStatus("Failed to sync your notes");
     } finally {
       setSyncing(false);
     }
   }
 
   async function resetChat() {
+    conversationRef.current += 1;
     setMessages([]);
     setError(null);
-    lastQuestionRef.current = "";
     try {
       await fetch("/api/rag/chat/reset", {
         method: "POST",
@@ -161,7 +160,6 @@ export function useRagChat() {
     syncStatus,
     lastSyncedAt,
     sendMessage,
-    retry,
     syncMyNotes,
     resetChat,
   };

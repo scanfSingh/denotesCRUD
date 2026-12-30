@@ -5,6 +5,7 @@ import { logError } from "@/lib/logger";
 import { trackEvent } from "@/lib/analytics/events";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
 import { featureFlags } from "@/lib/featureFlags";
 import { listCvTopicsForMatching } from "@/lib/jobReady/cvTopicStore";
 import { getLatestSessionRole } from "@/lib/interview/store";
@@ -99,6 +100,7 @@ export async function getTodayPractice(): Promise<DailyPracticeView | null> {
 }
 
 export async function submitDailyPractice(answer: string): Promise<SubmitDailyPracticeResult> {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     if (!featureFlags.dailyPractice.enabled) return { success: false, error: "Daily practice is turned off." };
@@ -125,12 +127,11 @@ export async function submitDailyPractice(answer: string): Promise<SubmitDailyPr
     }
 
     await enforceAiUse(userId, "interview");
-    const scored = await scorePracticeAnswer({
-      question: existing.question,
-      answer: trimmed,
-      topic: existing.topic,
-      role: await getLatestSessionRole(userId),
-    });
+    const role = await getLatestSessionRole(userId);
+    const scored = await scorePracticeAnswer(
+      { question: existing.question, answer: trimmed, topic: existing.topic, role },
+      { deadlineAt: aiDeadline(startedAt) }
+    );
 
     if (java) {
       // One request, never retried. After it may have been sent there is no Mongo fallback (the outer catch

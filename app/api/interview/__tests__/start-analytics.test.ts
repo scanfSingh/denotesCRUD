@@ -1,5 +1,7 @@
 /** @jest-environment node */
 jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() } }));
+// The feature gate has its own tests; here the feature is on.
+jest.mock("@/lib/featureGate", () => ({ featureGateResponse: async () => null }));
 const mockAuth = jest.fn();
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: jest.fn() }));
@@ -61,7 +63,7 @@ it("AC-4.1 AC-4.2 records the upload once for the user, after the CV is saved", 
 
 it.each([
   ["the daily limit is reached", 429, () => (enforceAiUse as jest.Mock).mockRejectedValue(new AiLimitError("interview", 60, new Date()))],
-  ["the AI fails", 400, () => (generateInterviewTurn as jest.Mock).mockRejectedValue(new Error("x"))],
+  ["the AI fails", 503, () => (generateInterviewTurn as jest.Mock).mockRejectedValue(new Error("x"))],
 ])("AC-4.1 still records the upload when %s", async (_n, status, breakIt) => {
   breakIt();
   expect((await POST(request(CV))).status).toBe(status);
@@ -74,12 +76,12 @@ it("AC-4.1 records nothing for the saved CV", async () => {
 });
 
 it.each([
-  ["a file that is too large", { name: "cv.pdf", size: 2 * 1024 * 1024 }, () => {}],
-  ["an unreadable file", CV, () => (parseResumeFile as jest.Mock).mockRejectedValue(new Error("x"))],
-  ["a failed save", CV, () => save.mockRejectedValue(new Error("x"))],
-])("AC-4.1 records nothing for %s", async (_n, file, breakIt) => {
+  ["a file that is too large", 400, { name: "cv.pdf", size: 2 * 1024 * 1024 }, () => {}],
+  ["an unreadable file", 400, CV, () => (parseResumeFile as jest.Mock).mockRejectedValue(new Error("x"))],
+  ["a failed save", 503, CV, () => save.mockRejectedValue(new Error("x"))],
+])("AC-4.1 records nothing for %s", async (_n, status, file, breakIt) => {
   breakIt();
-  expect((await POST(request(file))).status).toBe(400);
+  expect((await POST(request(file))).status).toBe(status);
   expect(track).not.toHaveBeenCalled();
 });
 

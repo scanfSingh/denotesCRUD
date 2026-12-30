@@ -6,6 +6,8 @@ export type InterviewFailureCode =
   | "UNAUTHORIZED"
   | "NOT_FOUND"
   | "EMPTY_ANSWER"
+  /** Over the length limit; nothing was saved. */
+  | "ANSWER_TOO_LONG"
   | typeof AI_LIMIT_ERROR_CODE
   | typeof AI_BUDGET_ERROR_CODE
   /** The answer is saved, the next question did not arrive. */

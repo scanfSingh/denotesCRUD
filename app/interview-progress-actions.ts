@@ -4,6 +4,8 @@ import { getCurrentUserId, getTopics } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
+import { REVISION_TIP_FAILED } from "@/lib/ai/messages";
 import { featureFlags } from "@/lib/featureFlags";
 import { getCompletedSessionScores } from "@/lib/interview/store";
 import { getAnswerScoresForUser, getAnswerScoresForTopic } from "@/lib/interview/answerScoreStore";
@@ -66,6 +68,7 @@ export type RevisionTipResult =
   | { success: false; error: string };
 
 export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult> {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.progressTracking) {
@@ -87,18 +90,18 @@ export async function getMyRevisionTip(topic: string): Promise<RevisionTipResult
     const used = (weak.length > 0 ? weak : answers).slice(0, 5);
 
     await enforceAiUse(userId, "interview");
-    const tip = await generateRevisionTip({
-      topic: answers[0].topic,
-      weakAnswers: used.map((a) => ({ question: a.question, answer: a.answer, score: a.score })),
-    });
+    const tip = await generateRevisionTip(
+      {
+        topic: answers[0].topic,
+        weakAnswers: used.map((a) => ({ question: a.question, answer: a.answer, score: a.score })),
+      },
+      { deadlineAt: aiDeadline(startedAt) }
+    );
     return { success: true, tip };
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitActionResult(error);
     if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
     logError("action/getMyRevisionTip", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to generate a tip",
-    };
+    return { success: false, error: REVISION_TIP_FAILED };
   }
 }

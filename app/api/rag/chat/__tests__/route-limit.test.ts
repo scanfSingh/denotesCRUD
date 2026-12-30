@@ -3,6 +3,8 @@ jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logg
 const mockAuth = jest.fn();
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 jest.mock("@/app/actions", () => ({ isCurrentUserAdmin: jest.fn() }));
+const mockGetFlags = jest.fn();
+jest.mock("@/lib/featureFlagOverrides", () => ({ getFeatureFlags: () => mockGetFlags() }));
 jest.mock("@/lib/rag/pipeline", () => ({ chat: jest.fn() }));
 jest.mock("@/lib/aiLimits/guard", () => {
   const actual = jest.requireActual("@/lib/aiLimits/guard");
@@ -12,6 +14,7 @@ jest.mock("@/lib/aiLimits/guard", () => {
 import { NextRequest } from "next/server";
 import { chat } from "@/lib/rag/pipeline";
 import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard";
+import { FEATURE_CHECK_FAILED, FEATURE_OFF } from "@/lib/ai/messages";
 import { POST } from "../route";
 import { AiBudgetError } from "@/lib/ai/budget";
 
@@ -20,6 +23,25 @@ const req = (body: unknown) => ({ json: async () => body }) as unknown as NextRe
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.mockResolvedValue({ user: { id: "u1" } });
+  mockGetFlags.mockResolvedValue({ ragChat: { enabled: true } });
+});
+
+it.each([
+  ["404 when notes chat is off", 404, FEATURE_OFF["ragChat.enabled"], async () => ({ ragChat: { enabled: false } })],
+  ["503 when the setting cannot be read", 503, FEATURE_CHECK_FAILED, async () => { throw new Error("down"); }],
+])("answers %s, before the body, usage or the AI", async (_name, status, error, flags) => {
+  mockGetFlags.mockImplementation(flags);
+  const json = jest.fn();
+  const res = await POST({ json } as unknown as NextRequest);
+  expect(res.status).toBe(status);
+  expect(await res.json()).toEqual({ error });
+  [json, enforceAiUse, chat].forEach((m) => expect(m).not.toHaveBeenCalled());
+});
+
+it("asks for a sign-in before it reads the setting", async () => {
+  mockAuth.mockResolvedValue(null);
+  expect((await POST(req({ message: "hello" }))).status).toBe(401);
+  expect(mockGetFlags).not.toHaveBeenCalled();
 });
 
 it("returns 429 (not 503) and does not call chat when the limit is reached", async () => {

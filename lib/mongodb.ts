@@ -2,6 +2,9 @@ import { MongoClient, MongoClientOptions } from "mongodb";
 
 const options: MongoClientOptions = {
   appName: "devrel.template.nextjs",
+  // Give up on an unreachable database well within the 60 seconds of a request.
+  connectTimeoutMS: 10_000,
+  serverSelectionTimeoutMS: 15_000,
 };
 
 let client: MongoClient | null = null;

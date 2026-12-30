@@ -85,7 +85,8 @@ type User = Awaited<ReturnType<typeof start>>;
 const box = () => screen.getByLabelText("Your answer");
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const noButton = (name: string | RegExp) => expect(screen.queryByRole("button", { name })).toBeNull();
-const slot = () => screen.getByRole("status");
+// The first status is the message slot; the answer box has its own for the length.
+const slot = () => screen.getAllByRole("status")[0];
 const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(0)));
 async function click(user: User, name: string | RegExp) {
   await user.click(button(name));

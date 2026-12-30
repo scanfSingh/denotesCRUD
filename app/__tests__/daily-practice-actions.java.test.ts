@@ -219,7 +219,10 @@ describe("submitDailyPractice via Java", () => {
     const r = await submitDailyPractice(`  ${ANSWER}  `);
     expect(urls()).toEqual([`GET /api/v1/daily-practice/days/${today()}`, `POST /api/v1/daily-practice/days/${today()}/complete`]);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ answer: ANSWER, score: 7, feedback: "Good." });
-    expect(scorePracticeAnswer).toHaveBeenCalledWith({ question: "Explain Redis", answer: ANSWER, topic: "Redis", role: "SRE" });
+    expect(scorePracticeAnswer).toHaveBeenCalledWith(
+      { question: "Explain Redis", answer: ANSWER, topic: "Redis", role: "SRE" },
+      { deadlineAt: expect.any(Number) }
+    );
     expect(enforceAiUse).toHaveBeenCalledWith(UID, "interview");
     expect(m(enforceAiUse).mock.invocationCallOrder[0]).toBeLessThan(m(scorePracticeAnswer).mock.invocationCallOrder[0]);
     expect(m(scorePracticeAnswer).mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[1]);

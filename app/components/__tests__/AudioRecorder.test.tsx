@@ -90,3 +90,118 @@ describe("AudioRecorder unmount teardown", () => {
     expect(rec.abort).toHaveBeenCalled();
   });
 });
+
+describe("AudioRecorder transcript", () => {
+  type Phrase = [text: string, isFinal?: boolean];
+  const rec = () => FakeRecognition.instance;
+  /** One result event. It lists every phrase of the recognition session so far, as browsers do. */
+  const hear = (...phrases: Phrase[]) =>
+    act(() => {
+      (rec().onresult as (e: unknown) => void)({
+        resultIndex: phrases.length - 1,
+        results: phrases.map(([transcript, isFinal = true]) => ({ isFinal, 0: { transcript, confidence: 1 } })),
+      });
+    });
+  /** The browser ends recognition by itself. */
+  const end = () => act(() => (rec().onend as () => void)());
+
+  async function record() {
+    const user = userEvent.setup();
+    const onDone = jest.fn();
+    const onError = jest.fn();
+    render(<AudioRecorder onTranscriptionComplete={onDone} onError={onError} />);
+    await user.click(screen.getByTitle("Start Recording"));
+    return {
+      onDone,
+      onError,
+      start: () => user.click(screen.getByTitle("Start Recording")),
+      stop: () => user.click(screen.getByTitle("Stop Recording")),
+    };
+  }
+
+  it("contains each phrase once when the events grow", async () => {
+    const { onDone, stop } = await record();
+    hear(["I built an API"]);
+    hear(["I built an API"], [" with Node"]);
+    hear(["I built an API"], [" with Node"], [" and MongoDB"]);
+    await stop();
+    expect(onDone.mock.calls).toEqual([["I built an API with Node and MongoDB"]]);
+  });
+
+  it("keeps a phrase that was really said twice", async () => {
+    const { onDone, stop } = await record();
+    hear(["very good"]);
+    hear(["very good"], [" very good"]);
+    await stop();
+    expect(onDone).toHaveBeenCalledWith("very good very good");
+  });
+
+  it("adds the phrase still being recognised once, after the finished ones", async () => {
+    const { onDone, stop } = await record();
+    hear(["first part"], [" sec", false]);
+    hear(["first part"], [" second part", false]);
+    await stop();
+    expect(onDone).toHaveBeenCalledWith("first part second part");
+  });
+
+  it("keeps earlier text when recognition ends and restarts, repeats included", async () => {
+    const { onDone, stop } = await record();
+    hear(["one"]);
+    hear(["one"], [" two"]);
+    end();
+    expect(rec().start).toHaveBeenCalledTimes(2);
+    hear(["two"]);
+    hear(["two"], [" three"]);
+    end();
+    end();
+    hear(["four"]);
+    await stop();
+    expect(onDone).toHaveBeenCalledWith("one two two three four");
+  });
+
+  it("keeps a phrase that was still being recognised when recognition ends", async () => {
+    const { onDone, stop } = await record();
+    hear(["one"], ["two", false]);
+    end();
+    hear(["three"]);
+    await stop();
+    expect(onDone).toHaveBeenCalledWith("one two three");
+  });
+
+  it("stops at once when the microphone is not allowed and nothing was said", async () => {
+    await record();
+    rec().start.mockClear();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    act(() => (rec().onerror as (e: unknown) => void)({ error: "not-allowed" }));
+    end();
+    expect(rec().start).not.toHaveBeenCalled();
+    expect(screen.getByTitle("Start Recording")).toBeInTheDocument();
+  });
+
+  it("keeps spoken text for Stop when the microphone is refused later", async () => {
+    const { onDone, stop } = await record();
+    hear(["one"]);
+    end();
+    rec().start.mockClear();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    act(() => (rec().onerror as (e: unknown) => void)({ error: "not-allowed" }));
+    end();
+    expect(rec().start).not.toHaveBeenCalled();
+    await stop();
+    expect(onDone).toHaveBeenCalledWith("one");
+  });
+
+  it("ignores a result that arrives after stop, and starts the next recording empty", async () => {
+    const { onDone, onError, start, stop } = await record();
+    hear(["first answer"]);
+    await stop();
+    hear(["first answer"], [" too late"]);
+    end();
+    expect(rec().start).toHaveBeenCalledTimes(1);
+    await start();
+    expect(screen.queryByText(/too late|first answer/)).not.toBeInTheDocument();
+    await stop();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith("No speech detected. Please try again and speak clearly.");
+  });
+});

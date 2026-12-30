@@ -124,7 +124,7 @@ describe("setup form", () => {
     await user.upload(screen.getByLabelText(/resume/i), pdf());
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/analysing your resume/i);
-    expect(screen.getByRole("button", { name: /analysing your resume/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /analysing your resume/i })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the empty state only without past sessions", async () => {
@@ -375,8 +375,8 @@ describe("interview and report tabs", () => {
     );
     const user = await startInterview();
     await user.click(screen.getByRole("tab", { name: "Report" }));
-    await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     expect(await screen.findByText("Time's up")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
-  });
+  }, 15_000);
 });

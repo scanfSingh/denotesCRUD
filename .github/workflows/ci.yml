@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Every main run has its own
+# group, so none is cancelled or dropped while waiting.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  web:
+    name: Type check, tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install
+        run: npm ci
+      # next-env.d.ts refers to a file that only this command or a build creates.
+      - name: Generate route types
+        run: npx next typegen
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npm test -- --ci
+      # The database address is left unset on purpose: with a dummy one, every read
+      # during the build would wait for a server that does not exist.
+      - name: Build
+        run: npm run build

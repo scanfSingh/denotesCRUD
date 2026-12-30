@@ -13,6 +13,7 @@ import * as actionsMod from "../actions";
 import * as storeMod from "@/lib/interview/store";
 import * as scoreMod from "@/lib/interview/answerScoreStore";
 import { generateRevisionTip as genFn } from "@/lib/interview/revisionTipGenerator";
+import { REVISION_TIP_FAILED } from "@/lib/ai/messages";
 import { featureFlags } from "@/lib/featureFlags";
 import { getMyInterviewProgress, getMyRevisionTip } from "../interview-progress-actions";
 
@@ -101,6 +102,6 @@ describe("getMyRevisionTip", () => {
   it("returns an error result when the provider fails", async () => {
     scores.getAnswerScoresForTopic.mockResolvedValue([answer("React", 3)]);
     gen.mockRejectedValue(new Error("provider down"));
-    expect(await getMyRevisionTip("React")).toEqual({ success: false, error: "provider down" });
+    expect(await getMyRevisionTip("React")).toEqual({ success: false, error: REVISION_TIP_FAILED });
   });
 });

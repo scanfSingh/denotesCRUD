@@ -54,6 +54,40 @@ describe("POST /api/audio/process", () => {
   });
 });
 
+describe("POST /api/audio/process length limit", () => {
+  const fits = "a".repeat(100_000);
+
+  beforeEach(() => {
+    enforce.mockResolvedValue({ limit: 30, used: 1, remaining: 29 });
+    mockCreate.mockResolvedValue({ choices: [{ message: { content: '{"title":"T","content":"C"}' } }] });
+  });
+
+  it("processes 100,000 characters, not counting the spaces around them", async () => {
+    const res = await process_(json({ transcription: `  ${fits}\n` }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).aiProcessed).toBe(true);
+  });
+
+  it.each([{}, { skipAI: true }])("answers 413 for 100,001 characters without counting or calling the AI (%o)", async (extra) => {
+    const res = await process_(json({ transcription: `${fits}a`, ...extra }));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "This text is too long to process. The limit is 100,000 characters." });
+    expect(enforce).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 when the transcription is not text", async () => {
+    expect((await process_(json({ transcription: ["hello"] }))).status).toBe(400);
+  });
+
+  it("answers an unexpected failure without its details", async () => {
+    enforce.mockRejectedValue(new Error("internal detail"));
+    const res = await process_(json({ transcription: "hello world" }));
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: "Failed to process audio" });
+  });
+});
+
 describe("POST /api/audio/transcribe", () => {
   it("returns 429 before reading the audio or calling OpenAI", async () => {
     enforce.mockRejectedValue(blockedErr());

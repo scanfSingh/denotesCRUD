@@ -8,6 +8,7 @@ import {
   setLearningPlanItemDone,
   type MyLearningPlan,
 } from "../interview-learning-plan-actions";
+import { LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
 import { buildTopicsHref } from "@/lib/topics/mode";
 import ReportLink from "../components/ReportLink";
 
@@ -44,8 +45,8 @@ export default function LearningPlanPanel({ active = true }: { active?: boolean 
         return;
       }
       setData({ plan: res.plan, completedSessionCount: res.completedSessionCount, stale: false });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate your learning plan");
+    } catch {
+      setError(LEARNING_PLAN_FAILED);
     } finally {
       setGenerating(false);
     }

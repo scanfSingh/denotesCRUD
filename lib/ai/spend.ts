@@ -176,10 +176,10 @@ export async function recordTranscriptionSpend(args: RecordTranscriptionSpendArg
     const now = args.now ?? new Date();
     const known = num(args.durationSeconds);
     const hasDuration = known !== undefined && known > 0;
-    const seconds = Math.min(
-      MAX_AUDIO_SECONDS,
-      hasDuration ? (known as number) : Math.max(0, args.bytes) / 2000
-    );
+    const reported = hasDuration ? Math.min(MAX_AUDIO_SECONDS, known as number) : 0;
+    // With a reported length the size is only a cross-check, at 32 kbps, a normal speech bitrate.
+    const estimated = Math.min(MAX_AUDIO_SECONDS, Math.max(0, args.bytes) / (hasDuration ? 4000 : 2000));
+    const seconds = Math.max(reported, estimated);
     await incrementSpend(
       "openai",
       {
@@ -187,7 +187,7 @@ export async function recordTranscriptionSpend(args: RecordTranscriptionSpendArg
         inputTokens: 0,
         outputTokens: 0,
         audioSeconds: seconds,
-        method: hasDuration ? "duration" : "estimated-bytes",
+        method: hasDuration && reported >= estimated ? "duration" : "estimated-bytes",
       },
       now
     );

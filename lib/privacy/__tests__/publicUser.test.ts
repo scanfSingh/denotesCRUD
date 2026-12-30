@@ -48,19 +48,43 @@ describe("publicUser helpers", () => {
 });
 
 describe("publicUser performance and length cap", () => {
-  const time = (fn: () => unknown) => {
-    const t = Date.now();
-    fn();
-    return Date.now() - t;
+  /** Processor time in ms, best of three. Unlike elapsed time, other busy processes barely change it. */
+  const cpuMs = (fn: () => unknown) => {
+    const runs = [1, 2, 3].map(() => {
+      const start = process.cpuUsage();
+      fn();
+      const { user, system } = process.cpuUsage(start);
+      return (user + system) / 1000;
+    });
+    return Math.min(...runs);
   };
+  // Each size is 8 times the one before: linear work costs about 8 times more, quadratic work 64 times.
+  const SIZES = [1 / 64, 1 / 8, 1];
+  const MAX_GROWTH = 24;
+  /** Below this, a measurement is mostly noise. */
+  const FLOOR_MS = 4;
 
-  it("handles huge inputs in linear time", () => {
-    const inputs = ["a".repeat(200000), "a@".repeat(100000), ("a".repeat(50) + " x@y.com ").repeat(20000)];
-    for (const input of inputs) {
-      expect(time(() => maskEmailsInText(input))).toBeLessThan(100);
-      expect(time(() => sanitizeStoredName(input))).toBeLessThan(100);
-      expect(time(() => publicDisplayName({ name: input }))).toBeLessThan(100);
-    }
+  const inputs: [string, (size: number) => string][] = [
+    ["one long word", (size) => "a".repeat(200000 * size)],
+    ["a chain of @ signs", (size) => "a@".repeat(100000 * size)],
+    ["many words and emails", (size) => ("a".repeat(50) + " x@y.com ").repeat(20000 * size)],
+  ];
+  const functions: [string, (input: string) => unknown][] = [
+    ["maskEmailsInText", maskEmailsInText],
+    ["sanitizeStoredName", sanitizeStoredName],
+    ["publicDisplayName", (input) => publicDisplayName({ name: input })],
+  ];
+
+  describe.each(inputs)("handles %s in linear time", (_input, build) => {
+    it.each(functions)("%s", (_name, fn) => {
+      let previous: number | null = null;
+      for (const size of SIZES) {
+        const input = build(size);
+        const cost = cpuMs(() => fn(input));
+        if (previous !== null) expect(cost).toBeLessThan(MAX_GROWTH * Math.max(previous, FLOOR_MS));
+        previous = cost;
+      }
+    });
   });
 
   it("does not leak raw emails in mixed long input", () => {

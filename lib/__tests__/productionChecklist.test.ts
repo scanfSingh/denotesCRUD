@@ -30,6 +30,12 @@ describe("PRODUCTION_CHECKLIST.md Atlas check", () => {
   });
 });
 
+describe("PRODUCTION_CHECKLIST.md health check", () => {
+  it("names the health address and its two answers", () => {
+    expect(checklist).toMatch(/`\/api\/health`.*200 `\{"status":"ok"\}`.*503 `\{"status":"not ok"\}`/);
+  });
+});
+
 describe("LAUNCH_PLAN.md", () => {
   it("marks Day 5 done and notes the reverted interview change", () => {
     const row = plan.split("\n").find((l) => l.includes("`growth`")) ?? "";

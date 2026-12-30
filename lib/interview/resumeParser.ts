@@ -26,6 +26,17 @@ function clamp(text: string): ParsedResume {
   return { text: cleaned.slice(0, MAX_RESUME_CHARS), truncated: true };
 }
 
+/** Library errors are technical, so the user gets this text and the original stays as the cause. */
+async function readable(parse: Promise<string>): Promise<string> {
+  try {
+    return await parse;
+  } catch (cause) {
+    throw new Error("We couldn't read that file. Save it again as a PDF or Word (.docx) file and try once more.", {
+      cause,
+    });
+  }
+}
+
 async function parsePdf(buffer: Buffer): Promise<string> {
   // Dynamic import: pdf-parse touches the filesystem at module load
   // time in some versions, so we only pull it in when actually needed.
@@ -49,12 +60,12 @@ export async function parseResumeFile(file: File): Promise<ParsedResume> {
 
   let raw: string;
   if (type.includes("pdf") || name.endsWith(".pdf")) {
-    raw = await parsePdf(buffer);
+    raw = await readable(parsePdf(buffer));
   } else if (
     type.includes("wordprocessingml") ||
     name.endsWith(".docx")
   ) {
-    raw = await parseDocx(buffer);
+    raw = await readable(parseDocx(buffer));
   } else if (name.endsWith(".doc")) {
     throw new Error(
       "Legacy .doc files aren't supported - please save your resume as .docx or .pdf and try again."

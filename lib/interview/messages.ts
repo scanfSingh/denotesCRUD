@@ -1,5 +1,12 @@
 /** Every text about continuing, ending, scoring and saving an interview. Pure, safe in client code. */
 
+/** Longest interview answer or practice retry, in characters after trimming. */
+export const MAX_ANSWER_CHARS = 10_000;
+/** The answer box shows its counter from this length. */
+export const ANSWER_COUNTER_FROM = 9_000;
+
+const chars = (n: number) => n.toLocaleString("en-US");
+
 const count = (n: number) => `${n} ${n === 1 ? "answer" : "answers"}`;
 
 /** "1 May": the day a monthly cap ends. */
@@ -68,6 +75,14 @@ export function retryLimit(): string {
 
 export function retryBudget(resetsAt: Date): string {
   return `${KEPT} ${PAUSED} Try again after ${resetDay(resetsAt)}.`;
+}
+
+export function answerTooLong(n: number): string {
+  return `Your answer is too long: ${chars(n)} characters. The limit is ${chars(MAX_ANSWER_CHARS)}. Shorten it and send it again. Your text is still in the box.`;
+}
+
+export function answerCounter(n: number): string {
+  return `${chars(n)} of ${chars(MAX_ANSWER_CHARS)} characters`;
 }
 
 export const MESSAGES = {

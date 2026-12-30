@@ -63,6 +63,13 @@ interface AudioRecorderProps {
   disabled?: boolean;
 }
 
+/** Browsers differ in the spaces they put around phrases. */
+const joinPhrases = (phrases: string[]) =>
+  phrases
+    .map((phrase) => phrase.trim())
+    .filter(Boolean)
+    .join(" ");
+
 export default function AudioRecorder({
   onTranscriptionComplete,
   onError,
@@ -77,10 +84,15 @@ export default function AudioRecorder({
   
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const mountedRef = useRef(true);
+  // Set at once, unlike `isRecording`, so a result or end that arrives after stop is ignored.
+  const recordingRef = useRef(false);
+  // Finished phrases of earlier recognition sessions in this recording, and of the current one.
+  const committedRef = useRef("");
+  const sessionFinalRef = useRef("");
+  // The phrase still being recognised.
+  const interimRef = useRef("");
 
   useEffect(() => {
-    mountedRef.current = true;
     // Check if SpeechRecognition is supported
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     
@@ -93,32 +105,38 @@ export default function AudioRecorder({
       recognition.lang = "en-US";
       
       recognition.onresult = (event) => {
+        if (!recordingRef.current) return;
+        // Every event lists the whole session so far, so rebuild its text instead of appending.
+        const finals: string[] = [];
         let interim = "";
-        let final = "";
-        
+
         for (let i = 0; i < event.results.length; i++) {
           const result = event.results[i];
           if (result.isFinal) {
-            final += result[0].transcript + " ";
+            finals.push(result[0].transcript);
           } else {
             interim += result[0].transcript;
           }
         }
-        
-        setFinalTranscript((prev) => {
-          // Only append new final results
-          const newFinal = final.trim();
-          if (newFinal && !prev.includes(newFinal)) {
-            return prev + " " + newFinal;
-          }
-          return prev;
-        });
+
+        sessionFinalRef.current = joinPhrases(finals);
+        setFinalTranscript(joinPhrases([committedRef.current, sessionFinalRef.current]));
+        interimRef.current = interim;
         setInterimTranscript(interim);
       };
       
       recognition.onerror = (event) => {
         console.error("Speech recognition error:", event.error);
         if (event.error === "not-allowed") {
+          // Restarting would only fail again. Text already spoken stays until Stop is pressed.
+          recordingRef.current = false;
+          if (timerRef.current) {
+            clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
+          if (!joinPhrases([committedRef.current, sessionFinalRef.current, interimRef.current])) {
+            setIsRecording(false);
+          }
           onError?.("Microphone permission denied. Please enable microphone access.");
         } else if (event.error === "no-speech") {
           // This is common, don't show error for it
@@ -128,8 +146,13 @@ export default function AudioRecorder({
       };
       
       recognition.onend = () => {
-        // If still supposed to be recording, restart
-        if (mountedRef.current && isRecording) {
+        // If still supposed to be recording, restart. The new session starts with no results.
+        if (recordingRef.current) {
+          committedRef.current = joinPhrases([committedRef.current, sessionFinalRef.current, interimRef.current]);
+          sessionFinalRef.current = "";
+          interimRef.current = "";
+          setFinalTranscript(committedRef.current);
+          setInterimTranscript("");
           try {
             recognition.start();
           } catch (e) {
@@ -146,7 +169,7 @@ export default function AudioRecorder({
     return () => {
       // Cleanup on unmount: detach handlers first so a late onend can't
       // restart the mic, then stop and abort to release it.
-      mountedRef.current = false;
+      recordingRef.current = false;
       const recognition = recognitionRef.current;
       if (recognition) {
         recognition.onend = null;
@@ -170,21 +193,6 @@ export default function AudioRecorder({
     };
   }, []);
 
-  // Update recognition onend handler when isRecording changes
-  useEffect(() => {
-    if (recognitionRef.current) {
-      recognitionRef.current.onend = () => {
-        if (mountedRef.current && isRecording) {
-          try {
-            recognitionRef.current?.start();
-          } catch (e) {
-            // Ignore if already started
-          }
-        }
-      };
-    }
-  }, [isRecording]);
-
   // Stop (keeping the partial transcript) when disabled flips on mid-recording
   useEffect(() => {
     if (disabled && isRecording) {
@@ -201,11 +209,15 @@ export default function AudioRecorder({
     }
 
     try {
+      committedRef.current = "";
+      sessionFinalRef.current = "";
+      interimRef.current = "";
       setFinalTranscript("");
       setInterimTranscript("");
       setRecordingTime(0);
       
       recognitionRef.current.start();
+      recordingRef.current = true;
       setIsRecording(true);
 
       // Start timer
@@ -220,6 +232,7 @@ export default function AudioRecorder({
 
   const stopRecording = () => {
     if (recognitionRef.current && isRecording) {
+      recordingRef.current = false;
       recognitionRef.current.stop();
       setIsRecording(false);
 
@@ -229,7 +242,7 @@ export default function AudioRecorder({
       }
 
       // Combine final and interim transcripts
-      const fullTranscript = (finalTranscript + " " + interimTranscript).trim();
+      const fullTranscript = joinPhrases([finalTranscript, interimTranscript]);
       
       if (fullTranscript) {
         onTranscriptionComplete(fullTranscript);

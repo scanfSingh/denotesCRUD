@@ -4,6 +4,7 @@ import { logError } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { recordTranscriptionSpend } from "@/lib/ai/spend";
 import { getOpenAIClient } from "@/lib/audio/openaiClient";
@@ -16,6 +17,7 @@ const tooLarge = () =>
   NextResponse.json({ error: "Audio file is too large" }, { status: 413 });
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   try {
     const session = await auth();
     if (!session) {
@@ -59,7 +61,8 @@ export async function POST(request: NextRequest) {
       client,
       buffer,
       "audio.webm",
-      audioFile.type || "audio/webm"
+      audioFile.type || "audio/webm",
+      { deadlineAt: aiDeadline(startedAt) }
     );
 
     await recordTranscriptionSpend({ model, durationSeconds, bytes: audioFile.size });

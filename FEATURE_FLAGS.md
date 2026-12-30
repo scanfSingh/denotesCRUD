@@ -10,6 +10,8 @@ Add these to your `.env.local` file. Set to `"false"` to disable a feature, or `
 
 Live flag values are stored in MongoDB and read through a plain `findOne` (the document is only written when it is missing, to seed it). Each server instance caches the value in memory for 30 seconds. A change made at /admin/flags is visible immediately on the instance that saved it; other server instances may take up to 30 seconds to reflect it. If the database is unreachable, the last cached value is used, else the env-var defaults.
 
+Two API routes check their flag on the server as well: `/api/interview/start` (`interview.enabled`) and `/api/rag/chat` (`ragChat.enabled`). They use the stored value, so a feature stored as on works even if its env-var default is off. When the flag is off, a signed-in user gets HTTP 404 with a "switched off right now" message, and nothing is saved, counted or sent to the AI. Interviews that are already open can still be answered and finished. If the stored flags cannot be read, these routes use the last value the instance read; if there is none they answer 503, not the env-var default.
+
 ## Available Feature Flags
 
 ### Audio Notes Features
@@ -66,7 +68,10 @@ The `/topics` UX redesign (single header, subject rail, inline editor, reading p
 | `NEXT_PUBLIC_FF_API_STATUS` | `true` | Show API status indicator |
 
 ### Mock Interview (base flag)
-- `NEXT_PUBLIC_FF_INTERVIEW` (`interview.enabled`, default **off**; only the exact value `"true"` turns it on): shows the mock interview feature. **Must be `true` in production** or the feature stays hidden. It is a `NEXT_PUBLIC_` variable inlined at build time, so redeploy after changing it. Requires `GEMINI_API_KEY` or `GROQ_API_KEY`. See MOCK_INTERVIEW_SETUP.md.
+- `NEXT_PUBLIC_FF_INTERVIEW` (`interview.enabled`, default **off**; only the exact value `"true"` turns it on): shows the mock interview feature. **Must be `true` in production** or the feature stays hidden. It is a `NEXT_PUBLIC_` variable inlined at build time, so redeploy after changing it. Requires `GEMINI_API_KEY` or `GROQ_API_KEY`. See MOCK_INTERVIEW_SETUP.md. Also checked on the server when an interview starts.
+
+### Notes chat
+- `NEXT_PUBLIC_FF_RAG_CHAT` (`ragChat.enabled`, default **off**; only the exact value `"true"` turns it on): shows the notes chat widget. Also checked on the server for every message. See RAG_CHAT_SETUP.md.
 
 ### AI usage limits (always on, no flag)
 Every paid-AI user action is counted per user, per feature, per UTC day (MongoDB collection `ai_usage`, old counters expire automatically). Admins are exempt from these daily limits (but not from the monthly AI budget below). When the limit is reached the API returns HTTP 429 with code `AI_LIMIT_REACHED` and the UI shows "You've reached today's limit for ... It resets at 00:00 UTC." If the counter store fails, the request is refused. A blocked attempt still counts. These are server-side env vars (not `NEXT_PUBLIC_`); a missing, non-numeric or non-positive value falls back to the default.

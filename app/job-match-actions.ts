@@ -4,6 +4,7 @@ import { getCurrentUserId, getTopics, createTopic } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
 import { AiUnavailableError, generateJsonText } from "@/lib/jobReady/llm";
 import { isJobMatchEnabled } from "@/lib/jobMatch/gates";
 import { validateJd } from "@/lib/jobMatch/validate";
@@ -38,6 +39,7 @@ async function loadCvTopics(userId: string): Promise<MatchCvTopic[]> {
 }
 
 export async function analyzeJobDescription(jd: string): Promise<JobMatchResult> {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     if (!isJobMatchEnabled()) return { success: false, error: "Disabled" };
@@ -52,7 +54,9 @@ export async function analyzeJobDescription(jd: string): Promise<JobMatchResult>
 
     let raw: string;
     try {
-      raw = await generateJsonText(EXTRACT_SYSTEM, buildExtractUser(checked.value));
+      raw = await generateJsonText(EXTRACT_SYSTEM, buildExtractUser(checked.value), {
+        deadlineAt: aiDeadline(startedAt),
+      });
     } catch (error) {
       if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
       if (error instanceof AiUnavailableError) {

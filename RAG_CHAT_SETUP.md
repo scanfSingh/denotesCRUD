@@ -29,7 +29,7 @@ process required).
                                                                      │
                                                                      ▼
                                                 Gemini (falls back to Groq
-                                                  on quota/rate-limit errors)
+                                                  on any error or timeout)
                                                                      │
                                                                      ▼
                                                       answer + source URLs
@@ -50,8 +50,8 @@ process required).
    Gemini API key - it has a free tier, which is why it's used as the
    primary generation provider here
 2. Optionally, also create a key at [console.groq.com](https://console.groq.com/keys).
-   Groq is used automatically as a fallback if Gemini returns a
-   quota/rate-limit error (e.g. once the free tier is used up for the day)
+   Groq is used automatically as a fallback if Gemini returns an error
+   (e.g. once the free tier is used up for the day) or doesn't answer in time
 3. Note: this project separately depends on `openai` for the unrelated
    audio notes feature (`OPENAI_API_KEY`) - that's a different key/feature
    and isn't used by RAG chat anymore
@@ -172,6 +172,14 @@ feature on) but isn't required day to day.
   raise this further (Pro/Enterprise plans support up to 800s, see
   [Vercel's function duration docs](https://vercel.com/docs/functions/configuring-functions/duration))
   or call the endpoint with smaller batches of URLs.
+- **Time limits**: `/api/rag/chat` sets `maxDuration = 60`. The search and the
+  answer together end after 45 seconds, or 52 seconds after the request
+  started. Gemini gets at most 25 of them when a Groq key is set. Each vector
+  search stops after 8 seconds, and each index write or reset after 15,
+  retries included.
+- A re-index clears the namespace before it writes. If a write times out, the
+  user's index can stay incomplete until the next edit or sync. Saved notes
+  are not affected.
 - Nothing here needs persistent disk or a long-running process, which
   is exactly what made the original local/Ollama version incompatible
   with Vercel - Gemini, Groq, and Upstash Vector are all plain HTTPS APIs.

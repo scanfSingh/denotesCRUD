@@ -5,6 +5,8 @@ jest.mock("@/lib/logger", () => ({
   logWarn: jest.fn(),
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
+// The feature gate has its own tests; here the feature is on.
+jest.mock("@/lib/featureGate", () => ({ featureGateResponse: async () => null }));
 const mockAuth = jest.fn();
 jest.mock("@/lib/auth", () => ({ auth: () => mockAuth() }));
 jest.mock("@/lib/featureFlags", () => ({

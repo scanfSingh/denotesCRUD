@@ -6,6 +6,7 @@
 import OpenAI from "openai";
 import { interviewConfig } from "./config";
 import { logError, logWarn } from "@/lib/logger";
+import { requestTime, withTimeout, type AiCallOptions } from "@/lib/ai/deadline";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
 import { recordTokenSpend } from "@/lib/ai/spend";
@@ -38,7 +39,7 @@ function isGeminiQuotaError(status: number, body: string): boolean {
   return status === 429 || body.includes("RESOURCE_EXHAUSTED");
 }
 
-async function generateWithGemini(userPrompt: string): Promise<string> {
+async function generateWithGemini(userPrompt: string, options: AiCallOptions): Promise<string> {
   if (!interviewConfig.gemini.apiKey) {
     throw new Error("GEMINI_API_KEY is not set.");
   }
@@ -47,17 +48,21 @@ async function generateWithGemini(userPrompt: string): Promise<string> {
 
   const url = geminiUrl(interviewConfig.gemini.model);
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: geminiHeaders(interviewConfig.gemini.apiKey),
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      generationConfig: { temperature: interviewConfig.gemini.temperature },
-    }),
+  const timeoutMs = requestTime(options.deadlineAt, Boolean(interviewConfig.groq.apiKey), options.primaryMs);
+  const { res, bodyText } = await withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: geminiHeaders(interviewConfig.gemini.apiKey),
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        generationConfig: { temperature: interviewConfig.gemini.temperature },
+      }),
+      ...(signal ? { signal } : {}),
+    });
+    return { res, bodyText: await res.text() };
   });
 
-  const bodyText = await res.text();
   if (!res.ok) {
     if (isGeminiQuotaError(res.status, bodyText)) {
       throw new GeminiQuotaError(redactSecret(bodyText, interviewConfig.gemini.apiKey).slice(0, 300));
@@ -90,17 +95,23 @@ function getGroqClient(): OpenAI {
   return _groqClient;
 }
 
-async function generateWithGroq(userPrompt: string): Promise<string> {
+async function generateWithGroq(userPrompt: string, options: AiCallOptions): Promise<string> {
   if (await isProviderOverCap("groq")) throw new AiBudgetError();
 
-  const completion = await getGroqClient().chat.completions.create({
-    model: interviewConfig.groq.model,
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: userPrompt },
-    ],
-    temperature: interviewConfig.groq.temperature,
-  });
+  const groq = getGroqClient();
+  const completion = await withTimeout(requestTime(options.deadlineAt, false), (signal) =>
+    groq.chat.completions.create(
+      {
+        model: interviewConfig.groq.model,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: interviewConfig.groq.temperature,
+      },
+      signal ? { signal } : undefined
+    )
+  );
   const text = completion.choices[0]?.message?.content?.trim() || "";
   await recordTokenSpend({
     provider: "groq",
@@ -112,17 +123,17 @@ async function generateWithGroq(userPrompt: string): Promise<string> {
   return text;
 }
 
-export async function generateRevisionTip(input: {
-  topic: string;
-  weakAnswers: WeakAnswer[];
-}): Promise<string> {
+export async function generateRevisionTip(
+  input: { topic: string; weakAnswers: WeakAnswer[] },
+  options: AiCallOptions = {}
+): Promise<string> {
   const userPrompt = buildUserPrompt(input.topic, input.weakAnswers);
 
   let geminiBlocked = false;
 
   if (interviewConfig.gemini.apiKey) {
     try {
-      const text = await generateWithGemini(userPrompt);
+      const text = await generateWithGemini(userPrompt, options);
       if (text) return text;
     } catch (err) {
       if (err instanceof AiBudgetError) geminiBlocked = true;
@@ -136,7 +147,7 @@ export async function generateRevisionTip(input: {
 
   if (interviewConfig.groq.apiKey) {
     try {
-      const text = await generateWithGroq(userPrompt);
+      const text = await generateWithGroq(userPrompt, options);
       if (text) return text;
       throw new Error("Empty response from Groq");
     } catch (err) {

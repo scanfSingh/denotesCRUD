@@ -155,6 +155,19 @@ describe("recordTranscriptionSpend", () => {
     expect(lastUpdate()[1].$inc.audioSeconds).toBe(300);
   });
 
+  it.each([
+    ["the reported length when it is larger", 60, 200_000, 60, "duration"],
+    ["the reported length on a tie", 50, 200_000, 50, "duration"],
+    ["the file size estimate when it is larger", 10, 200_000, 50, "estimated-bytes"],
+    ["at most 300 seconds for a long reported length", 900, 1, 300, "duration"],
+    ["at most 300 seconds for a large file", 10, 4 * 1024 * 1024, 300, "estimated-bytes"],
+  ])("uses %s", async (_name, durationSeconds, bytes, seconds, method) => {
+    await recordTranscriptionSpend({ model: "whisper-1", durationSeconds, bytes, now: NOW });
+    const [, update] = lastUpdate();
+    expect(update.$inc.audioSeconds).toBe(seconds);
+    expect(update.$inc[`methods.${method}`]).toBe(1);
+  });
+
   it("never throws", async () => {
     mockUpdateOne.mockRejectedValue(new Error("down"));
     await expect(recordTranscriptionSpend({ model: "whisper-1", bytes: 1, now: NOW })).resolves.toBeUndefined();

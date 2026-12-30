@@ -16,6 +16,7 @@ import AudioRecorder from "../components/AudioRecorder";
 import DownloadButton from "../components/DownloadButton";
 import ReportLink from "../components/ReportLink";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
+import { TRANSCRIPT_SAVED_WITHOUT_AI } from "@/lib/ai/messages";
 import { NOTE_TOO_LARGE, isNoteSaveTooLarge } from "@/lib/notes/limits";
 
 export default function AudioNotesPage() {
@@ -119,6 +120,7 @@ export default function AudioNotesPage() {
       let noteContent: string;
       let noteSummary = "";
       let limitMessage: string | null = null;
+      let savedMessage = "Note saved successfully!";
 
       if (enableAiProcessing) {
         // Process with AI
@@ -136,7 +138,8 @@ export default function AudioNotesPage() {
         } else {
           // Fallback to basic note if AI fails. A 429 means today's AI limit
           // is used up and a 503 AI_BUDGET_REACHED means the monthly budget is:
-          // still save the basic note, but tell the user why.
+          // still save the basic note, but tell the user why. A 413 means the
+          // transcript is too long for AI.
           if (processResponse.status === 429) {
             const limitBody = await processResponse.json().catch(() => null);
             limitMessage = limitBody?.error ?? "You've reached today's AI limit. It resets at 00:00 UTC.";
@@ -145,6 +148,8 @@ export default function AudioNotesPage() {
             if (budgetBody?.code === "AI_BUDGET_REACHED") {
               limitMessage = budgetBody.error ?? "AI features are paused for the rest of the month.";
             }
+          } else if (processResponse.status === 413) {
+            savedMessage = TRANSCRIPT_SAVED_WITHOUT_AI;
           }
           const words = transcription.trim().split(/\s+/);
           const titleWords = words.slice(0, 6).join(" ");
@@ -179,7 +184,7 @@ export default function AudioNotesPage() {
       const result = await createNote(noteFormData);
 
       if (result.success) {
-        setSuccess("Note saved successfully!");
+        setSuccess(savedMessage);
         if (limitMessage) setError(limitMessage);
         await loadNotes();
         // Pre-fill form with the created note for editing
@@ -307,16 +312,24 @@ export default function AudioNotesPage() {
           </div>
 
           {/* Success/Error Messages */}
-          {success && (
-            <div className="mb-6 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg">
-              {success}
-            </div>
-          )}
-          {error && (
-            <div className="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
-              {error}
-            </div>
-          )}
+          <div role="status">
+            {success && (
+              <div
+                className={`mb-6 p-4 border rounded-lg ${
+                  success === TRANSCRIPT_SAVED_WITHOUT_AI
+                    ? "bg-yellow-100 border-yellow-400 text-yellow-800"
+                    : "bg-green-100 border-green-400 text-green-700"
+                }`}
+              >
+                {success}
+              </div>
+            )}
+            {error && (
+              <div className="mb-6 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+                {error}
+              </div>
+            )}
+          </div>
 
           {/* Processing Indicator */}
           {processing && (

@@ -78,7 +78,8 @@ const noButton = (name: string | RegExp) => expect(screen.queryByRole("button", 
 const box = () => screen.getByLabelText("Your answer");
 const noBox = () => expect(screen.queryByLabelText("Your answer")).toBeNull();
 const log = () => screen.getByRole("log");
-const slot = () => screen.getByRole("status");
+// The first status is the message slot; the answer box has its own for the length.
+const slot = () => screen.getAllByRole("status")[0];
 const tab = (name: string) => screen.getByRole("tab", { name });
 const settle = (ms = 0) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
 const deferred = () => {

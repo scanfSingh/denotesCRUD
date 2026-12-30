@@ -12,8 +12,8 @@
 import OpenAI from "openai";
 import type { AiProvider } from "@/types/aiSpend";
 import { interviewConfig } from "./config";
-import { AI_PRIMARY_MS } from "./finishConfig";
 import { logError, logWarn } from "@/lib/logger";
+import { requestTime, withTimeout, type AiCallOptions } from "@/lib/ai/deadline";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
 import { recordTokenSpend } from "@/lib/ai/spend";
@@ -292,27 +292,6 @@ interface RequestOptions {
   onRequest?: () => void;
 }
 
-/** Runs a request with an optional time limit; without one, no signal is passed. */
-async function withTimeout<T>(
-  timeoutMs: number | undefined,
-  run: (signal?: AbortSignal) => Promise<T>
-): Promise<T> {
-  if (timeoutMs === undefined) return run();
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error("AI request timed out"));
-      controller.abort();
-    }, timeoutMs);
-  });
-  try {
-    return await Promise.race([run(controller.signal), expired]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Sends one Gemini request and records its cost. Does not check the budget. */
 async function requestGemini(
   systemPrompt: string,
@@ -401,31 +380,18 @@ async function requestGroq(
   return text;
 }
 
-/** Time for the next request: capped while a backup can still follow. Throws when none is left. */
-function requestTime(deadlineAt: number | undefined, hasBackup: boolean): number | undefined {
-  if (deadlineAt === undefined) return undefined;
-  const left = deadlineAt - Date.now();
-  if (left <= 0) throw new Error("No time left for an AI request");
-  return hasBackup ? Math.min(AI_PRIMARY_MS, left) : left;
-}
-
-interface DeadlineOptions {
-  /** Epoch ms at which the whole call, backup included, must have ended. */
-  deadlineAt?: number;
-}
-
 /** Runs Gemini first, then Groq; returns the raw model text. */
 async function generateRaw(
   systemPrompt: string,
   userPrompt: string,
-  { deadlineAt }: DeadlineOptions = {}
+  { deadlineAt, primaryMs }: AiCallOptions = {}
 ): Promise<string> {
   let geminiBlocked = false;
 
   if (interviewConfig.gemini.apiKey) {
     try {
       if (await isProviderOverCap("gemini")) throw new AiBudgetError();
-      const timeoutMs = requestTime(deadlineAt, Boolean(interviewConfig.groq.apiKey));
+      const timeoutMs = requestTime(deadlineAt, Boolean(interviewConfig.groq.apiKey), primaryMs);
       const raw = await requestGemini(systemPrompt, userPrompt, { timeoutMs });
       if (raw) return raw;
     } catch (err) {
@@ -552,7 +518,7 @@ export async function generateFinalReport(
 export async function generateInterviewTurn(
   input: InterviewSessionInput,
   isFinal: boolean,
-  options: DeadlineOptions = {}
+  options: AiCallOptions = {}
 ): Promise<InterviewResult> {
   const userPrompt = buildUserPrompt(input, isFinal);
   const systemPrompt = buildSystemPrompt(input.round, input.mode, input.adaptive);
@@ -573,7 +539,7 @@ export async function generateAnswerFeedback(
   question: string,
   answer: string,
   round: InterviewRound = "technical",
-  options: DeadlineOptions = {}
+  options: AiCallOptions = {}
 ): Promise<{ feedback: AnswerFeedback | null }> {
   const raw = await generateRaw(
     buildFeedbackOnlyPrompt(round),

@@ -144,7 +144,7 @@ export default function RagChatWidget() {
               </div>
             )}
             {error && (
-              <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400">{error}</p>
             )}
           </div>
 
@@ -160,8 +160,9 @@ export default function RagChatWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask a question..."
-              disabled={loading}
-              className="flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-900 focus:border-purple-500 focus:outline-none dark:border-gray-600 dark:text-gray-100"
+              // Read-only instead of disabled, so focus stays in the box.
+              readOnly={loading}
+              className="read-only:opacity-60 flex-1 rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-900 focus:border-purple-500 focus:outline-none dark:border-gray-600 dark:text-gray-100"
             />
             <button
               type="submit"
