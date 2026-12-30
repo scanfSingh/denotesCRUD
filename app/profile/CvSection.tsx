@@ -13,6 +13,7 @@ import { useFeatureFlags } from "@/app/components/FeatureFlagsProvider";
 import { getCvStopped } from "@/app/components/home/cvStopped";
 import { useCvUpload } from "@/app/components/home/useCvUpload";
 import type { JobReadyView } from "@/lib/jobReady/types";
+import PrivacyLink from "@/app/components/PrivacyLink";
 
 const card =
   "mt-6 bg-white dark:bg-gray-800 mono:bg-white rounded-2xl shadow-xl border border-gray-200 dark:border-gray-700 mono:border-black p-6";
@@ -284,6 +285,11 @@ export default function CvSection() {
             </button>
           )}
         </div>
+
+        <PrivacyLink
+          variant="form"
+          className="flex min-h-11 w-fit items-center text-sm underline text-blue-700 dark:text-blue-300 mono:text-black"
+        />
 
         {notice && (
           <p role="status" className={bodyText}>

@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import GuestHome from "../GuestHome";
 import { getGuestFaq } from "../guestFeatures";
 
+import { PrivacyLinkProvider } from "../../PrivacyLink";
 let mockFlags: Record<string, Record<string, boolean>>;
 jest.mock("@/app/components/FeatureFlagsProvider", () => ({
   useFeatureFlags: () => mockFlags,
@@ -292,4 +293,15 @@ describe("GuestHome robustness and SSR", () => {
     expect(html).toContain("Do I need a CV to use denotes?");
     expect(html).toContain("<details");
   });
+});
+
+it("links to the privacy page last in the footer, only while published", () => {
+  render(<PrivacyLinkProvider published><GuestHome /></PrivacyLinkProvider>);
+  const links = within(screen.getByRole("navigation", { name: "Footer" })).getAllByRole("link");
+  expect(links[links.length - 1]).toHaveAttribute("href", "/privacy");
+});
+
+it("has no privacy link while unpublished", () => {
+  render(<GuestHome />);
+  expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
 });

@@ -10,6 +10,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import { RETURN_PARAM, safeReturnPath } from "@/lib/security/returnPath";
 import Navigation from "../components/Navigation";
 import AuthLoader from "../components/AuthLoader";
+import PrivacyLink from "@/app/components/PrivacyLink";
 import InboxScreen, {
   MessageBox,
   OUTLINE_BUTTON,
@@ -527,6 +528,12 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
             )}
             <span>{googleLoading ? "Connecting..." : `${isLogin ? "Sign in" : "Sign up"} with Google`}</span>
           </button>
+          {!isLogin && (
+            <PrivacyLink
+              variant="form"
+              className="mx-auto mt-2 flex min-h-11 w-fit items-center text-center text-sm text-blue-700 dark:text-blue-300 mono:text-black underline"
+            />
+          )}
         </div>
       </form>
     </div>

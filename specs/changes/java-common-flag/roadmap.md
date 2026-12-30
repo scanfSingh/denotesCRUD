@@ -64,6 +64,7 @@ Counted from the source: 109 exported server actions (45 in `app/actions.ts` + 6
 | `app/ai-spend-actions.ts` (3) | getAiSpendDashboard, setAiBudgetCap, resetAiBudgetCap | S3 |
 | `app/announcements-actions.ts` (3) | getWhatsNew, markAnnouncementsRead, setFeatureEmailsPreference | S3 |
 | `app/admin-announcements-actions.ts` (5) | getAnnouncementsAdminData, saveAnnouncement, publishAnnouncement, unpublishAnnouncement; sendAnnouncementEmailsNow | S3 (first four), S4 (sendAnnouncementEmailsNow) |
+| `app/admin-privacy-actions.ts` (2) | getPrivacyAdminData, savePrivacySettingsAction | S3 |
 | `app/daily-practice-actions.ts` (4) | getTodayPractice, submitDailyPractice (done: data via Java; AI scoring finishes in S5); getPracticeReminderPref, setPracticeReminderPref | done / S5 / S4 |
 | `app/invite-actions.ts` (7) | createEmailInvite, getMyInviteLink, regenerateInviteLink, listMyInvites, revokeInvite, redeemInviteAction, stashInviteForOAuth | S2 (stashInviteForOAuth stays: sets a cookie) |
 | `app/job-match-actions.ts` (3) | analyzeJobDescription, getLatestJobMatch, addJobMatchGapsAsTopics | S5 |

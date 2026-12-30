@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { FeatureFlags } from "@/lib/featureFlags";
 import Logo from "../Logo";
 import { getLandingContent, type LandingItem } from "./landingContent";
+import PrivacyLink from "../PrivacyLink";
 
 const FOCUS =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950";
@@ -155,6 +156,7 @@ export default function MockInterviewLanding({ flags }: { flags: FeatureFlags })
           <Link href={SIGN_IN} className={TEXT_LINK}>
             Sign in
           </Link>
+          <PrivacyLink variant="footer" className={TEXT_LINK} />
         </nav>
       </footer>
     </div>

@@ -184,6 +184,17 @@ Test it with a **test account only**, never your own:
 - Not removed at once: backups and logs of the providers, and emails already sent.
 - You can turn the flag off at any time. That stops new requests; a deletion that has started still finishes.
 
+## Privacy page
+
+`/privacy` is off until you publish it.
+
+1. Sign in as an admin and open `/admin/privacy` ("Privacy page" in the sidebar).
+2. Fill in "Who runs denotes", "Contact email" (shown publicly) and "How long CVs are kept" (your own words), then Save. denotes does not delete CVs automatically, and the page says so.
+3. Turn on "Privacy page" at `/admin/flags`.
+4. Open `/privacy` signed out and read it. It describes what the code does; check that it matches your deployment and meets your own legal obligations, which denotes does not assess.
+
+It can take 30 seconds for a change to show everywhere. To take the page down, turn the flag off or clear one of the three fields and save.
+
 ## Brand assets
 
 The "denotes" mark geometry lives in `lib/brand/logo.ts` and is rendered by `app/components/Logo.tsx`. The static files (`app/icon.svg`, `app/apple-icon.svg`) are hand-authored from the same numbers. The raster outputs (`public/icons/*.png`, `public/apple-touch-icon.png`, `app/favicon.ico`, `public/favicon.ico`) and `public/icon.svg` are generated and committed. After changing the mark, regenerate them with:

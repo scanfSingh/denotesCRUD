@@ -25,6 +25,7 @@ import LiveSlot from "./LiveSlot";
 import PastInterviews, { pastInterviewId } from "./PastInterviews";
 import type { InterviewFailure, SavedTurn } from "@/types/interview";
 import { INTERVIEW_START_FAILED, LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
+import PrivacyLink from "@/app/components/PrivacyLink";
 import {
   ANSWER_COUNTER_FROM,
   MAX_ANSWER_CHARS,
@@ -1042,6 +1043,7 @@ export default function MockInterviewApp() {
                       {resumeError}
                     </p>
                   )}
+                  <PrivacyLink variant="form" className="mt-1.5 flex min-h-11 w-fit items-center text-xs text-purple-300 underline" />
                 </div>
 
                 <div>

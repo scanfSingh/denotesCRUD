@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import PrivacyLink from "@/app/components/PrivacyLink";
 import FocusedHeading from "./FocusedHeading";
 
 export const metadata: Metadata = {
@@ -60,6 +61,10 @@ export default async function AccountDeletedPage({
         >
           Go to the home page
         </Link>
+        <PrivacyLink
+          variant="footer"
+          className="mt-4 ml-4 inline-flex min-h-11 items-center font-medium underline text-blue-700 dark:text-blue-300 mono:text-black"
+        />
       </div>
     </div>
   );

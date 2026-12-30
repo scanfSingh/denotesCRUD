@@ -33,6 +33,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 | `NEXT_PUBLIC_FF_ANALYTICS` | on | Growth funnel events and admin section |
 | `NEXT_PUBLIC_FF_DAILY_PRACTICE`, `NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS` | on | Reminders need `CRON_SECRET` and `RESEND_API_KEY` |
 | `NEXT_PUBLIC_FF_ACCOUNT_DELETION` | off | Account deletion in Profile. Run the test in QUICK_START.md "Account deletion" before turning it on; needs `CRON_SECRET` for automatic retry |
+| `NEXT_PUBLIC_FF_PRIVACY_PAGE` | off | `/privacy`. Also needs the three details at `/admin/privacy`; see QUICK_START.md "Privacy page" |
 | `NEXT_PUBLIC_FF_JOB_READY_*`, `NEXT_PUBLIC_FF_INTERVIEW_*` | on | Other defaults are on; see FEATURE_FLAGS.md |
 
 ## Owner actions pending
@@ -41,6 +42,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 - Set a spending cap with OpenAI for `OPENAI_API_KEY`.
 - Set `CRON_SECRET` to a long random string.
 - Test account deletion with a test account (QUICK_START.md "Account deletion"), then decide when to turn on `account.selfDeletion` at `/admin/flags`.
+- Publish the privacy page: decide who runs denotes, the public contact address and how long CVs are kept, enter them at `/admin/privacy`, then turn on `privacy.page` (QUICK_START.md "Privacy page").
 - Set `ADMIN_EMAIL` and make sure that account's email is verified.
 - After deploy: verify the app connects to Atlas (sign in and open the home page). MongoDB TLS certificate and hostname checks are now on; if the connection fails, revert the commit that removed the relaxed TLS options.
 - After deploy: open `/api/health`. It needs no sign-in and answers 200 `{"status":"ok"}` when the app can reach the database, else 503 `{"status":"not ok"}`. Each server instance checks at most once per 30 seconds, so a change can take that long to show. The Uptime workflow in GitHub Actions calls it every 15 minutes: run it once by hand after the first deploy, keep GitHub Actions failure emails on, and re-enable the schedule if GitHub pauses it after 60 days without repository activity.

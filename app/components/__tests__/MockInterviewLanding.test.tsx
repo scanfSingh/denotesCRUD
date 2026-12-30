@@ -6,6 +6,7 @@ import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import MockInterviewLanding from "../mockInterview/MockInterviewLanding";
 import { getLandingContent } from "../mockInterview/landingContent";
 
+import { PrivacyLinkProvider } from "../PrivacyLink";
 const ON = {
   enabled: true,
   roundsPractice: true,
@@ -99,4 +100,12 @@ describe("MockInterviewLanding", () => {
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
     screen.getAllByRole("link").forEach((l) => expect(l.className).toContain("min-h-11"));
   });
+});
+
+it("links to the privacy page in the footer, only while published", () => {
+  const element = <MockInterviewLanding flags={flags()} />;
+  const { rerender } = render(element);
+  expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
+  rerender(<PrivacyLinkProvider published>{element}</PrivacyLinkProvider>);
+  expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
 });

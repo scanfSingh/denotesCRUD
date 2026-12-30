@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 
+import { PrivacyLinkProvider } from "@/app/components/PrivacyLink";
 const TOKEN = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ";
 
 let params = new URLSearchParams();
@@ -184,5 +185,22 @@ describe("return address", () => {
     mockStatus = "authenticated";
     rerender(<LoginPage />);
     expect(mockReplace.mock.calls.every(([to]) => to === "/")).toBe(true);
+  });
+});
+
+describe("privacy link", () => {
+  const page = () =>
+    render(<PrivacyLinkProvider published><LoginPage /></PrivacyLinkProvider>);
+
+  it("shows under sign-up", () => {
+    params = new URLSearchParams({ mode: "signup" });
+    page();
+    expect(screen.getByRole("link", { name: "How denotes handles your data (opens in a new tab)" })).toHaveAttribute("href", "/privacy");
+  });
+
+  it("does not show on sign-in", () => {
+    params = new URLSearchParams();
+    page();
+    expect(screen.queryByRole("link", { name: "How denotes handles your data (opens in a new tab)" })).toBeNull();
   });
 });

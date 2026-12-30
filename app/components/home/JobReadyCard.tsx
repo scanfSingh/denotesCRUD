@@ -12,6 +12,7 @@ import { getCvStopped } from "./cvStopped";
 import { useCvUpload } from "./useCvUpload";
 import ShareReportCardButton from "./ShareReportCardButton";
 import { computeJobReadyVerdict } from "@/lib/interview/jobReadyVerdict";
+import PrivacyLink from "../PrivacyLink";
 
 interface Props {
   source: { status: SourceStatus; data: JobReadyView };
@@ -168,12 +169,16 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
     </h2>
   );
 
+  // Under every upload control; on its own line in the wrapping rows.
+  const privacyLink = <PrivacyLink variant="form" className={`${linkCls} flex min-h-11 w-full items-center underline`} />;
+
   const retryControls = (
     <div className="flex flex-wrap items-center gap-3">
       <button ref={retryRef} type="button" onClick={tryAgain} className={primaryBtn}>
         Try again
       </button>
       {fileInput("job-ready-replace", "Replace CV", "secondary")}
+      {privacyLink}
     </div>
   );
 
@@ -255,7 +260,12 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
             headingRef={headingRef}
             interviewEnabled={Boolean(flags.interview?.enabled)}
             topicsCount={summary.status === "ready" ? summary.data.totalCvTopics : doneCount}
-            replaceControl={fileInput("job-ready-replace", "Replace CV", "secondary")}
+            replaceControl={
+              <>
+                {fileInput("job-ready-replace", "Replace CV", "secondary")}
+                {privacyLink}
+              </>
+            }
             errorLine={errorLine}
             verdict={verdict}
             shareControl={shareOn ? <ShareReportCardButton /> : undefined}
@@ -273,6 +283,7 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
               </Link>
             </p>
             {errorLine}
+            {privacyLink}
           </div>
           {fileInput("job-ready-replace", "Replace CV", "secondary")}
         </section>
@@ -299,6 +310,7 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
               Create topics
             </button>
             {fileInput("job-ready-replace", "Replace CV", "secondary")}
+            {privacyLink}
           </div>
         </section>
       );
@@ -317,6 +329,7 @@ export default function JobReadyCard({ source, setView, onTopicsChanged, readine
         {errorLine}
         {dismissFailed && <p role="alert" className="text-sm text-red-300">Couldn&apos;t dismiss this. Please try again.</p>}
         <div>{fileInput("job-ready-upload", "Upload CV (PDF or DOCX, up to 5 MB)", "primary")}</div>
+        {privacyLink}
       </section>
     );
   };

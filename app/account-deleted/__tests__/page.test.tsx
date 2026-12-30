@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
+import { PrivacyLinkProvider } from "@/app/components/PrivacyLink";
 const mockRedirect = jest.fn((url: string) => {
   throw new Error(`redirect:${url}`);
 });
@@ -51,4 +52,9 @@ it.each([
   await show(state);
   expect(screen.getByText(manual)).toBeInTheDocument();
   expect(screen.queryByText(AUTO)).toBeNull();
+});
+
+it("also links to the privacy page while published", async () => {
+  render(<PrivacyLinkProvider published>{await AccountDeletedPage({ searchParams: Promise.resolve({ state: "done" }) })}</PrivacyLinkProvider>);
+  expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
 });

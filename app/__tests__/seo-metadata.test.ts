@@ -7,6 +7,7 @@ jest.mock("@/styles/globals.css", () => ({}), { virtual: true });
 jest.mock("@/app/providers", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/app/components/home/HomeClient", () => ({ __esModule: true, default: () => null }));
 jest.mock("@/lib/auth", () => ({ auth: jest.fn() }));
+jest.mock("@/lib/privacy/settings", () => ({ getPublishedPrivacy: jest.fn(async () => null) }));
 let mockInterview = true;
 jest.mock("@/app/feature-flags-actions", () => ({
   getAllFeatureFlags: jest.fn(async () => ({ interview: { enabled: mockInterview } })),

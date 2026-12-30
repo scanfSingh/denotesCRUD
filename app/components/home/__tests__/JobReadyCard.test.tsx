@@ -4,6 +4,7 @@ import JobReadyCard from "../JobReadyCard";
 import { dismissCvPrompt } from "@/app/job-ready-actions";
 import type { JobReadyView } from "@/lib/jobReady/types";
 
+import { PrivacyLinkProvider } from "../../PrivacyLink";
 let flags: Record<string, Record<string, boolean>>;
 jest.mock("../../FeatureFlagsProvider", () => ({ useFeatureFlags: () => flags }));
 jest.mock("@/app/job-ready-actions", () => ({ dismissCvPrompt: jest.fn() }));
@@ -338,4 +339,14 @@ describe("stopped part-way", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("too large");
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
+});
+
+it.each<[string, Partial<JobReadyView>]>([
+  ["no CV", {}],
+  ["a stored CV", { hasCv: true }],
+  ["finished topics", { hasCv: true, generation: { status: "done", done: 3, total: 3, failed: 0 } }],
+  ["a partial run", { hasCv: true, generation: { status: "partial", done: 1, total: 3, failed: 2 } }],
+])("links to the privacy page with %s", (_name, over) => {
+  render(<PrivacyLinkProvider published><Harness view={{ ...base, ...over }} /></PrivacyLinkProvider>);
+  expect(screen.getByRole("link", { name: "How denotes handles your data (opens in a new tab)" })).toHaveAttribute("href", "/privacy");
 });

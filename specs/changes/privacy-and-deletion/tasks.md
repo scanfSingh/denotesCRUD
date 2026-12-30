@@ -29,16 +29,16 @@ Owner's steps for 1.10, with a test account only: turn the flag on; create a sec
 Depends on part 1.
 
 **backend-engineer**
-- [ ] 2.1 `lib/privacy/settings.ts` and the flag `privacy.page`. Depends on nothing in this part (19 to 22)
-- [ ] 2.2 `app/admin-privacy-actions.ts`. Depends on 2.1 (20, 21)
-- [ ] 2.3 `lib/privacy/cvRemoval.ts` and `app/sitemap.ts`. Depends on 2.1 (19, 22, 26)
-- [ ] 2.4 Documents: the flag, the three settings and how to publish (21)
+- [x] 2.1 `lib/privacy/settings.ts` and the flag `privacy.page`. Depends on nothing in this part (19 to 22)
+- [x] 2.2 `app/admin-privacy-actions.ts`. Depends on 2.1 (20, 21)
+- [x] 2.3 `lib/privacy/cvRemoval.ts` and `app/sitemap.ts`. Depends on 2.1 (19, 22, 26)
+- [x] 2.4 Documents: the flag, the three settings and how to publish (21)
 
 **frontend-engineer** (depends on 2.1 to 2.3 for the types)
-- [ ] 2.5 `PrivacyLink.tsx`, `app/providers.tsx`, `app/layout.tsx` (19, 23)
-- [ ] 2.6 `app/privacy/page.tsx`, from "Privacy page facts" in design.md. Depends on 2.5 (19, 21, 22, 24 to 27)
-- [ ] 2.7 `/admin/privacy`: page, `PrivacyClient.tsx`, sidebar item (20, 21)
-- [ ] 2.8 The links in every place listed in `ux.md` section 5, and on `/account-deleted`. Depends on 2.5 (23)
+- [x] 2.5 `PrivacyLink.tsx`, `app/providers.tsx`, `app/layout.tsx` (19, 23)
+- [x] 2.6 `app/privacy/page.tsx`, from "Privacy page facts" in design.md. Depends on 2.5 (19, 21, 22, 24 to 27)
+- [x] 2.7 `/admin/privacy`: page, `PrivacyClient.tsx`, sidebar item (20, 21)
+- [x] 2.8 The links in every place listed in `ux.md` section 5, and on `/account-deleted`. Depends on 2.5 (23)
 
 ### Part 3: existing public text (frontend-engineer)
 Depends on part 2.
