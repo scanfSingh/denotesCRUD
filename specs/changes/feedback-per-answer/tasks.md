@@ -30,7 +30,7 @@ Depends on part 2. Criteria 3 to 3k, 4c, 4d.
 ### Final check (owner: backend-engineer)
 Depends on parts 1 to 3.
 - [x] 4.1 `npx tsc --noEmit`, the full Jest suite in two shards, `npm run build`
-- [ ] 4.2 The browser check in test.md; record what was run and what is still open
+- [x] 4.2 The browser check in test.md; record what was run and what is still open
 
 ## Notes
 - No new dependency, flag, environment variable, index, migration or AI call.

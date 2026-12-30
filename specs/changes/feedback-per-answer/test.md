@@ -35,6 +35,7 @@ Files: `match` = `lib/interview/__tests__/reportScores.test.ts`, `result` = `lib
 | 3e | Recovery rule as today. Practice with a minimum and 1 answer: no marker, no `tooFewAnswers` | `finish`, `sessionView.test.ts` |
 | 3f | Exact summary; the label contains the same words, also for none | `jobReadyVerdict.test.ts`, `JobReadyVerdict.test.tsx` |
 | 3g to 3i | The line for real and practice, changed in the same element; the real text when rounds are off; the button is described by it; none with either flag off | `minimum` |
+| 3l | The exact description of the real mode | `rounds.test.ts` |
 | 3j, 3k | "1 answer" and "3 answers" with the stored minimum; every case of `verdictNote`; right after finishing, past and print. An unmarked short interview sends no `tooFewAnswers` | `messages.test.ts`, `sessionView.test.ts`, `data.test.ts`, `minimum`, `print` |
 | 4a, 4b | New sentences; old ones gone; absent with the scores flag off | `home`, `landing` |
 | 4c, 4d | New sentences use the constant; 4c is absent with the verdict off | `home`, `GuestHome.threshold.test.tsx`, `landing`, `app/u/[slug]/__tests__/page.test.tsx` |

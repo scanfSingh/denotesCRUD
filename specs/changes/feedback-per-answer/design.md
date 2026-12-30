@@ -110,7 +110,7 @@ export function verdictNote(r: { excludedFromVerdict?: true; tooFewAnswers?: Ans
 | `lib/interview/messages.ts`, `app/interview-actions.ts`, `app/mock-interview/MockInterviewApp.tsx` | modify | 1, 2, 3 |
 | `types/interview.ts` (1), `app/api/interview/start/route.ts` (2) | modify | |
 | `lib/interview/setupPrefill.ts` | modify | 2, 3 |
-| `lib/interview/jobReadyVerdict.ts`, `store.ts`, `finish.ts`, `lib/export/data.ts`, `app/u/[slug]/ReportCardView.tsx` | modify | 3 |
+| `lib/interview/rounds.ts` (3l) and its test, `lib/interview/jobReadyVerdict.ts`, `store.ts`, `finish.ts`, `lib/export/data.ts`, `app/u/[slug]/ReportCardView.tsx` | modify | 3 |
 | `app/components/home/guestFeatures.ts`, `app/components/mockInterview/landingContent.ts` | modify: wording | 1, 3 |
 | `MOCK_INTERVIEW_SETUP.md` (1, 2, 3), `FEATURE_FLAGS.md` (1, 3) | modify | |
 | `lib/interview/__tests__/reportScores.test.ts`, `answerResult.test.ts`, `app/__tests__/interview-actions.scores.test.ts`, `app/mock-interview/__tests__/Transcript.test.tsx`, `page.scores.test.tsx` | add | 1 |

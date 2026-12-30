@@ -84,6 +84,11 @@ describe("getMyInterviewSessions", () => {
     add({ role });
     expect((await getMyInterviewSessions())[0]).toMatchObject({ role, roleGiven });
   });
+
+  it("treats any role of an interview with a stored minimum as given", async () => {
+    add({ role: "Software Engineer", minAnswersForVerdict: 5 });
+    expect((await getMyInterviewSessions())[0].roleGiven).toBe(true);
+  });
 });
 
 describe("getMyInterviewDetail", () => {

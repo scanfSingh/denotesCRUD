@@ -70,6 +70,7 @@ A job seeker who finishes a mock interview sees one overall score, although a sc
 - [ ] **3g** Before the start, above the start button: "An interview needs at least 5 answers to count towards Job ready."
   - 3h With practice selected it reads instead "Practice interviews don't count towards Job ready." It changes at once when the mode changes.
   - 3i With the verdict off, neither text shows.
+  - 3l The "Real interview" choice says "Can count towards Job ready." instead of "Counts towards Job ready."
 - [ ] **3j** When the minimum was not met, the report says under the overall score: "This interview doesn't count towards Job ready. It has 3 answers and needs at least 5." ("1 answer" for one.)
   - 3k It shows right after finishing, for the past interview and on the print/PDF page, with the minimum stored for that interview. It does not show for practice, for interviews that count, or with the verdict off.
 
