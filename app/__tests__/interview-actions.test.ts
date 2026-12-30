@@ -79,6 +79,11 @@ describe("getMyInterviewSessions", () => {
     expect(res[0].endedWithoutAnswers).toBe(true);
     expect(res[0].score).toBeUndefined();
   });
+
+  it.each([["Backend", true], ["Software Engineer", false], [" ", false]])("says whether the role %p was given", async (role, roleGiven) => {
+    add({ role });
+    expect((await getMyInterviewSessions())[0]).toMatchObject({ role, roleGiven });
+  });
 });
 
 describe("getMyInterviewDetail", () => {

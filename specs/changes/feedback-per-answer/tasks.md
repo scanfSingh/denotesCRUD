@@ -14,10 +14,10 @@ Depends on nothing. Criteria 1, 4a, 4b.
 
 ### Part 2: a role is required (owner: frontend-engineer)
 Depends on part 1. Criteria 2 to 2i.
-- [ ] 2.1 Refuse a missing role in the start route, before the CV is read; send a role in the existing route tests (2, 2c, 2e)
-- [ ] 2.2 Check, error, focus and server refusal in the form; type a role in the existing page tests. Depends on 2.1 (2a, 2b, 2d)
-- [ ] 2.3 `isGivenRole`, `roleGiven` in the list, the suggestion and its hint. Depends on 2.2 (2f to 2i)
-- [ ] 2.4 MOCK_INTERVIEW_SETUP.md: role required, suggestion, "Step 3"
+- [x] 2.1 Refuse a missing role in the start route, before the CV is read; send a role in the existing route tests (2, 2c, 2e)
+- [x] 2.2 Check, error, focus and server refusal in the form; type a role in the existing page tests. Depends on 2.1 (2a, 2b, 2d)
+- [x] 2.3 `isGivenRole`, `roleGiven` in the list, the suggestion and its hint. Depends on 2.2 (2f to 2i)
+- [x] 2.4 MOCK_INTERVIEW_SETUP.md: role required, suggestion, "Step 3"
 
 ### Part 3: minimum number of answers (owner: backend-engineer)
 Depends on part 2. Criteria 3 to 3k, 4c, 4d.

@@ -16,6 +16,8 @@ import { aiDeadline } from "@/lib/ai/deadline";
 import { INTERVIEW_START_FAILED, INTERVIEW_START_FAILED_CV_SAVED } from "@/lib/ai/messages";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { featureGateResponse } from "@/lib/featureGate";
+import { MESSAGES } from "@/lib/interview/messages";
+import { ROLE_REQUIRED } from "@/lib/interview/setupPrefill";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
 import { parseAdaptive, parseMode, parseRound, DEFAULT_MODE, DEFAULT_ROUND } from "@/lib/interview/rounds";
 
@@ -28,11 +30,12 @@ const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
 /**
  * POST /api/interview/start
  * multipart/form-data: resume (File, optional), skills (comma-separated
- * string), role (string), difficulty ("easy" | "medium" | "hard"),
+ * string), role (string, required), difficulty ("easy" | "medium" | "hard"),
  * duration ("30" | "60" | "90", minutes), and with interview.roundsPractice
  * on: round ("technical" | "behavioral" | "system-design" | "hr"),
  * mode ("practice" | "real"), adaptive ("true" | "false"). Unknown values
  * fall back to technical / real / false; with the flag off they are ignored.
+ * Without a role the reply is 400 ROLE_REQUIRED and nothing is saved or counted.
  *
  * A plain route rather than a server action because it needs to accept
  * a file upload - parses the resume, kicks off the interview with the
@@ -66,9 +69,13 @@ export async function POST(request: NextRequest) {
     }
 
     const formData = await request.formData();
+    const roleRaw = formData.get("role");
+    const role = typeof roleRaw === "string" ? roleRaw.trim() : "";
+    if (!role) {
+      return NextResponse.json({ error: MESSAGES.roleRequired, code: ROLE_REQUIRED }, { status: 400 });
+    }
     const resumeFile = formData.get("resume") as File | null;
     const skillsRaw = (formData.get("skills") as string) || "";
-    const role = ((formData.get("role") as string) || "Software Engineer").trim();
     const difficultyRaw = ((formData.get("difficulty") as string) || "medium").trim();
     const difficulty = (["easy", "medium", "hard"].includes(difficultyRaw) ? difficultyRaw : "medium") as
       | "easy"

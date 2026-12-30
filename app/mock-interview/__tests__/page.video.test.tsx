@@ -102,6 +102,7 @@ async function start() {
   const user = userEvent.setup();
   const view = render(<MockInterviewPage />);
   await user.upload(screen.getByLabelText(/resume/i), pdf());
+  await user.type(screen.getByLabelText("Target role"), "Engineer");
   await user.click(screen.getByRole("button", { name: /start interview/i }));
   await screen.findByText("Tell me about yourself");
   return { user, view };

@@ -36,7 +36,7 @@ const track = trackEvent as jest.Mock;
 const save = saveUserResume as jest.Mock;
 
 const request = (file?: { name: string; size: number }) =>
-  ({ formData: async () => ({ get: (k: string) => (k === "resume" && file) || null }) }) as unknown as NextRequest;
+  ({ formData: async () => ({ get: (k: string) => (k === "resume" && file) || (k === "role" && "Dev") || null }) }) as unknown as NextRequest;
 const CV = { name: "cv.pdf", size: 100 };
 
 beforeEach(() => {

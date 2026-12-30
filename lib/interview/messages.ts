@@ -100,6 +100,8 @@ export const MESSAGES = {
   confirmClose: "Close this interview? You can't add answers afterwards.",
   preparing: "Preparing your feedback...",
   notCounted: "This interview was started before an update, so it doesn't count towards Job ready.",
+  roleRequired: "Enter a target role to start your interview.",
+  roleSuggested: "From an earlier interview. You can change it.",
   scoresUnavailable: "We couldn't load the scores for your answers. Please open this report again later.",
   leaveTitle: "Leave this interview?",
   leaveBody:

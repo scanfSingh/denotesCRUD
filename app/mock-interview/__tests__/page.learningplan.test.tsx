@@ -98,6 +98,7 @@ describe("feedback-screen learning plan button", () => {
     const user = userEvent.setup();
     render(<MockInterviewPage />);
     await user.upload(screen.getByLabelText(/resume/i), new File(["x"], "cv.pdf", { type: "application/pdf" }));
+    await user.type(screen.getByLabelText("Target role"), "Engineer");
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     await screen.findByText("Tell me about yourself");
     await user.click(screen.getByRole("button", { name: /end interview/i }));

@@ -269,8 +269,16 @@ Once the flag is on, "Mock Interview" appears in the nav and as a home-screen
 quick action. The first time, upload a resume (PDF or DOCX only - legacy
 `.doc` and scanned image PDFs aren't supported); after that it's remembered,
 so later visits just show "Resume on file" with a "Replace" option instead
-of asking again. Optionally list skills to focus on, pick a difficulty and a
-duration (30/60/90 minutes), and start.
+of asking again. Enter a target role, optionally list skills to focus on, pick
+a difficulty and a duration (30/60/90 minutes), and start.
+
+A target role is required, on the page and on the server: without one,
+`/api/interview/start` replies 400 `ROLE_REQUIRED` before it saves a CV, counts
+towards the daily limit or calls the AI. The field is filled in for you from the
+link (`?role=`), or else from your most recent interview with a role you entered,
+and you can change it. "Software Engineer" is not suggested from earlier
+interviews, because it used to be stored when no role was entered. Existing
+interviews keep their stored role.
 
 Each question can be answered either by typing or - via the "Speak" toggle
 above the answer box - by voice: it reuses the same `AudioRecorder` component

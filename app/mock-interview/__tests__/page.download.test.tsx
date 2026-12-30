@@ -45,6 +45,7 @@ it("offers Download PDF on the feedback screen", async () => {
   a.endInterviewEarly.mockResolvedValue({ success: true, feedback });
   render(<MockInterviewApp />);
   await user.upload(screen.getByLabelText(/resume/i), new File(["x"], "cv.pdf", { type: "application/pdf" }));
+  await user.type(screen.getByLabelText("Target role"), "Engineer");
   await user.click(screen.getByRole("button", { name: /start interview/i }));
   await screen.findByText("Q1");
   await user.click(screen.getByRole("button", { name: /end interview/i }));

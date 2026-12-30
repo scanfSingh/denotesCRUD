@@ -31,7 +31,7 @@ import { AiLimitError, aiLimitMessage, enforceAiUse } from "@/lib/aiLimits/guard
 import { POST } from "../start/route";
 import { AiBudgetError } from "@/lib/ai/budget";
 
-const req = () => ({ formData: async () => ({ get: () => null }) }) as unknown as NextRequest;
+const req = () => ({ formData: async () => ({ get: (k: string) => (k === "role" ? "Dev" : null) }) }) as unknown as NextRequest;
 
 beforeEach(() => {
   jest.clearAllMocks();

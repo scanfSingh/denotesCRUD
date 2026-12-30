@@ -109,6 +109,7 @@ async function open(turns = ONE_OPEN, remainingMs = 20 * MIN) {
 async function pickCv(user: User) {
   await user.click(tab("Interview"));
   await user.upload(screen.getByLabelText(/resume/i), new File(["x"], "cv.pdf", { type: "application/pdf" }));
+  await user.type(screen.getByLabelText("Target role"), "Engineer");
 }
 
 describe("opening", () => {

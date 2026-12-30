@@ -13,7 +13,7 @@ import { useInterviewMedia } from "@/lib/interview/useInterviewMedia";
 import { useInterviewerVoice } from "@/lib/interview/useInterviewerVoice";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import CvBanner from "./CvBanner";
-import { parseSetupPrefill } from "@/lib/interview/setupPrefill";
+import { ROLE_REQUIRED, parseSetupPrefill } from "@/lib/interview/setupPrefill";
 import RoundModePicker from "./RoundModePicker";
 import AnswerFeedbackPanel from "./AnswerFeedbackPanel";
 import InlineConfirm from "./InlineConfirm";
@@ -145,6 +145,13 @@ export default function MockInterviewApp() {
 
   // Setup form
   const [role, setRole] = useState("");
+  const [roleError, setRoleError] = useState<string | null>(null);
+  // The role comes from an earlier interview and was not edited.
+  const [roleSuggested, setRoleSuggested] = useState(false);
+  // Set by typing, by a role in the link and by the first list: from then on nothing is suggested.
+  const roleSettledRef = useRef(false);
+  const roleRef = useRef<HTMLInputElement>(null);
+  const resumeRef = useRef<HTMLInputElement>(null);
   const [skills, setSkills] = useState("");
   const [difficulty, setDifficulty] = useState<"easy" | "medium" | "hard">("medium");
   const [duration, setDuration] = useState<Duration>(30);
@@ -288,7 +295,10 @@ export default function MockInterviewApp() {
   // Setup prefill: /mock-interview?role=...&skills=a,b (from /job-match). Read once on load.
   useEffect(() => {
     const prefill = parseSetupPrefill(window.location.search);
-    if (prefill.role) setRole(prefill.role);
+    if (prefill.role) {
+      setRole(prefill.role);
+      roleSettledRef.current = true;
+    }
     if (prefill.skills.length > 0) setSkills(prefill.skills.join(", "));
   }, []);
 
@@ -313,6 +323,22 @@ export default function MockInterviewApp() {
   useEffect(() => {
     void refreshPast().finally(() => setPastLoaded(true));
   }, [refreshPast]);
+
+  // Once per page load, from the first list that arrives. Rows are newest first.
+  useEffect(() => {
+    if (receivedAt === 0 || roleSettledRef.current) return;
+    roleSettledRef.current = true;
+    const earlier = pastSessions.find((s) => s.roleGiven);
+    if (!earlier) return;
+    setRole(earlier.role.trim());
+    setRoleSuggested(true);
+    setRoleError(null);
+  }, [receivedAt, pastSessions]);
+
+  // A suggestion that arrives while the field has focus is selected, so typing replaces it.
+  useEffect(() => {
+    if (roleSuggested && document.activeElement === roleRef.current) roleRef.current?.select();
+  }, [roleSuggested]);
 
   useEffect(() => {
     getLearningInsights().then(setInsights).catch(() => {});
@@ -446,19 +472,17 @@ export default function MockInterviewApp() {
     e.preventDefault();
     if (enteringRef.current) return;
     setSetupError(null);
-    setResumeError(null);
     setNotice(null);
     setTimeUp(false);
-    if (!resumeFile && !storedResume) {
-      setResumeError("Upload your resume (PDF or DOCX) to get started");
+    let cvProblem: string | null = null;
+    if (resumeFile) cvProblem = validateResumeFile(resumeFile);
+    else if (!storedResume) cvProblem = "Upload your resume (PDF or DOCX) to get started";
+    const givenRole = role.trim();
+    setResumeError(cvProblem);
+    setRoleError(givenRole ? null : MESSAGES.roleRequired);
+    if (cvProblem || !givenRole) {
+      setFocusNext({ el: () => (cvProblem ? resumeRef.current : roleRef.current) });
       return;
-    }
-    if (resumeFile) {
-      const fileError = validateResumeFile(resumeFile);
-      if (fileError) {
-        setResumeError(fileError);
-        return;
-      }
     }
 
     // Must run synchronously inside the click handler (before any await)
@@ -473,7 +497,7 @@ export default function MockInterviewApp() {
       // falls back to that saved copy.
       if (resumeFile) formData.append("resume", resumeFile);
       formData.append("skills", skills);
-      formData.append("role", role || "Software Engineer");
+      formData.append("role", givenRole);
       formData.append("difficulty", difficulty);
       formData.append("duration", String(duration));
       if (roundsOn) {
@@ -485,6 +509,11 @@ export default function MockInterviewApp() {
       const res = await fetch("/api/interview/start", { method: "POST", body: formData });
       const data = await res.json();
       if (!res.ok) {
+        if (data?.code === ROLE_REQUIRED) {
+          setRoleError(MESSAGES.roleRequired);
+          setFocusNext({ el: () => roleRef.current });
+          return;
+        }
         setSetupError(typeof data?.error === "string" ? data.error : INTERVIEW_START_FAILED);
         return;
       }
@@ -549,6 +578,7 @@ export default function MockInterviewApp() {
     setNotice(null);
     setSetupError(null);
     setResumeError(null);
+    setRoleError(null);
     setPastError(null);
     setSessionId(id);
     showSavedTurns(result.turns);
@@ -881,6 +911,7 @@ export default function MockInterviewApp() {
     setNotice(null);
     setSetupError(null);
     setResumeError(null);
+    setRoleError(null);
     setPastError(null);
     setResumeFile(null);
     setShowResumeInput(false);
@@ -954,7 +985,10 @@ export default function MockInterviewApp() {
                   ) : (
                     <>
                       <input
+                        ref={resumeRef}
                         id="resume-input"
+                        aria-invalid={resumeError ? true : undefined}
+                        aria-describedby={resumeError ? "resume-error" : undefined}
                         type="file"
                         accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                         onChange={(e) => {
@@ -1001,7 +1035,7 @@ export default function MockInterviewApp() {
                     </p>
                   )}
                   {resumeError && (
-                    <p role="alert" className="mt-1.5 text-xs text-red-400">
+                    <p id="resume-error" role="alert" className="mt-1.5 text-xs text-red-400">
                       {resumeError}
                     </p>
                   )}
@@ -1010,13 +1044,36 @@ export default function MockInterviewApp() {
                 <div>
                   <label htmlFor="role-input" className="block text-sm font-medium text-white mb-1.5">Target role</label>
                   <input
+                    ref={roleRef}
                     id="role-input"
                     type="text"
                     value={role}
-                    onChange={(e) => setRole(e.target.value)}
+                    onChange={(e) => {
+                      roleSettledRef.current = true;
+                      setRole(e.target.value);
+                      setRoleSuggested(false);
+                      setRoleError(null);
+                    }}
                     placeholder="e.g. Backend Engineer"
-                    className="w-full rounded-lg border border-white/[0.1] bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
+                    // Not `required`: the browser's own bubble would replace our message.
+                    aria-required="true"
+                    aria-invalid={roleError ? true : undefined}
+                    aria-describedby={roleError ? "role-error" : roleSuggested ? "role-hint" : undefined}
+                    className={`w-full rounded-lg border bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none ${
+                      roleError ? "border-red-400 focus:border-red-400" : "border-white/[0.1] focus:border-purple-500"
+                    }`}
                   />
+                  {roleError ? (
+                    <p id="role-error" role="alert" className="mt-1.5 text-xs text-red-400">
+                      {roleError}
+                    </p>
+                  ) : (
+                    roleSuggested && (
+                      <p id="role-hint" className="mt-1.5 text-xs text-slate-400">
+                        {MESSAGES.roleSuggested}
+                      </p>
+                    )
+                  )}
                 </div>
 
                 <div>

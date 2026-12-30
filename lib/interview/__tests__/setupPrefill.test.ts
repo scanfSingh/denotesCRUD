@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { buildInterviewHref, parseSetupPrefill } from "../setupPrefill";
+import { buildInterviewHref, isGivenRole, parseSetupPrefill } from "../setupPrefill";
 
 describe("parseSetupPrefill", () => {
   it("trims and parses role and skills", () => {
@@ -35,4 +35,15 @@ describe("buildInterviewHref", () => {
   it("returns the bare path when empty", () => {
     expect(buildInterviewHref("", [])).toBe("/mock-interview");
   });
+});
+
+describe("isGivenRole", () => {
+  it.each([
+    ["Backend Engineer", true],
+    ["Senior Software Engineer", true],
+    ["", false],
+    ["  ", false],
+    ["Software Engineer", false],
+    [" Software Engineer ", false],
+  ])("%p: %p", (role, given) => expect(isGivenRole({ role })).toBe(given));
 });

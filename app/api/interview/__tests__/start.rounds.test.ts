@@ -39,8 +39,10 @@ import { POST } from "../start/route";
 
 const mockFlags = featureFlags as unknown as { interview: { roundsPractice: boolean } };
 
-const req = (fields: Record<string, string>) =>
-  ({ formData: async () => ({ get: (k: string) => fields[k] ?? null }) }) as unknown as NextRequest;
+const req = (fields: Record<string, string>) => {
+  const sent: Record<string, string> = { role: "Dev", ...fields };
+  return { formData: async () => ({ get: (k: string) => sent[k] ?? null }) } as unknown as NextRequest;
+};
 
 beforeEach(() => {
   jest.clearAllMocks();

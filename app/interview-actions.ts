@@ -64,6 +64,7 @@ import {
 } from "@/lib/interview/sessionView";
 import { interviewConfig } from "@/lib/interview/config";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
+import { isGivenRole } from "@/lib/interview/setupPrefill";
 import { generateLearningInsights } from "@/lib/interview/insightsGenerator";
 import { getUserInsights, saveUserInsights, type LearningTopic } from "@/lib/interview/insightsStore";
 import type { AnswerInput, InterviewFailure, InterviewFailureCode, SavedTurn } from "@/types/interview";
@@ -589,6 +590,8 @@ export async function closePastInterview(sessionId: string): Promise<ClosePastIn
 export interface InterviewSummary {
   id: string;
   role: string;
+  /** The role may be suggested for the next interview. */
+  roleGiven: boolean;
   difficulty: string;
   durationMinutes: number;
   status: "in_progress" | "completed";
@@ -616,6 +619,7 @@ export async function getMyInterviewSessions(): Promise<InterviewSummary[]> {
     return {
       id: d._id.toString(),
       role: d.role,
+      roleGiven: isGivenRole(d),
       difficulty: d.difficulty,
       durationMinutes: d.durationMinutes,
       status: d.status,

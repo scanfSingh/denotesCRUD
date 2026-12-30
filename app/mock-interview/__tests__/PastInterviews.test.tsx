@@ -15,6 +15,7 @@ const OLD = "2025-01-01T00:00:00Z";
 const row = (over: Partial<InterviewSummary> = {}): InterviewSummary => ({
   id: "1",
   role: "Backend",
+  roleGiven: true,
   difficulty: "easy",
   durationMinutes: 30,
   status: "in_progress",

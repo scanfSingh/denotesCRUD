@@ -54,7 +54,7 @@ const UID = "507f1f77bcf86cd799439011";
 const SESSION = "507f1f77bcf86cd799439099";
 
 function request(fields: Record<string, string>, file?: { name: string; size: number }) {
-  const form = new Map<string, unknown>(Object.entries(fields));
+  const form = new Map<string, unknown>(Object.entries({ role: "Backend Engineer", ...fields }));
   if (file) form.set("resume", file);
   return { formData: async () => ({ get: (k: string) => form.get(k) ?? null }) } as unknown as NextRequest;
 }
@@ -146,7 +146,7 @@ describe("POST /api/interview/start with the flag off", () => {
     expect(gen.generateInterviewTurn.mock.calls[0][0]).toEqual({
       resumeText: "SAVED-CV-TEXT",
       skills: [],
-      role: "Software Engineer",
+      role: "Backend Engineer",
       difficulty: "medium",
       turns: [],
     });
