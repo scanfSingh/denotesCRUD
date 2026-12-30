@@ -7,6 +7,7 @@ import Navigation from "../Navigation";
 import AuthLoader from "../AuthLoader";
 import GuestHome from "./GuestHome";
 import SignedInHome from "./SignedInHome";
+import LinkedInLink from "../LinkedInLink";
 import PrivacyLink from "../PrivacyLink";
 
 /**
@@ -54,6 +55,7 @@ export default function HomeClient({ guestOnServer = false }: { guestOnServer?: 
                 <Link href="/topics" className="text-slate-400 hover:text-blue-400 transition-colors">Topics</Link>
                 <Link href="/friends" className="text-slate-400 hover:text-blue-400 transition-colors">Friends</Link>
                 <PrivacyLink variant="footer" className="text-slate-400 hover:text-blue-400 transition-colors" />
+                <LinkedInLink className="text-slate-400 hover:text-blue-400 transition-colors" />
               </div>
             </div>
           </div>
