@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 106 exported server actions (45 in `app/actions.ts` + 61 in the 14 `app/*-actions.ts` files) and 21 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 82 actions and 20 route files that are candidates, plus the Auth.js route that stays.
+Counted from the source: 106 exported server actions (45 in `app/actions.ts` + 61 in the 14 `app/*-actions.ts` files) and 22 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 82 actions and 20 route files that are candidates, plus the Auth.js and health routes that stay.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -101,6 +101,7 @@ Check: 45 + 4 + 3 + 3 + 5 + 4 + 7 + 3 + 3 + 3 + 10 + 2 + 8 + 5 + 1 = 106.
 | `app/api/export/topics/[id]/route.ts` | GET | S11 |
 | `app/api/export/notes/route.ts` | GET | S11 |
 | `app/api/export/all/route.ts` | GET | S11 |
+| `app/api/health/route.ts` | GET | stays (checks this app and its database) |
 
 Direct Mongo reads: `lib/export/data.ts` (used by the export routes) and the `app/reports/*` print views query Mongo directly, with no server action. They must move to Java endpoints before Mongo access is retired. The guard test cannot catch page reads.
 

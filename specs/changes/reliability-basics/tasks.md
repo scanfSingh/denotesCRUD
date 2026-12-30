@@ -34,7 +34,7 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 - [x] 3.1 (3a-3c): `app/error.tsx`, `app/global-error.tsx`, `app/components/ErrorContent.tsx`
 
 ## Part 4: health address (backend-engineer)
-- [ ] 4.1 (4a-4c): `lib/health.ts`, `app/api/health/route.ts`, `PRODUCTION_CHECKLIST.md`
+- [x] 4.1 (4a-4c): `lib/health.ts`, `app/api/health/route.ts`, `PRODUCTION_CHECKLIST.md`
 
 ## Part 5: workflows (devops-engineer)
 - [ ] 5.1 CI (5a, 5b): `.github/workflows/ci.yml`
