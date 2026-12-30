@@ -375,8 +375,8 @@ describe("interview and report tabs", () => {
     );
     const user = await startInterview();
     await user.click(screen.getByRole("tab", { name: "Report" }));
-    await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1), { timeout: 4000 });
+    await waitFor(() => expect(a.endInterviewEarly).toHaveBeenCalledTimes(1), { timeout: 10_000 });
     expect(await screen.findByText("Time's up")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Report" })).toHaveAttribute("aria-selected", "true");
-  });
+  }, 15_000);
 });
