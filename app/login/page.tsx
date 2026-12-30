@@ -10,13 +10,15 @@ import { featureFlags } from "@/lib/featureFlags";
 import { RETURN_PARAM, safeReturnPath } from "@/lib/security/returnPath";
 import Navigation from "../components/Navigation";
 import AuthLoader from "../components/AuthLoader";
+import { FieldError, FieldHint, fieldClass, isEmailAddress, LABEL } from "../components/auth/fields";
 import PrivacyLink from "@/app/components/PrivacyLink";
 import InboxScreen, {
+  Busy,
   MessageBox,
   OUTLINE_BUTTON,
   PRIMARY_BUTTON,
-  RESEND_FAILED,
   Spinner,
+  TRY_AGAIN,
   UNREACHABLE,
 } from "./InboxScreen";
 
@@ -27,6 +29,8 @@ const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please 
 const EMPTY_FORM = { email: "", password: "", name: "" };
 const ACCOUNT_DELETING =
   "This account is still being deleted. You can't sign in with this address yet. Try again later.";
+const CONFIRM_FIRST =
+  "Please confirm your email first. Open the link we emailed you and choose your password there.";
 const TOO_MANY_ATTEMPTS = (
   <>
     Too many sign-in attempts. Wait 15 minutes,{" "}
@@ -36,6 +40,8 @@ const TOO_MANY_ATTEMPTS = (
     , or continue with Google.
   </>
 );
+
+const FOCUSED_MESSAGE = "rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 type Mode = "signin" | "signup";
 
@@ -146,7 +152,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     const errorParam = searchParams.get("error");
 
     if (verified === "true") {
-      setSuccess("Email verified successfully! You can now log in.");
+      setSuccess("Your account is ready. Sign in with your password.");
     } else if (errorParam === "missing-token") {
       setError("Verification link is invalid. Please try again.");
     } else if (errorParam === "invalid-token") {
@@ -154,6 +160,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     } else if (errorParam === "token-expired") {
       setError("Verification link has expired. Please request a new one.");
       setShowResendVerification(true);
+      focusNextRef.current = { field: "message" };
     } else if (errorParam === "account-deleting") {
       setError(ACCOUNT_DELETING);
     } else if (errorParam === "verification-failed") {
@@ -181,36 +188,22 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     }
   };
 
-  const validateEmail = (email: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
-  };
-
   const validateForm = (): boolean => {
     const errors: ValidationErrors = {};
 
     // Email validation
     if (!formData.email.trim()) {
       errors.email = "Email is required";
-    } else if (!validateEmail(formData.email)) {
+    } else if (!isEmailAddress(formData.email)) {
       errors.email = "Please enter a valid email address";
     }
 
     // Password validation
-    if (!formData.password) {
-      errors.password = "Password is required";
-    } else if (formData.password.length < 6) {
-      errors.password = "Password must be at least 6 characters";
-    }
-
-    // Registration-specific validation
-    if (!isLogin) {
-      if (formData.password.length < 8) {
-        errors.password = "Password must be at least 8 characters";
-      } else if (!/[A-Z]/.test(formData.password)) {
-        errors.password = "Password must contain at least one uppercase letter";
-      } else if (!/[0-9]/.test(formData.password)) {
-        errors.password = "Password must contain at least one number";
+    if (isLogin) {
+      if (!formData.password) {
+        errors.password = "Password is required";
+      } else if (formData.password.length < 6) {
+        errors.password = "Password must be at least 6 characters";
       }
     }
 
@@ -250,8 +243,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         if (!result) {
           setError(UNREACHABLE);
         } else if (result.code === "email_not_verified") {
-          setError("Please verify your email first");
+          setError(CONFIRM_FIRST);
           setShowResendVerification(true);
+          focusNextRef.current = { field: "message" };
         } else if (result.code === "account_deleting") {
           setError(ACCOUNT_DELETING);
         } else if (result.code === "too_many_attempts") {
@@ -277,7 +271,6 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
       // Register
       const formDataObj = new FormData();
       formDataObj.append("email", formData.email);
-      formDataObj.append("password", formData.password);
       formDataObj.append("name", formData.name);
       if (invite) formDataObj.append("invite", invite);
 
@@ -286,9 +279,9 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
       if (attempt !== attemptRef.current) return;
       if (result?.success) {
         setInbox({ email: formData.email.trim(), emailSent: result.emailSent });
-        setFormData((prev) => ({ ...prev, password: "" }));
       } else {
         setError(result ? result.error || SIGNUP_FAILED : UNREACHABLE);
+        focusNextRef.current = { field: "submit" };
       }
       setLoading(false);
     }
@@ -300,12 +293,13 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     const result = await resendVerificationEmail(formData.email).catch(() => null);
     if (attempt !== attemptRef.current) return;
     setResendLoading(false);
+    focusNextRef.current = { field: "message" };
     if (result?.success) {
       setError(null);
       setShowResendVerification(false);
       setSuccess(result.message);
     } else {
-      setError(result ? result.error || RESEND_FAILED : UNREACHABLE);
+      setError(result ? result.error || TRY_AGAIN : UNREACHABLE);
     }
   };
 
@@ -365,33 +359,34 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         </div>
       )}
 
-      {success && <MessageBox tone="success" role="status" text={success} />}
-
-      {error === TOO_MANY_ATTEMPTS && (
-        <div
-          ref={messageRef}
-          tabIndex={-1}
-          className="rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        >
-          <MessageBox tone="error" text={error} />
+      {success && (
+        <div ref={messageRef} tabIndex={-1} className={FOCUSED_MESSAGE}>
+          <MessageBox tone="success" role="status" text={success} />
         </div>
       )}
 
-      {error && error !== TOO_MANY_ATTEMPTS && (
-        <MessageBox tone="error" role="alert" text={error}>
-          {showResendVerification && formData.email && (
-            <div className="mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendLoading}
-                className="text-sm font-medium text-red-700 dark:text-red-300 hover:text-red-800 dark:hover:text-red-200 underline underline-offset-2 disabled:opacity-50"
-              >
-                {resendLoading ? "Sending..." : "Resend verification email"}
-              </button>
-            </div>
-          )}
-        </MessageBox>
+      {/* A message with a link or button takes focus, so it is not an alert as well. */}
+      {error && (
+        <div ref={messageRef} tabIndex={-1} className={FOCUSED_MESSAGE}>
+          <MessageBox
+            tone="error"
+            role={error === TOO_MANY_ATTEMPTS || showResendVerification ? undefined : "alert"}
+            text={error}
+          >
+            {showResendVerification && formData.email && (
+              <div className="mt-3 flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={resendLoading}
+                  className="text-sm font-medium text-red-700 dark:text-red-300 hover:text-red-800 dark:hover:text-red-200 underline underline-offset-2 disabled:opacity-50"
+                >
+                  {resendLoading ? "Sending..." : "Send a new link"}
+                </button>
+              </div>
+            )}
+          </MessageBox>
+        </div>
       )}
 
       <form className="mt-8 space-y-6" onSubmit={handleSubmit} noValidate>
@@ -399,16 +394,17 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
           {/* Name Field (Registration only) */}
           {!isLogin && (
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              <label htmlFor="name" className={LABEL}>
                 Full Name <span className="text-gray-400">(Optional)</span>
               </label>
               <input
                 id="name"
                 name="name"
                 type="text"
+                autoComplete="name"
                 value={formData.name}
                 onChange={(e) => handleInputChange("name", e.target.value)}
-                className="appearance-none relative block w-full px-4 py-3 border border-gray-300 dark:border-gray-600 placeholder-gray-500 text-gray-900 dark:text-white bg-white dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all sm:text-sm"
+                className={fieldClass()}
                 placeholder="Enter your full name"
               />
             </div>
@@ -416,7 +412,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
 
           {/* Email Field */}
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            <label htmlFor="email" className={LABEL}>
               Email address <span className="text-red-500">*</span>
             </label>
             <input
@@ -426,62 +422,48 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               autoComplete="email"
               ref={emailRef}
               aria-invalid={Boolean(validationErrors.email)}
-              aria-describedby={validationErrors.email ? "email-error" : undefined}
+              aria-describedby={
+                [validationErrors.email && "email-error", !isLogin && "email-hint"].filter(Boolean).join(" ") || undefined
+              }
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
-              className={`appearance-none relative block w-full px-4 py-3 border placeholder-gray-500 text-gray-900 dark:text-white bg-white dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all sm:text-sm ${
-                validationErrors.email
-                  ? "border-red-500 dark:border-red-500"
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
+              className={fieldClass(Boolean(validationErrors.email))}
               placeholder="Enter your email"
             />
             {validationErrors.email && (
-              <p id="email-error" className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-                {validationErrors.email}
-              </p>
+              <FieldError id="email-error">{validationErrors.email}</FieldError>
+            )}
+            {!isLogin && (
+              <FieldHint id="email-hint">
+                We&apos;ll email you a link. Open it to confirm your address and choose a password.
+              </FieldHint>
             )}
           </div>
 
-          {/* Password Field */}
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Password <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete={isLogin ? "current-password" : "new-password"}
-              ref={passwordRef}
-              aria-invalid={Boolean(validationErrors.password)}
-              aria-describedby={validationErrors.password ? "password-error" : isLogin ? undefined : "password-hint"}
-              value={formData.password}
-              onChange={(e) => handleInputChange("password", e.target.value)}
-              className={`appearance-none relative block w-full px-4 py-3 border placeholder-gray-500 text-gray-900 dark:text-white bg-white dark:bg-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all sm:text-sm ${
-                validationErrors.password
-                  ? "border-red-500 dark:border-red-500"
-                  : "border-gray-300 dark:border-gray-600"
-              }`}
-              placeholder={isLogin ? "Enter your password" : "Create a strong password"}
-            />
-            {validationErrors.password && (
-              <p id="password-error" className="mt-1 text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
-                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-                {validationErrors.password}
-              </p>
-            )}
-            {!isLogin && !validationErrors.password && (
-              <p id="password-hint" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                Must be at least 8 characters with one uppercase letter and one number
-              </p>
-            )}
-          </div>
+          {/* Password Field (Sign-in only) */}
+          {isLogin && (
+            <div>
+              <label htmlFor="password" className={LABEL}>
+                Password <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                ref={passwordRef}
+                aria-invalid={Boolean(validationErrors.password)}
+                aria-describedby={validationErrors.password ? "password-error" : undefined}
+                value={formData.password}
+                onChange={(e) => handleInputChange("password", e.target.value)}
+                className={fieldClass(Boolean(validationErrors.password))}
+                placeholder="Enter your password"
+              />
+              {validationErrors.password && (
+                <FieldError id="password-error">{validationErrors.password}</FieldError>
+              )}
+            </div>
+          )}
         </div>
 
         {isLogin && (
@@ -504,16 +486,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
             disabled={submitting}
             className={PRIMARY_BUTTON}
           >
-            {loading ? (
-              <span className="flex items-center gap-2">
-                <Spinner className="h-4 w-4" />
-                Please wait...
-              </span>
-            ) : isLogin ? (
-              "Sign in"
-            ) : (
-              "Create account"
-            )}
+            {loading ? <Busy>Please wait...</Busy> : isLogin ? "Sign in" : "Create account"}
           </button>
         </div>
 

@@ -46,7 +46,7 @@ function fill() {
 async function signUp() {
   const utils = render(<LoginPage />);
   type(field(/Full Name/), "Sam");
-  fill();
+  type(email(), ADDRESS);
   await click("Create account");
   return utils;
 }
@@ -62,6 +62,11 @@ beforeEach(() => {
 afterEach(() => replaceState.mockRestore());
 
 describe("after an accepted sign-up", () => {
+  it("AC-2.1 only the name and address were sent", async () => {
+    await signUp();
+    expect(Object.fromEntries(mockRegister.mock.calls[0][0])).toEqual({ name: "Sam", email: ADDRESS });
+  });
+
   it.each([
     [true, "Check your inbox"],
     [false, "We couldn't send your email"],
@@ -84,13 +89,12 @@ describe("after an accepted sign-up", () => {
     expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it("AC-3.11 Use a different email keeps the name and address, with an empty password", async () => {
+  it("AC-3.11 Use a different email keeps the name and address", async () => {
     await signUp();
     await click("Use a different email");
     expect(heading()).toHaveTextContent("Create a new account");
     expect(field(/Full Name/).value).toBe("Sam");
     expect(email().value).toBe(ADDRESS);
-    expect(password().value).toBe("");
     expect(email()).toHaveFocus();
   });
 
@@ -146,8 +150,9 @@ describe("refused and failed calls", () => {
     mockRegister.mockResolvedValue({ success: false, error });
     await signUp();
     expect(screen.getByRole("alert")).toHaveTextContent(error);
-    expect([field(/Full Name/).value, email().value, password().value]).toEqual(["Sam", ADDRESS, "Password1"]);
+    expect([field(/Full Name/).value, email().value]).toEqual(["Sam", ADDRESS]);
     expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create account" })).toHaveFocus();
   });
 
   it("AC-3.7 a rejected sign-up call enables the button again and keeps the values", async () => {
@@ -155,7 +160,7 @@ describe("refused and failed calls", () => {
     await signUp();
     expect(screen.getByRole("alert")).toHaveTextContent(UNREACHABLE);
     expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
-    expect([email().value, password().value]).toEqual([ADDRESS, "Password1"]);
+    expect([field(/Full Name/).value, email().value]).toEqual(["Sam", ADDRESS]);
   });
 
   it.each([
@@ -192,19 +197,28 @@ describe("Google", () => {
 });
 
 describe("field errors", () => {
-  it("are linked to their fields, and focus moves to the first one", async () => {
+  it("on sign-up is linked to its field beside the hint, and takes focus", async () => {
     render(<LoginPage />);
-    expect(password()).toHaveAccessibleDescription(/Must be at least 8 characters/);
     await click("Create account");
     await waitFor(() => expect(email()).toHaveFocus());
     expect(email()).toBeInvalid();
+    expect(email()).toHaveAccessibleDescription(/^Email is required We'll email you a link\./);
+    type(email(), ADDRESS);
+    expect(email()).not.toHaveAttribute("aria-invalid", "true");
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  it("on sign-in are linked to their fields, and focus moves to the first one", async () => {
+    params = new URLSearchParams();
+    render(<LoginPage />);
+    await click("Sign in");
+    await waitFor(() => expect(email()).toHaveFocus());
     expect(email()).toHaveAccessibleDescription("Email is required");
     expect(password()).toBeInvalid();
     type(email(), ADDRESS);
-    expect(email()).not.toHaveAttribute("aria-invalid", "true");
-    await click("Create account");
+    await click("Sign in");
     expect(password()).toHaveFocus();
-    expect(password()).toHaveAccessibleDescription("Password must be at least 8 characters");
-    expect(mockRegister).not.toHaveBeenCalled();
+    expect(password()).toHaveAccessibleDescription("Password is required");
+    expect(mockSignIn).not.toHaveBeenCalled();
   });
 });

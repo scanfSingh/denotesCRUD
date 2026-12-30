@@ -14,7 +14,10 @@ import { clientIp } from "@/lib/security/clientIp";
 import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
 import { parseSingleEmail } from "@/lib/security/emailAddress";
 import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, sendTaskAssignedEmail, sendVerificationEmail, sendAccountExistsEmail, sendDeletionInProgressEmail } from "@/lib/email";
-import { findDeletingByEmail, isDeleting, NOT_DELETING } from "@/lib/account/marker";
+import { newConfirmationLink, replaceConfirmationLink } from "@/lib/account/confirmation";
+import { createAccount } from "@/lib/account/createAccount";
+import { findByAddress } from "@/lib/account/findByAddress";
+import { isDeleting, NOT_DELETING } from "@/lib/account/marker";
 import { resumeDeletionLater } from "@/lib/account/resume";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
@@ -139,13 +142,6 @@ const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please 
 
 export type RegisterResult = { success: true; emailSent: boolean } | { success: false; error: string };
 
-function newVerification() {
-  return {
-    verificationToken: crypto.randomBytes(32).toString("hex"),
-    verificationTokenExpiry: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-  };
-}
-
 /** True only when the mail helper reports that the message was accepted. Never throws. */
 async function signupEmailSent(send: Promise<boolean>): Promise<boolean> {
   try {
@@ -157,78 +153,58 @@ async function signupEmailSent(send: Promise<boolean>): Promise<boolean> {
 }
 
 // REGISTER - Register a new user. The address and limits are checked before any database work.
-// Every accepted request does one hash and one send, and the result says only whether the send succeeded.
+// The password is chosen later, on the page the emailed link opens. Every accepted request sends
+// one email, and the result says only whether that send succeeded.
 export async function registerUser(formData: FormData): Promise<RegisterResult> {
   try {
     const emailField = formData.get("email");
-    const password = formData.get("password");
     const nameField = formData.get("name");
     const name = typeof nameField === "string" ? nameField : "";
 
-    if (typeof emailField !== "string" || !emailField || typeof password !== "string" || !password) {
-      return { success: false, error: "Email and password are required" };
-    }
+    if (typeof emailField !== "string" || !emailField) return { success: false, error: "Email is required" };
 
     const email = parseSingleEmail(emailField);
     if (!email) return { success: false, error: INVALID_EMAIL };
     if (!(await withinMailLimits("signup", email))) return { success: false, error: RESEND_RATE_LIMITED };
 
-    const hashedPassword = await bcrypt.hash(password, 10);
-
     const mongoClient = await client.connect();
     const db = mongoClient.db();
-    const usersCollection = db.collection("users");
 
-    // Optional invite token: only its hash is kept, and it is redeemed after email verification.
+    // Optional invite token: only its hash is kept, and it is redeemed once the address is confirmed.
     const inviteField = formData.get("invite");
     const pendingInviteHash =
       typeof inviteField === "string" && inviteField ? await resolveUsableInviteHash(db, inviteField) : null;
+    const invite = pendingInviteHash ? { pendingInviteHash } : {};
 
-    const verification = newVerification();
-    const pendingFields = { ...verification, ...(pendingInviteHash ? { pendingInviteHash } : {}) };
-
-    // Both lookups run for every request; an account with exactly this address comes first.
-    const [exact, deleting] = await Promise.all([usersCollection.findOne({ email }), findDeletingByEmail(db, email)]);
-    let existingUser = exact ?? deleting;
-    if (!existingUser) {
-      const displayName = clampName(name) || email;
-      try {
-        const inserted = await usersCollection.insertOne({
-          email,
-          password: hashedPassword,
-          name: displayName,
-          emailVerified: false,
-          createdAt: new Date(),
-          ...pendingFields,
-        });
-        void trackEvent(inserted?.insertedId?.toString(), "signup");
-      } catch (error) {
-        if ((error as { code?: number } | null)?.code !== 11000) throw error;
-        // Another request stored this address in the meantime: continue with that account.
-        existingUser = await usersCollection.findOne({ email });
-        if (!existingUser) throw new Error("Account not found after a duplicate key error");
-      }
-      if (!existingUser) {
-        const emailSent = await signupEmailSent(sendVerificationEmail(email, displayName, verification.verificationToken));
-        return { success: true, emailSent };
-      }
-    }
-
-    if (isDeleting(existingUser)) {
-      resumeDeletionLater(existingUser._id);
-      return { success: true, emailSent: await signupEmailSent(sendDeletionInProgressEmail(email)) };
-    }
-
-    if (existingUser.emailVerified) {
-      return { success: true, emailSent: await signupEmailSent(sendAccountExistsEmail(email)) };
-    }
-
-    // Not confirmed yet: a new link.
-    await usersCollection.updateOne({ _id: existingUser._id }, { $set: pendingFields });
-    const emailSent = await signupEmailSent(
-      sendVerificationEmail(email, existingUser.name || email, verification.verificationToken)
+    const displayName = clampName(name) || email;
+    const link = newConfirmationLink();
+    const result = await createAccount(
+      db,
+      email,
+      { name: displayName, emailVerified: false, createdAt: new Date(), ...link.fields, ...invite },
+      (match) => !match.user && !match.ambiguous
     );
-    return { success: true, emailSent };
+    const reply = async (send: Promise<boolean>): Promise<RegisterResult> => ({
+      success: true,
+      emailSent: await signupEmailSent(send),
+    });
+
+    if (result.created) {
+      void trackEvent(result.created._id.toString(), "signup");
+      return reply(sendVerificationEmail(email, displayName, link.token));
+    }
+
+    const { user } = result.match;
+    if (!user) return reply(sendAccountExistsEmail(email));
+    if (isDeleting(user)) {
+      resumeDeletionLater(user._id);
+      return reply(sendDeletionInProgressEmail(user.email));
+    }
+    // Null when the account was confirmed since the lookup.
+    const token = user.emailVerified === true ? null : await replaceConfirmationLink(db, user._id, { pendingInviteHash });
+    return reply(
+      token ? sendVerificationEmail(user.email, user.name || user.email, token) : sendAccountExistsEmail(user.email)
+    );
   } catch (error) {
     logError("action/registerUser", error);
     return { success: false, error: SIGNUP_FAILED };
@@ -251,13 +227,12 @@ export async function resendVerificationEmail(email: string): Promise<ResendResu
     after(async () => {
       try {
         const mongoClient = await client.connect();
-        const usersCollection = mongoClient.db().collection("users");
-        const user = await usersCollection.findOne({ email: normalized });
+        const db = mongoClient.db();
+        const { user } = await findByAddress(db, normalized);
         if (!user || user.emailVerified === true || isDeleting(user)) return;
 
-        const verification = newVerification();
-        await usersCollection.updateOne({ _id: user._id }, { $set: verification });
-        await sendVerificationEmail(normalized, user.name || normalized, verification.verificationToken);
+        const token = await replaceConfirmationLink(db, user._id);
+        if (token) await sendVerificationEmail(user.email, user.name || user.email, token);
       } catch (error) {
         logError("action/resendVerificationEmail", error, { operation: "after-reply" });
       }

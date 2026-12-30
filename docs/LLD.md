@@ -85,9 +85,11 @@ flowchart TD
     H --> I[auth returns session.user.id]
     I --> J[getCurrentUserId used by server actions and API routes]
 
-    K([Sign up]) --> L[Hash password with bcryptjs, insert user]
-    L --> M[Send verification email]
-    M --> N[/api/auth/verify-email marks email verified/]
+    K([Sign up]) --> L[Insert user without a password, store the hash of a link token]
+    L --> M[Send confirmation email]
+    M --> N["/verify-email checks the link and asks for a password"]
+    N --> N2[Confirm the address, save the password hash, redeem invites]
+    N2 --> D
 
     O([Forgot password]) --> P[Create token in passwordResets]
     P --> Q[Send reset email]

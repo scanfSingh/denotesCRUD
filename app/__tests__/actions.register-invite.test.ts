@@ -80,6 +80,19 @@ it("stores only the token hash on a new user and leaves the response unchanged",
   expect(JSON.stringify(fake.data.users)).not.toContain(token);
 });
 
+it("AC-0.4 redeems nothing at sign-up", async () => {
+  await registerUser(form({ invite: token }));
+  expect(fake.data.friendRequests ?? []).toEqual([]);
+  expect(fake.data.invites[0].uses).toBe(0);
+});
+
+it("AC-2.6 the newest sign-up decides about the invite", async () => {
+  await registerUser(form({ invite: token }));
+  expect(user().pendingInviteHash).toBe(hashToken(token));
+  await registerUser(form());
+  expect(user()).not.toHaveProperty("pendingInviteHash");
+});
+
 it("no invite field: no pendingInviteHash", async () => {
   expect(await registerUser(form())).toEqual(baseResponse);
   expect(user().pendingInviteHash).toBeUndefined();
@@ -112,7 +125,7 @@ it("the re-verification path (existing unverified user) also stores the hash", a
   fake.data.users = [{ _id: new ObjectId(), email: "new@example.com", name: "New", emailVerified: false }];
   expect(await registerUser(form({ invite: token }))).toEqual(baseResponse);
   expect(user().pendingInviteHash).toBe(hashToken(token));
-  expect(user().verificationToken).toBeDefined();
+  expect(user().verificationTokenHash).toBeDefined();
 });
 
 it("AC-3.5 a confirmed account gets the same response and its document is unchanged, also with an invite", async () => {

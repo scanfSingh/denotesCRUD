@@ -47,6 +47,10 @@ function fill(email = "a@b.co", password = "Password1") {
   fireEvent.change(screen.getByLabelText(/Password/), { target: { value: password } });
 }
 
+function fillAddress(email: string) {
+  fireEvent.change(screen.getByLabelText(/Email address/), { target: { value: email } });
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   flags.social.invites = true;
@@ -139,7 +143,7 @@ describe("registration", () => {
     render(<LoginPage />);
     expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
     expect(screen.getByText(BANNER)).toBeInTheDocument();
-    fill("new@b.co", "Password1");
+    fillAddress("new@b.co");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
     expect((mockRegister.mock.calls[0][0] as FormData).get("invite")).toBe(TOKEN);
@@ -148,7 +152,7 @@ describe("registration", () => {
   it("registerUser gets no invite field without a param", async () => {
     render(<LoginPage />);
     fireEvent.click(screen.getByRole("button", { name: "create a new account" }));
-    fill("new@b.co", "Password1");
+    fillAddress("new@b.co");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
     expect((mockRegister.mock.calls[0][0] as FormData).get("invite")).toBeNull();
@@ -158,7 +162,7 @@ describe("registration", () => {
     flags.social.invites = false;
     params = new URLSearchParams({ invite: TOKEN, mode: "signup" });
     render(<LoginPage />);
-    fill("new@b.co", "Password1");
+    fillAddress("new@b.co");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() => expect(mockRegister).toHaveBeenCalledTimes(1));
     expect((mockRegister.mock.calls[0][0] as FormData).get("invite")).toBeNull();

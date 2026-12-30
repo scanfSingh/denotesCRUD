@@ -35,6 +35,7 @@ jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: () => 
 
 import { ObjectId } from "mongodb";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
+import { sha256Hex } from "@/lib/security/addressKey";
 import { registerUser } from "../actions";
 
 const EMAIL = "ada@example.com";
@@ -62,6 +63,8 @@ const seed = (user: Record<string, unknown> | null) => {
   fake = createFakeDb({ users: user ? [user] : [] });
 };
 const sends = () => mockSendVerification.mock.calls.length + mockSendAccountExists.mock.calls.length;
+const lookups = () => fake.ops.filter((o) => o.collection === "users" && o.method.startsWith("find"));
+const sentToken = () => mockSendVerification.mock.calls[0][2] as string;
 const writes = () => fake.ops.filter((o) => !o.method.startsWith("find"));
 
 /** The first lookup finds nothing, then the insert reports that the address was stored in the meantime. */
@@ -83,7 +86,6 @@ function addedBetweenLookupAndInsert(user: Record<string, unknown> | null) {
 
 beforeEach(() => {
   jest.resetAllMocks();
-  mockHash.mockResolvedValue("new-hash");
   mockSendVerification.mockResolvedValue(true);
   mockSendAccountExists.mockResolvedValue(true);
   mockConnect.mockImplementation(async () => ({ db: () => fake.db }));
@@ -106,12 +108,11 @@ describe.each(CASES)("%s account", (_n, user) => {
     expect(fake.data.users).toHaveLength(1);
   });
 
-  it("AC-3.6 does one hash, the same two lookups and one send", async () => {
+  it("AC-3.6 AC-2.1 does no hash, one lookup and one send", async () => {
     seed(user());
     await registerUser(form());
-    expect(mockHash).toHaveBeenCalledTimes(1);
-    expect(mockHash).toHaveBeenCalledWith("Password1", 10);
-    expect(fake.ops.filter((o) => o.collection === "users" && o.method === "findOne")).toHaveLength(2);
+    expect(mockHash).not.toHaveBeenCalled();
+    expect(lookups()).toHaveLength(1);
     expect(sends()).toBe(1);
   });
 
@@ -128,17 +129,34 @@ describe.each(CASES)("%s account", (_n, user) => {
 it("AC-3.5 stores a new account and sends the verification email", async () => {
   seed(null);
   await registerUser(form());
-  expect(fake.data.users[0]).toMatchObject({ email: EMAIL, name: "Typed", password: "new-hash", emailVerified: false });
-  expect(mockSendVerification).toHaveBeenCalledWith(EMAIL, "Typed", fake.data.users[0].verificationToken);
+  expect(fake.data.users[0]).toMatchObject({ email: EMAIL, name: "Typed", emailVerified: false });
+  expect(mockSendVerification).toHaveBeenCalledWith(EMAIL, "Typed", TOKEN);
   expect(mockTrack.mock.calls).toEqual([[fake.data.users[0]._id.toString(), "signup"]]);
+});
+
+it("AC-2.1 AC-2.10 stores no password, and only the hash of the link", async () => {
+  seed(null);
+  await registerUser(form());
+  expect(Object.keys(fake.data.users[0]).sort()).toEqual(
+    ["_id", "createdAt", "email", "emailVerified", "name", "verificationTokenExpiry", "verificationTokenHash"]
+  );
+  expect(fake.data.users[0].verificationTokenHash).toBe(sha256Hex(sentToken()));
+  expect(JSON.stringify(fake.data.users)).not.toContain(sentToken());
+});
+
+it("AC-2.1 works without a password field", async () => {
+  seed(null);
+  const fd = form();
+  fd.delete("password");
+  expect(await registerUser(fd)).toEqual({ success: true, emailSent: true });
 });
 
 it("AC-3.5 gives an unconfirmed account a new link and the verification email", async () => {
   const before = unconfirmed();
   seed(before);
   await registerUser(form());
-  expect(fake.data.users).toEqual([{ ...before, verificationToken: TOKEN, verificationTokenExpiry: expect.any(Date) }]);
-  expect(mockSendVerification).toHaveBeenCalledWith(EMAIL, "Original", fake.data.users[0].verificationToken);
+  expect(fake.data.users).toEqual([{ ...before, verificationTokenHash: sha256Hex(sentToken()), verificationTokenExpiry: expect.any(Date) }]);
+  expect(mockSendVerification).toHaveBeenCalledWith(EMAIL, "Original", TOKEN);
   expect(mockTrack).not.toHaveBeenCalled();
 });
 
@@ -156,15 +174,64 @@ it.each([["a password", withPassword], ["Google only", googleOnly]])(
   }
 );
 
+it("AC-2.6 signing up again replaces the link of the one account", async () => {
+  seed(null);
+  await registerUser(form());
+  const first = fake.data.users[0].verificationTokenHash;
+  await registerUser(form());
+  expect(fake.data.users).toHaveLength(1);
+  expect(fake.data.users[0].verificationTokenHash).not.toBe(first);
+  expect(fake.data.users[0].verificationTokenHash).toBe(sha256Hex(mockSendVerification.mock.calls[1][2]));
+});
+
+it("AC-2.6 sends the account email when the account is confirmed between lookup and update", async () => {
+  seed(unconfirmed());
+  const collection = fake.db.collection;
+  fake.db.collection = (name: string) => {
+    const col = collection(name);
+    return {
+      ...col,
+      updateOne: async (filter: Record<string, unknown>, update: Record<string, unknown>) => {
+        fake.data.users[0].emailVerified = true;
+        return col.updateOne(filter, update);
+      },
+    };
+  };
+  expect(await registerUser(form())).toEqual({ success: true, emailSent: true });
+  expect(mockSendAccountExists.mock.calls).toEqual([[EMAIL]]);
+  expect(mockSendVerification).not.toHaveBeenCalled();
+  expect(fake.data.users[0]).not.toHaveProperty("verificationTokenHash");
+});
+
+it.each([["unconfirmed", unconfirmed, mockSendVerification], ["confirmed", withPassword, mockSendAccountExists]])(
+  "AC-3.8 writes to the stored address of an %s account in another letter case",
+  async (_n, user, helper) => {
+    seed({ ...user(), email: "Ada@Example.com" });
+    await registerUser(form());
+    expect(fake.data.users).toHaveLength(1);
+    expect(helper.mock.calls[0][0]).toBe("Ada@Example.com");
+    expect(sends()).toBe(1);
+  }
+);
+
+it.each([[false], [true]])("AC-3.9 creates nothing for a third spelling of two accounts (confirmed: %s)", async (emailVerified) => {
+  seed(null);
+  fake.data.users = ["Ada@example.com", "ADA@example.com"].map((email) => ({ ...unconfirmed(), email, emailVerified }));
+  expect(await registerUser(form())).toEqual({ success: true, emailSent: true });
+  expect(writes()).toEqual([]);
+  expect(mockSendAccountExists.mock.calls).toEqual([[EMAIL]]);
+  expect(mockSendVerification).not.toHaveBeenCalled();
+});
+
 describe("address stored between the lookup and the insert", () => {
   it.each([
     ["unconfirmed", unconfirmed, mockSendVerification],
     ["confirmed", withPassword, mockSendAccountExists],
-  ])("AC-3.6 continues with the %s account: one hash and one send", async (_n, user, helper) => {
+  ])("AC-3.6 continues with the %s account: no hash and one send", async (_n, user, helper) => {
     const before = user();
     addedBetweenLookupAndInsert(before);
     expect(await registerUser(form())).toEqual({ success: true, emailSent: true });
-    expect(mockHash).toHaveBeenCalledTimes(1);
+    expect(mockHash).not.toHaveBeenCalled();
     expect(sends()).toBe(1);
     expect(helper).toHaveBeenCalledTimes(1);
     expect(fake.data.users).toHaveLength(1);
@@ -183,9 +250,8 @@ describe("address stored between the lookup and the insert", () => {
 
 describe("server error before the send", () => {
   it.each([
-    ["hash", null, () => mockHash.mockRejectedValue(new Error("x"))],
     ["connection", null, () => mockConnect.mockRejectedValue(new Error("x"))],
-    ["lookup", null, () => { fake.state.failOn = (o) => o.method === "findOne"; }],
+    ["lookup", null, () => { fake.state.failOn = (o) => o.method === "find"; }],
     ["insert", null, () => { fake.state.failOn = (o) => o.method === "insertOne"; }],
     ["new link", unconfirmed, () => { fake.state.failOn = (o) => o.method === "updateOne"; }],
   ])("AC-3.7 gives the form error and sends nothing: %s", async (_n, user, breakIt) => {

@@ -12,7 +12,7 @@ Existing: `store` = `authRateLimit.test.ts`; `signup` = `actions.signup-result.t
 |---|---|---|
 | 0.1 | Stored hash and exact address sign in; user document deeply equal afterwards | `authLimit`, `verified` |
 | 0.2 | Existing `jwt` and `session` tests pass unchanged | `deleting` |
-| 0.3 | New, existing Google, confirmed password: right id; provider without confirmation keeps id, name, password; last login saved | `google`, `lastLogin` |
+| 0.3 | New, existing Google, confirmed password: right id; provider without confirmation keeps id, name and data and has no password; last login saved | `google`, `lastLogin` |
 | 0.4 | Invite redeemed after confirm, reset and Google, never at sign-up or on opening the link | `confirm`, `reset`, `authInvite`, `invite` |
 | 0.5 | Marked account: sign-in, confirm, reset, resend change nothing; guard passes | `deleting`, `confirm`, `reset`, `guard` |
 | 0.6 | Accounts in every older shape work with no new field | `confirm`, `google`, `authLimit` |
@@ -63,7 +63,7 @@ Existing: `store` = `authRateLimit.test.ts`; `signup` = `actions.signup-result.t
 |---|---|---|
 | 1 | `verified`, `lastLogin`, `auth.deleting` | Compare runs in every case; counters are written, so "no writes" looks at `users` only. Mock `passwordAttempts` where limits are not the subject |
 | 2 | `signup`, `actions.signup-limits`, `invite`, `resend`, `actions.deleting`, `analytics-instrumentation` | No hash at sign-up, `find` instead of `findOne`, hashed link, stored address as recipient. Use the in-memory database instead of a mocked `findOne` |
-| 2 | `auth.google-squatter` (rename to `auth.google-waiting`), `auth.google-verified`, `route`, `mail`, `indexes`, `robots` | Module moved, redirect only, new texts and entries |
+| 2 | `auth.google-waiting` (renamed), `auth.google-verified`, `route`, `mail`, `indexes`, `robots` | Module moved, redirect only, new texts and entries |
 | 2 | `mode`, `inboxPage`, `unverified`, `inbox`, `invitePage`, `public-headings` | Form without password, new texts |
 | 3 | `resetAction`, `actions.deleting`, `verified`, `public-headings` | One reply, work in `after`, hashed links, `find` |
 | 4 | `headers`, `invitePage`, `privacy` | New value, `callbackUrl` |

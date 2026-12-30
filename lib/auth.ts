@@ -9,10 +9,9 @@ import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
 import { clientIp } from "@/lib/security/clientIp";
 import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
-import { findDeletingByEmail, isDeleting, isSessionUserActive } from "@/lib/account/marker";
+import { resolveGoogleAccount } from "@/lib/account/googleAccount";
+import { isDeleting, isSessionUserActive } from "@/lib/account/marker";
 import { resumeDeletionLater } from "@/lib/account/resume";
-import { deleteReportCardForUser } from "@/lib/reportCard/store";
-import { trackEvent } from "@/lib/analytics/events";
 
 // Google users are verified by Google, so both the cookie token and the verified-email sweep apply.
 // Imports are lazy so a problem in the invite modules can never break module load of auth.
@@ -137,76 +136,21 @@ export const authOptions = {
     async signIn({ user, account }: any) {
       // For OAuth providers, create or update user in database
       if (account?.provider === "google") {
+        if (!user.email) return false;
         try {
           const mongoClient = await client.connect();
           const db = mongoClient.db();
-          const usersCollection = db.collection("users");
-
-          const existingUser = await usersCollection.findOne({
+          const result = await resolveGoogleAccount(db, {
             email: user.email,
+            name: user.name,
+            image: user.image,
+            providerAccountId: account.providerAccountId,
           });
-
-          const deleting = existingUser ? isDeleting(existingUser) && existingUser : await findDeletingByEmail(db, user.email);
-          if (deleting) {
-            resumeDeletionLater(deleting._id);
+          if (result.status === "deleting") {
+            resumeDeletionLater(result.userId);
             return "/login?error=account-deleting";
           }
-
-          const insertGoogleUser = async () => {
-            const result = await usersCollection.insertOne({
-              email: user.email,
-              name: user.name || user.email,
-              image: user.image,
-              provider: "google",
-              providerId: account.providerAccountId,
-              emailVerified: true,
-              emailVerifiedAt: new Date(),
-              createdAt: new Date(),
-            });
-            user.id = result.insertedId.toString();
-            void trackEvent(user.id, "signup");
-          };
-
-          if (!existingUser) {
-            // Create new user for Google OAuth
-            await insertGoogleUser();
-          } else if (existingUser.password && existingUser.emailVerified !== true) {
-            // Unverified password account: the email owner was never proven, so it may be a squatter.
-            // Replace it (new _id, no password/isAdmin) instead of merging; see specs/changes/account-security.
-            await usersCollection.deleteOne({ _id: existingUser._id });
-            await db.collection("passwordResets").deleteMany({ userId: existingUser._id });
-            try {
-              await deleteReportCardForUser(existingUser._id);
-            } catch (cleanupError) {
-              logError("lib/auth/signIn", cleanupError, { operation: "reportCard-cleanup" });
-            }
-            await insertGoogleUser();
-          } else {
-            // Update existing user with Google info if needed
-            const updateFields: Record<string, any> = {
-              updatedAt: new Date(),
-            };
-            
-            if (!existingUser.provider) {
-              updateFields.provider = "google";
-              updateFields.providerId = account.providerAccountId;
-              updateFields.image = user.image;
-            }
-            
-            // Mark as verified if not already (Google verifies emails)
-            if (!existingUser.emailVerified) {
-              updateFields.emailVerified = true;
-              updateFields.emailVerifiedAt = new Date();
-            }
-            
-            if (Object.keys(updateFields).length > 1) {
-              await usersCollection.updateOne(
-                { _id: existingUser._id },
-                { $set: updateFields }
-              );
-            }
-            user.id = existingUser._id.toString();
-          }
+          user.id = result.userId;
         } catch (error) {
           logError("lib/auth/signIn", error, { operation: "google-signin" });
           return false;

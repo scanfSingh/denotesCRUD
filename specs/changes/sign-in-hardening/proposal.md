@@ -27,7 +27,7 @@ Every criterion is a Must unless it says otherwise. "Source" means the client IP
 
 - [ ] AC-0.1 A confirmed account signs in with its existing password and the address as stored. Its password, id and data are unchanged by the release.
 - [ ] AC-0.2 Existing sessions stay valid. The release signs nobody out.
-- [ ] AC-0.3 Google sign-in works for new accounts, existing Google accounts and confirmed password accounts, and each of these existing accounts keeps its id. An account with a Google provider is never replaced: it keeps id, name and data and becomes confirmed. "Last login" is still saved.
+- [ ] AC-0.3 Google sign-in works for new accounts, existing Google accounts and confirmed password accounts, and each of these existing accounts keeps its id. An account with a Google provider is never replaced: it keeps id, name and data and becomes confirmed; if it was not confirmed before, a password is added through a reset link. "Last login" is still saved.
 - [ ] AC-0.4 Invite links work for password and Google sign-up and for sign-in. An invite is redeemed only once the address is confirmed.
 - [ ] AC-0.5 Account deletion works. An account being deleted cannot sign in, be confirmed or be reset, and the data-map guard test covers all newly stored data.
 - [ ] AC-0.6 The app starts and all flows work on the existing data with no script to run and no new setting.

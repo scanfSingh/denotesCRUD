@@ -21,14 +21,14 @@ Write the failing test first (`test.md`).
 - [x] 1.8 frontend: Profile messages with links, focus and `UNREACHABLE` (AC-1.8). After 1.5
 
 ## Part 2: confirmation (commit 2)
-- [ ] 2.1 backend: `findByAddress` and the `email` index (rules of AC-3.8, 3.9)
-- [ ] 2.2 backend: `createAccount` without reservation, `passwordRules.ts`. After 2.1
-- [ ] 2.3 backend: `confirmation.ts`, and the first two actions of `account-link-actions.ts` (AC-2.2 to 2.5, 2.7, 2.8, 2.10). After 2.2
-- [ ] 2.4 backend: `registerUser`, `resendVerificationEmail` (AC-2.1, 2.6). After 2.3
-- [ ] 2.5 backend: `googleAccount.ts`; `lib/auth.ts` calls it (AC-0.3, 0.4, 2.9). After 2.3
-- [ ] 2.6 backend: old route redirects (AC-2.4, 2.7); both emails; `robots.ts`; documents. After 2.3
-- [ ] 2.7 frontend: export `TEXT_BUTTON`; sign-up form without password; inbox texts; login messages for waiting accounts and `verified=true` (AC-2.1, 2.11). After 2.4
-- [ ] 2.8 frontend: `useLinkToken`, `LinkCheck`, `/verify-email` with layout; add it to `public-headings` (AC-2.2, 2.4, 2.8, 4.6). After 2.3, 2.7
+- [x] 2.1 backend: `findByAddress` and the `email` index (rules of AC-3.8, 3.9)
+- [x] 2.2 backend: `createAccount` without reservation, `passwordRules.ts`. After 2.1
+- [x] 2.3 backend: `confirmation.ts`, and the first two actions of `account-link-actions.ts` (AC-2.2 to 2.5, 2.7, 2.8, 2.10). After 2.2
+- [x] 2.4 backend: `registerUser`, `resendVerificationEmail` (AC-2.1, 2.6). After 2.3
+- [x] 2.5 backend: `googleAccount.ts`; `lib/auth.ts` calls it (AC-0.3, 0.4, 2.9). After 2.3
+- [x] 2.6 backend: old route redirects (AC-2.4, 2.7); both emails; `robots.ts`; documents. After 2.3
+- [x] 2.7 frontend: export `TEXT_BUTTON`; sign-up form without password; inbox texts; login messages for waiting accounts and `verified=true` (AC-2.1, 2.11). After 2.4
+- [x] 2.8 frontend: `useLinkToken`, `LinkCheck`, `/verify-email` with layout; add it to `public-headings` (AC-2.2, 2.4, 2.8, 4.6). After 2.3, 2.7
 
 `/reset-password` keeps working on its old code until part 3.
 

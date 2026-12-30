@@ -33,9 +33,9 @@ describe("sent", () => {
     const { container } = show();
     const heading = screen.getByRole("heading", { level: 1, name: "Check your inbox" });
     expect(heading).toHaveFocus();
-    expect(container).toHaveTextContent(`We sent an email to ${ADDRESS}. Open the link in it, then sign in.`);
+    expect(container).toHaveTextContent(`We sent an email to ${ADDRESS}. Open the link in it, then choose your password.`);
     expect(container).toHaveTextContent("It can take a few minutes. If you can't see it, check your spam folder.");
-    expect(container).not.toHaveTextContent(/arrived|received|delivered|account was|already/i);
+    expect(container).not.toHaveTextContent(/arrived|received|delivered|account was|already (exists|registered|signed)/i);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });
@@ -48,7 +48,7 @@ describe("not sent", () => {
       `We couldn't send an email to ${ADDRESS} just now. Choose Resend email to try again. You don't need to fill in the form again.`
     );
     expect(container).toHaveTextContent(
-      "When an email arrives, open the link in it, then sign in. Check your spam folder too."
+      "When an email arrives, open the link in it, then choose your password. Check your spam folder too."
     );
     expect(container).not.toHaveTextContent(/we sent|check your (email|inbox)/i);
     // The heading already says it, so the box is not announced a second time.
@@ -60,7 +60,7 @@ describe("not sent", () => {
 describe.each([true, false])("everyone (sent: %s)", (sent) => {
   it("AC-3.1 gets the reset line and both ways back, in keyboard order", () => {
     const { container, onUseDifferentEmail, onSignIn } = show(sent);
-    expect(container).toHaveTextContent("Signed up before? Use your original password or reset it.");
+    expect(container).toHaveTextContent("Already have an account? Use your existing password or reset it.");
     expect(screen.getByRole("link", { name: "reset it" })).toHaveAttribute("href", "/forgot-password");
     const order = Array.from(container.querySelectorAll("a, button")).map((el) => el.textContent);
     expect(order).toEqual(["Resend email", "reset it", "Use a different email", "Sign in"]);

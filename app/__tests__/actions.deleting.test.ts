@@ -61,7 +61,7 @@ describe("while the account is being deleted", () => {
     async (_n, email) => {
       const before = snapshot(fake.data);
       expect(await registerUser(form(email))).toEqual({ success: true, emailSent: true });
-      expect(mockMail.mock.calls).toEqual([["sendDeletionInProgressEmail", email]]);
+      expect(mockMail.mock.calls).toEqual([["sendDeletionInProgressEmail", EMAIL]]);
       await runScheduled();
       expect(mockContinue.mock.calls).toEqual([[ID]]);
       expect(snapshot(fake.data)).toEqual(before);

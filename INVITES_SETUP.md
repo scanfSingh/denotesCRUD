@@ -29,10 +29,10 @@ If SMTP is not configured (or sending fails), the invite is removed (it does not
 
 ## Where invites are redeemed
 
-1. **Email and password sign-up**: the token's hash is saved on the user as `pendingInviteHash`; the request is created in `/api/auth/verify-email` only after the email is verified.
+1. **Email and password sign-up**: the token's hash is saved on the user as `pendingInviteHash`; the request is created by `redeemInvitesOnConfirm` (`lib/account/confirmation.ts`) once the address is confirmed on `/verify-email`. The link works on any device.
 2. **Google sign-in**: the login page stores the token in the `denotes_invite` cookie (httpOnly, SameSite=Lax, secure in production, 1 hour); `callbacks.signIn` redeems it. Failures never block sign-in.
 3. **Existing users**: the "Send friend request" button on `/invite/[token]`, or after logging in from `/login?invite=<token>`. There is no side effect on GET.
-4. **Fallback**: at verification and Google sign-in, pending email invites matching the verified address (by HMAC) are redeemed, up to 10.
+4. **Fallback**: at confirmation and Google sign-in, pending email invites matching the verified address (by HMAC) are redeemed, up to 10.
 
 ## Collection and indexes
 

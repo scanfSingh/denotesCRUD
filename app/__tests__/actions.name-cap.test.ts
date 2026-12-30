@@ -43,6 +43,7 @@ jest.mock("@/lib/mongodb", () => ({
       db: () => ({
         collection: () => ({
           findOne: mockFindOne,
+          find: () => ({ toArray: async () => [] }),
           insertOne: mockInsertOne,
           updateOne: mockUpdateOne,
         }),

@@ -166,7 +166,10 @@ export async function resolveGoogleAccount(db: Db, g: GoogleProfile): Promise<{ 
 3. **Waiting** (`emailVerified !== true` and `provider == null`):
    - **Without a password**: delete its `passwordResets`, then one update on `{ _id, emailVerified: { $ne: true }, provider: null, ...NOT_DELETING }` that sets Google's name, image, provider, providerId and the confirmed fields, and unsets `VERIFICATION_FIELDS`, `pendingInviteHash` and `password`. Same id, stored address kept. No match: next round.
    - **With a password**: replaced by a new account as today. `deleteOne` with the same conditions; no match: next round. Then today's clean-up, then `createAccount` with `(m) => !m.exact`, so another account in a different letter case is not used. Not created: next round.
-4. **Any other**: today's update (provider, image, confirmed), on `{ _id, ...NOT_DELETING }`. Id, name, data and password stay. No match: next round.
+4. **Any other**: id, name and data stay.
+   - **Confirmed**: add the provider and image if there is no provider, on `{ _id, ...NOT_DELETING }`. The password stays.
+   - **Not confirmed, with a provider**: delete its `passwordResets`, then one update on `{ _id, emailVerified: { $ne: true }, ...NOT_DELETING }` that confirms it and unsets `VERIFICATION_FIELDS`, `pendingInviteHash` and `password`. A password can be added through a reset link.
+   - No match: next round.
 
 After three rounds: throw. `trackEvent("signup")` only when an account was inserted.
 
@@ -241,7 +244,7 @@ If the reservation cannot be stored, no account is created: sign-up shows its fo
 Documents, comments, test titles and commit messages say what the app does, in neutral words.
 
 ## Not done
-No change to stored addresses, existing duplicates or old reset records; no ending of sessions on reset; no change to the account-deletion password check, `parseSingleEmail`, `hashKey` or the mail limits; no index on token fields.
+No change to stored addresses, existing duplicates or old reset records; no change to the account-deletion password check, `parseSingleEmail`, `hashKey` or the mail limits; no index on token fields.
 
 ## Risks
 - **Account data**: existing confirmed accounts are changed only by their own sign-in, reset or Google link. No migration.

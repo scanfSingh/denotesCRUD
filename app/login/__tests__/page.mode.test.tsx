@@ -112,7 +112,7 @@ describe("switching", () => {
   });
 
   it.each([
-    ["verified", "true", /Email verified successfully/],
+    ["verified", "true", /^Your account is ready\. Sign in with your password\.$/],
     ["error", "invalid-token", /already been used/],
   ])("AC-1.3 switching drops the %s message and its parameter", (key, value, text) => {
     params = new URLSearchParams({ [key]: value });
@@ -130,18 +130,36 @@ describe("switching", () => {
     params = new URLSearchParams({ mode: "signup" });
     const { rerender } = render(<LoginPage />);
     type(email(), "a@b.co");
-    type(password(), "x");
+    type(email(), "a@b");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(screen.getByText(/at least 8 characters/)).toBeInTheDocument();
+    expect(screen.getByText("Please enter a valid email address")).toBeInTheDocument();
 
     params = new URLSearchParams();
     rerender(<LoginPage />);
     expect(heading()).toBe(SIGN_IN);
     expect(email().value).toBe("");
     expect(password().value).toBe("");
-    expect(screen.queryByText(/at least 8 characters/)).toBeNull();
+    expect(screen.queryByText("Please enter a valid email address")).toBeNull();
     expect(replaceState).not.toHaveBeenCalled();
   });
+});
+
+it("AC-2.1 the sign-up form has no password field and says when the password is chosen", () => {
+  params = new URLSearchParams({ mode: "signup" });
+  render(<LoginPage />);
+  expect(document.querySelector("input[type=password]")).toBeNull();
+  expect(email()).toHaveAccessibleDescription(
+    "We'll email you a link. Open it to confirm your address and choose a password."
+  );
+  expect(screen.getByLabelText(/Full Name/)).toHaveAttribute("autocomplete", "name");
+});
+
+it("the expired-link message takes focus and offers a new link once an address is typed", () => {
+  params = new URLSearchParams({ error: "token-expired" });
+  render(<LoginPage />);
+  expect(document.activeElement).toHaveTextContent("Verification link has expired. Please request a new one.");
+  type(email(), "a@b.co");
+  expect(screen.getByRole("button", { name: "Send a new link" })).toBeInTheDocument();
 });
 
 describe("return address", () => {
