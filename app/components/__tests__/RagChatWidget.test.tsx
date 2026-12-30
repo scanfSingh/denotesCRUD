@@ -4,6 +4,8 @@ import RagChatWidget, { OPEN_RAG_CHAT_EVENT } from "../RagChatWidget";
 let mockPath = "/";
 let mockStatus: "authenticated" | "unauthenticated" = "authenticated";
 let mockRagEnabled = true;
+let mockError: string | null = null;
+let mockLoading = false;
 let mockMessages: Array<{ role: string; content: string; sources?: Array<{ title: string; url: string }> }> = [];
 
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
@@ -21,8 +23,8 @@ jest.mock("@/lib/useRagChat", () => ({
     messages: mockMessages,
     input: "",
     setInput: jest.fn(),
-    loading: false,
-    error: null,
+    loading: mockLoading,
+    error: mockError,
     syncing: false,
     syncStatus: null,
     sendMessage: jest.fn(),
@@ -36,6 +38,8 @@ beforeEach(() => {
   mockStatus = "authenticated";
   mockRagEnabled = true;
   mockMessages = [];
+  mockError = null;
+  mockLoading = false;
   Element.prototype.scrollTo = jest.fn();
 });
 
@@ -62,6 +66,13 @@ describe("RagChatWidget visibility", () => {
     const { container } = render(<RagChatWidget />);
     expect(container).toBeEmptyDOMElement();
   });
+});
+
+it("announces an error under the messages", () => {
+  mockError = "Notes chat is switched off right now.";
+  render(<RagChatWidget />);
+  act(() => void window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT)));
+  expect(screen.getByRole("alert")).toHaveTextContent(mockError);
 });
 
 describe("RagChatWidget source links", () => {
@@ -102,4 +113,15 @@ describe("RagChatWidget source links", () => {
     expect(container.querySelector("a[href]")).toBeNull();
     expect(screen.getByText("Bad source").tagName).toBe("SPAN");
   });
+});
+
+it("keeps the question box focusable while waiting for an answer", () => {
+  mockLoading = true;
+  render(<RagChatWidget />);
+  act(() => {
+    window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT));
+  });
+  const box = screen.getByPlaceholderText("Ask a question...");
+  expect(box).toHaveAttribute("readonly");
+  expect(box).toBeEnabled();
 });

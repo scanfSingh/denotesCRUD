@@ -1,3 +1,4 @@
+import type { AiCallOptions } from "@/lib/ai/deadline";
 import { generateInterviewTurn } from "@/lib/interview/generator";
 import { DEFAULT_ROLE } from "./questions";
 
@@ -9,12 +10,10 @@ export interface PracticeScore {
 const MAX_FEEDBACK_LENGTH = 600;
 
 /** Scores one answer via the existing interview feedback path (one answered turn, final evaluation). */
-export async function scorePracticeAnswer(input: {
-  question: string;
-  answer: string;
-  topic: string;
-  role?: string | null;
-}): Promise<PracticeScore> {
+export async function scorePracticeAnswer(
+  input: { question: string; answer: string; topic: string; role?: string | null },
+  options: AiCallOptions = {}
+): Promise<PracticeScore> {
   const result = await generateInterviewTurn(
     {
       resumeText: "",
@@ -23,7 +22,8 @@ export async function scorePracticeAnswer(input: {
       difficulty: "medium",
       turns: [{ question: input.question, answer: input.answer }],
     },
-    true
+    true,
+    options
   );
   if (result.type !== "feedback") throw new Error("Unexpected scoring response");
   const score = Math.round(result.score);

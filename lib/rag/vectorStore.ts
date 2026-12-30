@@ -44,21 +44,31 @@ export interface RagMetadata {
   [key: string]: unknown;
 }
 
-let _index: Index<RagMetadata> | null = null;
+/** Time for one call, retries included. */
+const TIMEOUT_MS = { read: 8_000, write: 15_000 };
+type Access = keyof typeof TIMEOUT_MS;
 
-export function getVectorIndex(): Index<RagMetadata> {
-  if (!_index) {
+const _indexes: Partial<Record<Access, Index<RagMetadata>>> = {};
+
+function getVectorIndex(access: Access): Index<RagMetadata> {
+  let index = _indexes[access];
+  if (!index) {
     if (!ragConfig.upstash.url || !ragConfig.upstash.token) {
       throw new Error(
         "Upstash Vector is not configured. Set UPSTASH_VECTOR_REST_URL and UPSTASH_VECTOR_REST_TOKEN."
       );
     }
-    _index = new Index<RagMetadata>({
+    index = new Index<RagMetadata>({
       url: ragConfig.upstash.url,
       token: ragConfig.upstash.token,
+      // A function gives every call its own limit. With a plain signal the
+      // client would report a stopped call as successful.
+      signal: () => AbortSignal.timeout(TIMEOUT_MS[access]),
+      retry: { retries: 2 },
     });
+    _indexes[access] = index;
   }
-  return _index;
+  return index;
 }
 
 /** The namespace a given user's own notes/topics are stored under.
@@ -71,8 +81,8 @@ export function userNamespace(userId: string): string {
 /** Returns the base index, or a namespace-scoped view of it. Every
  * Index method (upsert/query/info/reset/...) works the same on either -
  * Upstash namespaces are just isolated partitions of the same index. */
-function scopedIndex(namespace?: string) {
-  const index = getVectorIndex();
+function scopedIndex(access: Access, namespace?: string) {
+  const index = getVectorIndex(access);
   return namespace ? index.namespace(namespace) : index;
 }
 
@@ -87,7 +97,7 @@ const UPSERT_BATCH_SIZE = 50;
 export async function storeChunks(chunks: RagChunk[], namespace?: string): Promise<number> {
   if (chunks.length === 0) return 0;
 
-  const index = scopedIndex(namespace);
+  const index = scopedIndex("write", namespace);
   const records = chunks.map((c) => ({
     id: chunkId(c),
     data: c.text,
@@ -114,7 +124,7 @@ export async function retrieve(
   topK: number = ragConfig.topK,
   namespace?: string
 ): Promise<RetrievedChunk[]> {
-  const index = scopedIndex(namespace);
+  const index = scopedIndex("read", namespace);
   const results = await withUpstashLogging("query", () =>
     index.query({
       data: query,
@@ -159,7 +169,7 @@ export async function vectorStoreStats(namespace?: string) {
   // info()/describe() - only the base index does, returning a
   // `namespaces` breakdown alongside the index-wide totals. So we
   // always call info() on the base index and pick out the right slice.
-  const info = await withUpstashLogging("info", () => getVectorIndex().info());
+  const info = await withUpstashLogging("info", () => getVectorIndex("read").info());
 
   if (!namespace) {
     return { vectorCount: info.vectorCount, pendingVectorCount: info.pendingVectorCount };
@@ -178,6 +188,6 @@ export async function vectorStoreStats(namespace?: string) {
  * responsible for confirming with the user first.
  */
 export async function resetVectorStore(namespace?: string): Promise<void> {
-  const index = scopedIndex(namespace);
+  const index = scopedIndex("write", namespace);
   await withUpstashLogging("reset", () => index.reset());
 }

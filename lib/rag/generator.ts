@@ -12,6 +12,7 @@ import OpenAI from "openai";
 import { ragConfig } from "./config";
 import type { RetrievedChunk } from "./vectorStore";
 import { logError, logWarn } from "@/lib/logger";
+import { requestTime, withTimeout, type AiCallOptions } from "@/lib/ai/deadline";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
 import { recordTokenSpend } from "@/lib/ai/spend";
@@ -49,7 +50,8 @@ function isGeminiQuotaError(status: number, body: string): boolean {
 async function generateWithGemini(
   question: string,
   contextBlock: string,
-  history: ChatMessage[]
+  history: ChatMessage[],
+  options: AiCallOptions
 ): Promise<string> {
   if (!ragConfig.gemini.apiKey) {
     throw new Error("GEMINI_API_KEY is not set.");
@@ -67,17 +69,21 @@ async function generateWithGemini(
 
   const url = geminiUrl(ragConfig.gemini.model);
 
-  const res = await fetch(url, {
-    method: "POST",
-    headers: geminiHeaders(ragConfig.gemini.apiKey),
-    body: JSON.stringify({
-      contents,
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      generationConfig: { temperature: ragConfig.gemini.temperature },
-    }),
+  const timeoutMs = requestTime(options.deadlineAt, Boolean(ragConfig.groq.apiKey), options.primaryMs);
+  const { res, bodyText } = await withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: geminiHeaders(ragConfig.gemini.apiKey),
+      body: JSON.stringify({
+        contents,
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        generationConfig: { temperature: ragConfig.gemini.temperature },
+      }),
+      ...(signal ? { signal } : {}),
+    });
+    return { res, bodyText: await res.text() };
   });
 
-  const bodyText = await res.text();
   if (!res.ok) {
     if (isGeminiQuotaError(res.status, bodyText)) {
       throw new GeminiQuotaError(redactSecret(bodyText, ragConfig.gemini.apiKey).slice(0, 300));
@@ -113,7 +119,8 @@ function getGroqClient(): OpenAI {
 async function generateWithGroq(
   question: string,
   contextBlock: string,
-  history: ChatMessage[]
+  history: ChatMessage[],
+  options: AiCallOptions
 ): Promise<string> {
   if (await isProviderOverCap("groq")) throw new AiBudgetError();
 
@@ -123,11 +130,17 @@ async function generateWithGroq(
     { role: "user", content: `Context:\n${contextBlock}\n\nQuestion: ${question}` },
   ];
 
-  const completion = await getGroqClient().chat.completions.create({
-    model: ragConfig.groq.model,
-    messages,
-    temperature: ragConfig.groq.temperature,
-  });
+  const groq = getGroqClient();
+  const completion = await withTimeout(requestTime(options.deadlineAt, false), (signal) =>
+    groq.chat.completions.create(
+      {
+        model: ragConfig.groq.model,
+        messages,
+        temperature: ragConfig.groq.temperature,
+      },
+      signal ? { signal } : undefined
+    )
+  );
   const text = completion.choices[0]?.message?.content?.trim() || "";
   await recordTokenSpend({
     provider: "groq",
@@ -142,7 +155,8 @@ async function generateWithGroq(
 export async function generateAnswer(
   question: string,
   chunks: RetrievedChunk[],
-  history: ChatMessage[] = []
+  history: ChatMessage[] = [],
+  options: AiCallOptions = {}
 ): Promise<string> {
   const contextBlock = buildContextBlock(chunks);
 
@@ -150,7 +164,7 @@ export async function generateAnswer(
 
   if (ragConfig.gemini.apiKey) {
     try {
-      const answer = await generateWithGemini(question, contextBlock, history);
+      const answer = await generateWithGemini(question, contextBlock, history, options);
       if (answer) return answer;
     } catch (err) {
       if (err instanceof AiBudgetError) geminiBlocked = true;
@@ -164,7 +178,7 @@ export async function generateAnswer(
 
   if (ragConfig.groq.apiKey) {
     try {
-      const answer = await generateWithGroq(question, contextBlock, history);
+      const answer = await generateWithGroq(question, contextBlock, history, options);
       return answer || "I couldn't generate a response.";
     } catch (err) {
       // Both providers over budget: surface the friendly error, not a generic failure.

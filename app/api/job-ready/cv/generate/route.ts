@@ -9,6 +9,7 @@ import { logError } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 
 export const runtime = "nodejs";
@@ -23,6 +24,7 @@ export const maxDuration = 60;
  * call again until the returned status is done, partial or plan_failed.
  */
 export async function POST() {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     const session = await auth();
@@ -47,7 +49,7 @@ export async function POST() {
       }
       try {
         await enforceAiUse(userId, "cv");
-        await planCv(userId, resume.resumeText, resume.contentHash ?? "");
+        await planCv(userId, resume.resumeText, resume.contentHash ?? "", { deadlineAt: aiDeadline(startedAt) });
       } finally {
         await releaseLock(userId);
       }
@@ -57,7 +59,7 @@ export async function POST() {
       }
       try {
         await enforceAiUse(userId, "cv");
-        await runBatch(userId);
+        await runBatch(userId, { deadlineAt: aiDeadline(startedAt) });
       } finally {
         await releaseLock(userId);
       }

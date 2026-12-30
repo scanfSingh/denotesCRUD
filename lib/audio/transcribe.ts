@@ -1,5 +1,6 @@
 import { toFile } from "openai";
 import type OpenAI from "openai";
+import { requestTime, withTimeout, type AiCallOptions } from "@/lib/ai/deadline";
 
 export const PRIMARY_TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe";
 export const FALLBACK_TRANSCRIBE_MODEL = "whisper-1";
@@ -14,17 +15,21 @@ export function isModelNotFound(err: unknown): boolean {
 /**
  * Transcribe audio with OpenAI. Retries once with whisper-1 only when the
  * primary model is unavailable; other errors are rethrown unchanged. Returns
- * the model that succeeded so the caller can price it.
+ * the model that succeeded so the caller can price it. Both models and the
+ * client's own retries share `options.deadlineAt`.
  */
 export async function transcribeAudio(
   client: OpenAI,
   buffer: Buffer,
   name: string,
-  type: string
+  type: string,
+  options: AiCallOptions = {}
 ): Promise<{ text: string; model: string }> {
   const run = async (model: string) => {
     const file = await toFile(buffer, name, { type });
-    const result = await client.audio.transcriptions.create({ file, model });
+    const result = await withTimeout(requestTime(options.deadlineAt, false), (signal) =>
+      client.audio.transcriptions.create({ file, model }, signal ? { signal } : undefined)
+    );
     return { text: (result.text ?? "").trim(), model };
   };
   try {

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { parseResumeFile } from "@/lib/interview/resumeParser";
-import { generateInterviewTurn } from "@/lib/interview/generator";
+import { parseResumeFile, type ParsedResume } from "@/lib/interview/resumeParser";
+import { generateInterviewTurn, type InterviewResult } from "@/lib/interview/generator";
 import { createInterviewSession, type InterviewDurationMinutes } from "@/lib/interview/store";
 import { getUserResume, saveUserResume } from "@/lib/interview/resumeStore";
 import { trackEvent } from "@/lib/analytics/events";
@@ -12,6 +12,8 @@ import { logError } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
+import { INTERVIEW_START_FAILED, INTERVIEW_START_FAILED_CV_SAVED } from "@/lib/ai/messages";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { featureGateResponse } from "@/lib/featureGate";
 import { isRoundsPracticeEnabled } from "@/lib/interview/roundsFlag";
@@ -46,6 +48,7 @@ const VALID_DURATIONS: InterviewDurationMinutes[] = [30, 60, 90];
  * also seed `skills` when the user typed none and chose no file.
  */
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   try {
     const session = await auth();
     const userId = (session?.user?.id as string) || null;
@@ -94,7 +97,14 @@ export async function POST(request: NextRequest) {
           { status: 400 }
         );
       }
-      const parsed = await parseResumeFile(resumeFile);
+      let parsed: ParsedResume;
+      try {
+        parsed = await parseResumeFile(resumeFile);
+      } catch (error) {
+        logError("api/interview/start", error, { status: 400, step: "parse" });
+        const message = error instanceof Error ? error.message : "We couldn't read that file.";
+        return NextResponse.json({ error: message }, { status: 400 });
+      }
       resumeText = parsed.text;
       resumeFileName = resumeFile.name;
       // Save as the user's current resume so future interviews (and the
@@ -128,18 +138,27 @@ export async function POST(request: NextRequest) {
 
     await enforceAiUse(userId, "interview");
 
-    const firstTurn = await generateInterviewTurn(
-      {
-        resumeText,
-        skills,
-        role,
-        difficulty,
-        turns: [],
-        ...(roundsOn ? { round, mode, adaptive } : {}),
-        ...(cvTopicTitles.length > 0 ? { cvTopics: cvTopicTitles } : {}),
-      },
-      false
-    );
+    let firstTurn: InterviewResult;
+    try {
+      firstTurn = await generateInterviewTurn(
+        {
+          resumeText,
+          skills,
+          role,
+          difficulty,
+          turns: [],
+          ...(roundsOn ? { round, mode, adaptive } : {}),
+          ...(cvTopicTitles.length > 0 ? { cvTopics: cvTopicTitles } : {}),
+        },
+        false,
+        { deadlineAt: aiDeadline(startedAt) }
+      );
+    } catch (error) {
+      if (error instanceof AiLimitError || error instanceof AiBudgetError) throw error;
+      // The CV is stored by now, either from this upload or from before.
+      logError("api/interview/start", error, { status: 503, step: "first-question" });
+      return NextResponse.json({ error: INTERVIEW_START_FAILED_CV_SAVED }, { status: 503 });
+    }
     const firstQuestion =
       firstTurn.type === "question"
         ? firstTurn.question
@@ -170,8 +189,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
     if (error instanceof AiBudgetError) return aiBudgetResponse(error);
-    logError("api/interview/start", error, { status: 400 });
-    const message = error instanceof Error ? error.message : "Failed to start the interview";
-    return NextResponse.json({ error: message }, { status: 400 });
+    logError("api/interview/start", error, { status: 503 });
+    return NextResponse.json({ error: INTERVIEW_START_FAILED }, { status: 503 });
   }
 }

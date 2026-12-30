@@ -32,6 +32,7 @@ jest.mock("next-auth", () => ({
 }));
 
 import { NextRequest } from "next/server";
+import { CHAT_FAILED } from "@/lib/ai/messages";
 import { chat } from "@/lib/rag/pipeline";
 import { ingestUrls } from "@/lib/rag/ingest";
 import { getUserResume } from "@/lib/interview/resumeStore";
@@ -63,7 +64,7 @@ describe("api error logging", () => {
     });
     const res = await chatPOST(req);
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ error: "llm down" });
+    expect(await res.json()).toEqual({ error: CHAT_FAILED });
     expect(mockLogError).toHaveBeenCalledTimes(1);
     expect(mockLogError.mock.calls[0][0]).toBe("api/rag/chat");
     expect(mockLogError.mock.calls[0][2]).toMatchObject({ userId: "user-1", status: 503 });

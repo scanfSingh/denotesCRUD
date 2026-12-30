@@ -10,6 +10,8 @@ import { buildNotesPrompt, buildPlannerPrompt, notesToHtml, parseNotes, parsePla
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { ensureCvSubject, insertCvTopic, listCvTopics } from "./cvTopicStore";
 import { generateJsonText } from "./llm";
+import { AI_PRIMARY_MS } from "@/lib/interview/finishConfig";
+import { MIN_TOPIC_START_MS, type AiCallOptions } from "@/lib/ai/deadline";
 import { AiBudgetError } from "@/lib/ai/budget";
 import { getDismissedCvKeys, getState, savePlan, updateGeneration } from "./stateStore";
 import type { CvPlanItem, GenerationStatus } from "./types";
@@ -27,11 +29,16 @@ function statusFor(items: CvPlanItem[]): GenerationStatus {
  * the plan. On any failure the plan is saved as `plan_failed` (CV stays
  * saved) so a retry can re-plan from the stored text.
  */
-export async function planCv(userId: string, resumeText: string, resumeHash: string): Promise<GenerationStatus> {
+export async function planCv(
+  userId: string,
+  resumeText: string,
+  resumeHash: string,
+  options: AiCallOptions = {}
+): Promise<GenerationStatus> {
   try {
     const dismissed = await getDismissedCvKeys(userId);
     const prompt = buildPlannerPrompt(resumeText);
-    const items = parsePlan(await generateJsonText(prompt.system, prompt.user), dismissed);
+    const items = parsePlan(await generateJsonText(prompt.system, prompt.user, options), dismissed);
     if (items.length === 0) throw new Error("Planner returned no usable items");
     const subjectId = await ensureCvSubject(userId);
     const status = statusFor(items) === "done" ? "done" : "planned";
@@ -50,8 +57,13 @@ export async function planCv(userId: string, resumeText: string, resumeHash: str
  * Writes notes for up to BATCH_SIZE pending items and inserts their topics.
  * Items that already exist or are tombstoned are skipped without an LLM call.
  * A `partial` plan is resumed by re-queueing its failed items first.
+ * With a deadline the topics share its time: the first always starts, later
+ * ones stay pending when too little is left.
  */
-export async function runBatch(userId: string): Promise<GenerationStatus | null> {
+export async function runBatch(
+  userId: string,
+  { deadlineAt }: Pick<AiCallOptions, "deadlineAt"> = {}
+): Promise<GenerationStatus | null> {
   const state = await getState(userId);
   const generation = state?.generation;
   if (!generation) return null;
@@ -83,10 +95,15 @@ export async function runBatch(userId: string): Promise<GenerationStatus | null>
   // Persist each topic as soon as its notes are ready, so a timeout
   // mid-batch loses at most the item in flight.
   for (const item of batch) {
+    const left = deadlineAt === undefined ? Infinity : deadlineAt - Date.now();
+    if (item !== batch[0] && left < MIN_TOPIC_START_MS) break;
+    // The backup keeps at least a third of the time left.
+    const options: AiCallOptions =
+      deadlineAt === undefined ? {} : { deadlineAt, primaryMs: Math.min(AI_PRIMARY_MS, (left * 2) / 3) };
     let html: string;
     try {
       const prompt = buildNotesPrompt(item);
-      const notes = parseNotes(await generateJsonText(prompt.system, prompt.user));
+      const notes = parseNotes(await generateJsonText(prompt.system, prompt.user, options));
       html = notesToHtml(notes);
       if (!html) throw new Error("No usable notes");
     } catch (err) {

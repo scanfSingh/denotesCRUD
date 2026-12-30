@@ -18,17 +18,17 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 
 ## Part 2: time limits
 ### 2A backend-engineer
-- [ ] 2.1 Deadline module and failure texts (2a, 2e): `lib/ai/deadline.ts`, `lib/ai/messages.ts`, `lib/interview/generator.ts`
-- [ ] 2.2 Generators (2a, 2b): `lib/rag/{generator,pipeline}.ts`, `lib/jobReady/llm.ts`, `lib/interview/{insightsGenerator,revisionTipGenerator}.ts`, `lib/dailyPractice/scorer.ts`, `lib/audio/transcribe.ts`
-- [ ] 2.3 CV steps (2d): `lib/jobReady/generation.ts`, `app/api/job-ready/cv/route.ts`, `app/api/job-ready/cv/generate/route.ts`
-- [ ] 2.4 Callers and messages (2a, 2b, 2e): routes `interview/start`, `rag/chat`, `audio/transcribe`, `audio/process`; `app/{interview,interview-learning-plan,interview-progress,daily-practice,job-match,rag}-actions.ts`
-- [ ] 2.5 `maxDuration` (2b): `app/layout.tsx`, `app/admin/knowledge/page.tsx`
-- [ ] 2.6 Vector search and database (2c, 2f): `lib/rag/vectorStore.ts`, `lib/mongodb.ts`
-- [ ] 2.7 Docs: `MOCK_INTERVIEW_SETUP.md`, `RAG_CHAT_SETUP.md`, `.claude/skills/denotes-project/SKILL.md`
+- [x] 2.1 Deadline module and failure texts (2a, 2e): `lib/ai/deadline.ts`, `lib/ai/messages.ts`, `lib/interview/generator.ts`
+- [x] 2.2 Generators (2a, 2b): `lib/rag/{generator,pipeline}.ts`, `lib/jobReady/llm.ts`, `lib/interview/{insightsGenerator,revisionTipGenerator}.ts`, `lib/dailyPractice/scorer.ts`, `lib/audio/transcribe.ts`
+- [x] 2.3 CV steps (2d): `lib/jobReady/generation.ts`, `app/api/job-ready/cv/route.ts`, `app/api/job-ready/cv/generate/route.ts`
+- [x] 2.4 Callers and messages (2a, 2b, 2e): routes `interview/start`, `rag/chat`, `audio/transcribe`, `audio/process`; `app/{interview,interview-learning-plan,interview-progress,daily-practice,job-match,rag}-actions.ts`
+- [x] 2.5 `maxDuration` (2b): `app/layout.tsx`, `app/admin/knowledge/page.tsx`
+- [x] 2.6 Vector search and database (2c, 2f): `lib/rag/vectorStore.ts`, `lib/mongodb.ts`
+- [x] 2.7 Docs: `MOCK_INTERVIEW_SETUP.md`, `RAG_CHAT_SETUP.md`, `.claude/skills/denotes-project/SKILL.md`
 
 ### 2B frontend-engineer
-- [ ] 2.8 Notes chat: restore the question, lost replies, `role="alert"` (1g, 2e): `lib/useRagChat.ts`, `app/components/RagChatWidget.tsx`
-- [ ] 2.9 Setup error, `aria-disabled`, lost replies (1g, 2e): `MockInterviewApp.tsx`, `LearningPlanPanel.tsx`, `ProgressPanel.tsx`
+- [x] 2.8 Notes chat: restore the question, lost replies, `role="alert"` (1g, 2e): `lib/useRagChat.ts`, `app/components/RagChatWidget.tsx`
+- [x] 2.9 Setup error, `aria-disabled`, lost replies (1g, 2e): `MockInterviewApp.tsx`, `LearningPlanPanel.tsx`, `ProgressPanel.tsx`
 
 ## Part 3: error page (frontend-engineer)
 - [ ] 3.1 (3a-3c): `app/error.tsx`, `app/global-error.tsx`, `app/components/ErrorContent.tsx`

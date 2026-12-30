@@ -94,10 +94,10 @@ describe("server action error logging", () => {
     expectNoLeak();
   });
 
-  it("rag-actions: logs scope + userId, returns the same failure", async () => {
+  it("rag-actions: logs scope + userId, returns a fixed text", async () => {
     ingest.ingestUserContent.mockRejectedValue(new Error("upstash down"));
     const res = await syncMyNotesToRag();
-    expect(res).toEqual({ success: false, error: "upstash down" });
+    expect(res).toEqual({ success: false, error: "Failed to sync your notes" });
     expect(mockLogError.mock.calls[0][0]).toBe("action/syncMyNotesToRag");
     expect(mockLogError.mock.calls[0][2]).toEqual({ userId: "user1" });
     expectNoLeak();

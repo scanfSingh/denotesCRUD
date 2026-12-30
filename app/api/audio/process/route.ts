@@ -5,10 +5,13 @@ import { logError, logWarn } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline, requestTime, withTimeout } from "@/lib/ai/deadline";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { TRANSCRIPT_TOO_LONG } from "@/lib/ai/messages";
 import { recordTokenSpend } from "@/lib/ai/spend";
 import { MAX_PROCESS_CHARS } from "@/lib/audio/limits";
+
+export const maxDuration = 60;
 
 // Generate a basic note without AI
 function createBasicNote(transcription: string, topicId?: string) {
@@ -34,6 +37,7 @@ function createBasicNote(transcription: string, topicId?: string) {
 }
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   try {
     // Check authentication
     const session = await auth();
@@ -97,22 +101,27 @@ Please respond in the following JSON format:
   "summary": "A brief 2-3 sentence summary"
 }`;
 
-      const completion = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
+      const completion = await withTimeout(requestTime(aiDeadline(startedAt), false), (signal) =>
+        openai.chat.completions.create(
           {
-            role: "system",
-            content:
-              "You are a helpful assistant that creates well-structured notes from transcriptions. Always respond with valid JSON only.",
+            model: "gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are a helpful assistant that creates well-structured notes from transcriptions. Always respond with valid JSON only.",
+              },
+              {
+                role: "user",
+                content: prompt,
+              },
+            ],
+            response_format: { type: "json_object" },
+            temperature: 0.7,
           },
-          {
-            role: "user",
-            content: prompt,
-          },
-        ],
-        response_format: { type: "json_object" },
-        temperature: 0.7,
-      });
+          { signal }
+        )
+      );
 
       await recordTokenSpend({
         provider: "openai",

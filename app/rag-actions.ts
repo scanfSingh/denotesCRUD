@@ -137,9 +137,6 @@ export async function syncMyNotesToRag(): Promise<
     return { success: true, summary };
   } catch (error) {
     logError("action/syncMyNotesToRag", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to sync your notes",
-    };
+    return { success: false, error: "Failed to sync your notes" };
   }
 }

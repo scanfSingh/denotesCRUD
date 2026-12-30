@@ -23,6 +23,7 @@ import { liveNoticeFor, type NoticeAction } from "./liveNotice";
 import LiveSlot from "./LiveSlot";
 import PastInterviews, { pastInterviewId } from "./PastInterviews";
 import type { InterviewFailure, SavedTurn } from "@/types/interview";
+import { INTERVIEW_START_FAILED, LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
 import {
   ANSWER_COUNTER_FROM,
   MAX_ANSWER_CHARS,
@@ -483,7 +484,10 @@ export default function MockInterviewApp() {
 
       const res = await fetch("/api/interview/start", { method: "POST", body: formData });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Failed to start the interview");
+      if (!res.ok) {
+        setSetupError(typeof data?.error === "string" ? data.error : INTERVIEW_START_FAILED);
+        return;
+      }
 
       setSessionId(data.sessionId);
       setTurns([{ question: data.question }]);
@@ -513,8 +517,9 @@ export default function MockInterviewApp() {
       setResumeFile(null);
       setPhase("interview");
       void refreshPast();
-    } catch (err) {
-      setSetupError(err instanceof Error ? err.message : "Failed to start the interview");
+    } catch {
+      // No reply, or a platform error page that is not JSON.
+      setSetupError(INTERVIEW_START_FAILED);
     } finally {
       enteringRef.current = false;
       setStarting(false);
@@ -838,8 +843,8 @@ export default function MockInterviewApp() {
         return;
       }
       setInsights(result.insights);
-    } catch (err) {
-      setInsightsError(err instanceof Error ? err.message : "Failed to generate your learning plan");
+    } catch {
+      setInsightsError(LEARNING_PLAN_FAILED);
     } finally {
       setInsightsLoading(false);
     }
@@ -1099,7 +1104,7 @@ export default function MockInterviewApp() {
                   </p>
                 </div>
 
-                {setupError && <p className="text-xs text-red-400">{setupError}</p>}
+                {setupError && <p role="alert" className="text-xs text-red-400">{setupError}</p>}
 
                 {starting && (
                   <p role="status" className="text-xs text-purple-300">
@@ -1109,9 +1114,9 @@ export default function MockInterviewApp() {
 
                 <button
                   type="submit"
-                  disabled={starting}
-                  aria-disabled={opening || undefined}
-                  className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors disabled:opacity-50 aria-disabled:opacity-50"
+                  // Not disabled, so focus stays here. handleStart ignores a second submit.
+                  aria-disabled={starting || opening || undefined}
+                  className="w-full py-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-medium transition-colors aria-disabled:opacity-50"
                 >
                   {starting
                     ? "Analysing your resume…"

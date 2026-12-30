@@ -6,6 +6,7 @@ import { logError } from "@/lib/logger";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { CHAT_FAILED } from "@/lib/ai/messages";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 import { featureGateResponse } from "@/lib/featureGate";
 
@@ -19,6 +20,7 @@ export const maxDuration = 60;
  * from running up the OpenAI bill).
  */
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   let userIdForLog: string | null = null;
   try {
     const session = await auth();
@@ -40,7 +42,7 @@ export async function POST(request: NextRequest) {
 
     await enforceAiUse(userId, "rag");
 
-    const result = await chat(userId, sessionId, message);
+    const result = await chat(userId, sessionId, message, { startedAt });
 
     return NextResponse.json({
       sessionId,
@@ -51,9 +53,6 @@ export async function POST(request: NextRequest) {
     if (error instanceof AiLimitError) return aiLimitResponse(error);
     if (error instanceof AiBudgetError) return aiBudgetResponse(error);
     logError("api/rag/chat", error, { userId: userIdForLog, status: 503 });
-    const message = error instanceof Error ? error.message : "Internal server error";
-    // Config/connectivity errors (e.g. missing GEMINI_API_KEY/GROQ_API_KEY)
-    // are more useful to the caller than a bare 500.
-    return NextResponse.json({ error: message }, { status: 503 });
+    return NextResponse.json({ error: CHAT_FAILED }, { status: 503 });
   }
 }

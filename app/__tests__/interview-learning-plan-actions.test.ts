@@ -21,6 +21,7 @@ import * as storeMod from "@/lib/interview/store";
 import * as scoreMod from "@/lib/interview/answerScoreStore";
 import * as genMod from "@/lib/interview/insightsGenerator";
 import * as insightsMod from "@/lib/interview/insightsStore";
+import { LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
 import { featureFlags } from "@/lib/featureFlags";
 import { getMyLearningPlan, generateMyLearningPlan, setLearningPlanItemDone } from "../interview-learning-plan-actions";
 
@@ -158,7 +159,7 @@ describe("generateMyLearningPlan", () => {
 
   it("returns an error and saves nothing when the generator fails", async () => {
     gen.generateLearningInsights.mockRejectedValue(new Error("boom"));
-    expect(await generateMyLearningPlan()).toEqual({ success: false, error: "boom" });
+    expect(await generateMyLearningPlan()).toEqual({ success: false, error: LEARNING_PLAN_FAILED });
     expect(insights.saveUserInsights).not.toHaveBeenCalled();
   });
 });

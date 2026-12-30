@@ -5,6 +5,8 @@ import { getCurrentUserId } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
+import { LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
 import { generateAnswerFeedback, generateInterviewTurn } from "@/lib/interview/generator";
 import { finishInterview } from "@/lib/interview/finish";
 import { AI_DEADLINE_MS } from "@/lib/interview/finishConfig";
@@ -659,6 +661,7 @@ export type GenerateInsightsResult =
 /** (Re)generates the cumulative learning plan from every completed
  * interview's feedback, and saves it as the user's current plan. */
 export async function generateMyLearningInsights(): Promise<GenerateInsightsResult> {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     const userId = await getCurrentUserId();
@@ -671,7 +674,7 @@ export async function generateMyLearningInsights(): Promise<GenerateInsightsResu
     }
 
     await enforceAiUse(userId, "interview");
-    const result = await generateLearningInsights(sessions);
+    const result = await generateLearningInsights(sessions, [], { deadlineAt: aiDeadline(startedAt) });
     await saveUserInsights(userId, {
       overallSummary: result.overallSummary,
       topics: result.topics,
@@ -691,9 +694,6 @@ export async function generateMyLearningInsights(): Promise<GenerateInsightsResu
     if (error instanceof AiLimitError) return aiLimitActionResult(error);
     if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
     logError("action/generateMyLearningInsights", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to generate your learning plan",
-    };
+    return { success: false, error: LEARNING_PLAN_FAILED };
   }
 }

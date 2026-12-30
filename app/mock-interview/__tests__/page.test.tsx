@@ -124,7 +124,7 @@ describe("setup form", () => {
     await user.upload(screen.getByLabelText(/resume/i), pdf());
     await user.click(screen.getByRole("button", { name: /start interview/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/analysing your resume/i);
-    expect(screen.getByRole("button", { name: /analysing your resume/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /analysing your resume/i })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("shows the empty state only without past sessions", async () => {

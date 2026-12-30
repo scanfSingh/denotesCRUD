@@ -288,7 +288,10 @@ goes through `finishInterview` in `lib/interview/finish.ts`.
   `AI_LIMIT_INTERVIEW_PER_DAY`. The monthly spend cap applies to all of them.
 - **Time**: one attempt, main service and backup together, stops after 45
   seconds. `app/mock-interview/layout.tsx` sets `maxDuration = 60` for the
-  page and its server actions.
+  page and its server actions. The first question, the learning plan and
+  revision tips have the same limit, and also end 52 seconds after their
+  request started (`lib/ai/deadline.ts`). With a Groq key set, Gemini gets at
+  most 30 seconds, then Groq answers.
 - **Failure**: the interview stays unfinished with all answers, and nothing is
   stored as score or feedback. There is no default score.
 - **Recovery** (`interview.finishRecovery`, on by default): unfinished

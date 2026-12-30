@@ -7,6 +7,7 @@
 import OpenAI from "openai";
 import { interviewConfig } from "@/lib/interview/config";
 import { logError, logWarn } from "@/lib/logger";
+import { requestTime, withTimeout, type AiCallOptions } from "@/lib/ai/deadline";
 import { geminiHeaders, geminiUrl, redactSecret } from "@/lib/ai/gemini";
 import { AiBudgetError, isProviderOverCap } from "@/lib/ai/budget";
 import { recordTokenSpend } from "@/lib/ai/spend";
@@ -22,22 +23,27 @@ export class AiUnavailableError extends Error {
 
 class GeminiQuotaError extends Error {}
 
-async function generateWithGemini(system: string, user: string): Promise<string> {
+async function generateWithGemini(system: string, user: string, options: AiCallOptions): Promise<string> {
   if (await isProviderOverCap("gemini")) throw new AiBudgetError();
   const url = geminiUrl(interviewConfig.gemini.model);
-  const res = await fetch(url, {
-    method: "POST",
-    headers: geminiHeaders(interviewConfig.gemini.apiKey),
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      systemInstruction: { parts: [{ text: system }] },
-      generationConfig: {
-        temperature: interviewConfig.gemini.temperature,
-        responseMimeType: "application/json",
-      },
-    }),
+  const timeoutMs = requestTime(options.deadlineAt, Boolean(interviewConfig.groq.apiKey), options.primaryMs);
+  const { res, bodyText } = await withTimeout(timeoutMs, async (signal) => {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: geminiHeaders(interviewConfig.gemini.apiKey),
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        systemInstruction: { parts: [{ text: system }] },
+        generationConfig: {
+          temperature: interviewConfig.gemini.temperature,
+          responseMimeType: "application/json",
+        },
+      }),
+      ...(signal ? { signal } : {}),
+    });
+    return { res, bodyText: await res.text() };
   });
-  const bodyText = await res.text();
+
   if (!res.ok) {
     // Status only: never put a response body in an error message.
     if (res.status === 429 || bodyText.includes("RESOURCE_EXHAUSTED")) {
@@ -66,17 +72,23 @@ function getGroq(): OpenAI {
   return _groq;
 }
 
-async function generateWithGroq(system: string, user: string): Promise<string> {
+async function generateWithGroq(system: string, user: string, options: AiCallOptions): Promise<string> {
   if (await isProviderOverCap("groq")) throw new AiBudgetError();
-  const completion = await getGroq().chat.completions.create({
-    model: interviewConfig.groq.model,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    temperature: interviewConfig.groq.temperature,
-    response_format: { type: "json_object" },
-  });
+  const groq = getGroq();
+  const completion = await withTimeout(requestTime(options.deadlineAt, false), (signal) =>
+    groq.chat.completions.create(
+      {
+        model: interviewConfig.groq.model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: user },
+        ],
+        temperature: interviewConfig.groq.temperature,
+        response_format: { type: "json_object" },
+      },
+      signal ? { signal } : undefined
+    )
+  );
   const text = completion.choices[0]?.message?.content?.trim() || "";
   await recordTokenSpend({
     provider: "groq",
@@ -89,12 +101,16 @@ async function generateWithGroq(system: string, user: string): Promise<string> {
 }
 
 /** Returns the model's raw JSON text. Throws AiUnavailableError if no provider answers. */
-export async function generateJsonText(system: string, user: string): Promise<string> {
+export async function generateJsonText(
+  system: string,
+  user: string,
+  options: AiCallOptions = {}
+): Promise<string> {
   let geminiBlocked = false;
 
   if (interviewConfig.gemini.apiKey) {
     try {
-      const text = await generateWithGemini(system, user);
+      const text = await generateWithGemini(system, user, options);
       if (text) return text;
     } catch (err) {
       if (err instanceof AiBudgetError) geminiBlocked = true;
@@ -106,7 +122,7 @@ export async function generateJsonText(system: string, user: string): Promise<st
 
   if (interviewConfig.groq.apiKey) {
     try {
-      const text = await generateWithGroq(system, user);
+      const text = await generateWithGroq(system, user, options);
       if (text) return text;
       throw new Error("Empty response from Groq");
     } catch (err) {

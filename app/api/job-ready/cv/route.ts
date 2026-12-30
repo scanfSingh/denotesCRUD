@@ -13,6 +13,7 @@ import { trackEvent } from "@/lib/analytics/events";
 import { AiLimitError, enforceAiUse } from "@/lib/aiLimits/guard";
 import { aiLimitResponse } from "@/lib/aiLimits/response";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
 import { aiBudgetResponse } from "@/lib/ai/budgetResponse";
 
 export const runtime = "nodejs";
@@ -42,6 +43,7 @@ function magicMatches(kind: CvKind, bytes: Uint8Array): boolean {
  * fails. Never logs CV text or file names.
  */
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     const session = await auth();
@@ -113,7 +115,7 @@ export async function POST(request: NextRequest) {
     }
 
     await enforceAiUse(userId, "cv");
-    await planCv(userId, text, resumeHash);
+    await planCv(userId, text, resumeHash, { deadlineAt: aiDeadline(startedAt) });
     revalidatePath("/topics");
     return NextResponse.json({ view: await loadJobReadyView(userId) });
   } catch (error) {

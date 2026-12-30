@@ -7,6 +7,7 @@ import TrendChart from "./TrendChart";
 import JobReadyVerdict from "../components/JobReadyVerdict";
 import { useFeatureFlags } from "../components/FeatureFlagsProvider";
 import type { ProgressView } from "@/lib/interview/progress";
+import { REVISION_TIP_FAILED } from "@/lib/ai/messages";
 import { buildTopicsHref } from "@/lib/topics/mode";
 
 type TipState = { loading?: boolean; tip?: string; error?: string };
@@ -43,7 +44,7 @@ export default function ProgressPanel({ active = true }: { active?: boolean }) {
         [topic]: res.success ? { tip: res.tip } : { error: res.error },
       }));
     } catch {
-      setTips((t) => ({ ...t, [topic]: { error: "Failed to generate a tip" } }));
+      setTips((t) => ({ ...t, [topic]: { error: REVISION_TIP_FAILED } }));
     }
   }
 

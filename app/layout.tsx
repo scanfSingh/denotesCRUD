@@ -96,6 +96,10 @@ export const viewport: Viewport = {
 // instance (never a write), so most requests do not touch the database.
 export const dynamic = "force-dynamic";
 
+// Server actions run under the limit of their page. This covers every page that
+// makes AI calls or re-indexes notes; API routes do not inherit it.
+export const maxDuration = 60;
+
 export default async function RootLayout({
   children,
 }: {

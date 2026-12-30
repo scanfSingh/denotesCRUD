@@ -4,6 +4,8 @@ import { getCurrentUserId, getTopics } from "./actions";
 import { logError } from "@/lib/logger";
 import { AiLimitError, aiBudgetActionResult, aiLimitActionResult, enforceAiUse } from "@/lib/aiLimits/guard";
 import { AiBudgetError } from "@/lib/ai/budget";
+import { aiDeadline } from "@/lib/ai/deadline";
+import { LEARNING_PLAN_FAILED } from "@/lib/ai/messages";
 import { featureFlags } from "@/lib/featureFlags";
 import {
   getCompletedInterviewFeedbacks,
@@ -105,6 +107,7 @@ export type GenerateLearningPlanResult =
   | { success: false; error: string };
 
 export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResult> {
+  const startedAt = Date.now();
   let logUserId: string | null = null;
   try {
     if (!featureFlags.interview.learningPlan) {
@@ -130,7 +133,7 @@ export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResu
     }
 
     await enforceAiUse(userId, "interview");
-    const result = await generateLearningInsights(sessions, weakTopics);
+    const result = await generateLearningInsights(sessions, weakTopics, { deadlineAt: aiDeadline(startedAt) });
     const previous = await getUserInsights(userId);
     const topics = mergeDoneState(previous?.topics, result.topics);
 
@@ -155,10 +158,7 @@ export async function generateMyLearningPlan(): Promise<GenerateLearningPlanResu
     if (error instanceof AiLimitError) return aiLimitActionResult(error);
     if (error instanceof AiBudgetError) return aiBudgetActionResult(error);
     logError("action/generateMyLearningPlan", error, { userId: logUserId });
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Failed to generate your learning plan",
-    };
+    return { success: false, error: LEARNING_PLAN_FAILED };
   }
 }
 

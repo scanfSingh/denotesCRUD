@@ -142,6 +142,17 @@ describe("ProgressPanel", () => {
     expect(screen.getByText("8/10")).toBeInTheDocument();
   });
 
+  it("shows a general text when the reply is lost", async () => {
+    a.getMyInterviewProgress.mockResolvedValue(view);
+    a.getMyRevisionTip.mockRejectedValue(new Error("An unexpected response was received from the server."));
+    const user = userEvent.setup();
+    render(<ProgressPanel />);
+    await user.click(await screen.findByRole("button", { name: /get a tip for docker/i }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We couldn't create this tip just now. Please try again in a few minutes."
+    );
+  });
+
   it("shows the empty state with no tip buttons", async () => {
     a.getMyInterviewProgress.mockResolvedValue({ trend: [], topics: [], suggestions: [], hasAnswerData: false });
     render(<ProgressPanel />);

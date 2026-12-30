@@ -133,4 +133,14 @@ describe("LearningPlanPanel", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("LLM down");
     expect(screen.getByText("Overall summary")).toBeInTheDocument();
   });
+
+  it("shows a general text when the reply is lost", async () => {
+    a.getMyLearningPlan.mockResolvedValue({ plan, completedSessionCount: 2, stale: false });
+    a.generateMyLearningPlan.mockRejectedValue(new Error("An unexpected response was received from the server."));
+    render(<LearningPlanPanel />);
+    await userEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "We couldn't create your learning plan just now. Please try again in a few minutes."
+    );
+  });
 });

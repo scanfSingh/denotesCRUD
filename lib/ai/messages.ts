@@ -14,3 +14,13 @@ export const TRANSCRIPT_TOO_LONG = `This text is too long to process. The limit 
 /** Audio Notes page, once such a transcript is saved. */
 export const TRANSCRIPT_SAVED_WITHOUT_AI =
   "This recording is too long for AI notes, so we saved the full transcript as a basic note.";
+
+const TRY_LATER = "Please try again in a few minutes.";
+
+/** Only for a failed first question, once the CV is saved. */
+export const INTERVIEW_START_FAILED_CV_SAVED = `We couldn't start your interview just now. Your CV is saved. ${TRY_LATER}`;
+/** Any other failure to start, and a reply that is lost or not JSON. */
+export const INTERVIEW_START_FAILED = `We couldn't start your interview just now. ${TRY_LATER}`;
+export const CHAT_FAILED = `The assistant couldn't answer just now. ${TRY_LATER}`;
+export const LEARNING_PLAN_FAILED = `We couldn't create your learning plan just now. ${TRY_LATER}`;
+export const REVISION_TIP_FAILED = `We couldn't create this tip just now. ${TRY_LATER}`;
