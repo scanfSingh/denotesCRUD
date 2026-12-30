@@ -4,6 +4,7 @@
  */
 import { ObjectId, type Db } from "mongodb";
 import client from "@/lib/mongodb";
+import { isDeleting } from "@/lib/account/marker";
 import { ensureAppIndexes } from "@/lib/db/indexes";
 import { nextStreak, type StreakState } from "./streak";
 import { addIstDays } from "./istDay";
@@ -181,7 +182,7 @@ export async function listReminderCandidates(
   const [users, completed, reminders] = await Promise.all([
     db
       .collection("users")
-      .find({ _id: { $in: ids } }, { projection: { email: 1, emailVerified: 1, dailyPracticeReminders: 1 } })
+      .find({ _id: { $in: ids } }, { projection: { email: 1, emailVerified: 1, dailyPracticeReminders: 1, deletingAt: 1 } })
       .toArray(),
     db
       .collection<PracticeDayDoc>("dailyPractice")
@@ -205,7 +206,7 @@ export async function listReminderCandidates(
   for (const s of streaks) {
     const id = String(s._id);
     const u = userById.get(id);
-    if (!u || typeof u.email !== "string" || !u.email) continue;
+    if (!u || isDeleting(u) || typeof u.email !== "string" || !u.email) continue;
     rows.push({
       userId: id,
       email: u.email,

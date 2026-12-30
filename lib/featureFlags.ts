@@ -196,6 +196,14 @@ export const featureFlags = {
     enabled: process.env.NEXT_PUBLIC_FF_ANALYTICS !== "false",
   },
 
+  // Account (self-service deletion in Profile)
+  account: {
+    /** "Delete account" in Profile and its actions. Off by default; set the
+     * env var to "true" (or enable it in /admin/flags) to turn it on. Turning
+     * it off stops new requests only; a started deletion still finishes. */
+    selfDeletion: process.env.NEXT_PUBLIC_FF_ACCOUNT_DELETION === "true",
+  },
+
   // UI Features
   ui: {
     /** Enable dark mode toggle */

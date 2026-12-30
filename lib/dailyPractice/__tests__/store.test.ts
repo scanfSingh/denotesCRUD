@@ -14,7 +14,7 @@ jest.mock("@/lib/mongodb", () => ({
 }));
 jest.mock("@/lib/db/indexes", () => ({ ensureAppIndexes: jest.fn().mockResolvedValue(undefined) }));
 
-import { assignPracticeDay, listTopicTitles } from "../store";
+import { assignPracticeDay, listReminderCandidates, listTopicTitles } from "../store";
 
 const uid = "507f1f77bcf86cd799439011";
 const pick = { topic: "Redis", question: "Explain Redis" };
@@ -51,5 +51,19 @@ describe("listTopicTitles", () => {
     expect(await listTopicTitles(uid)).toEqual(["A", "B"]);
     expect(find.mock.calls[0][0]).toEqual({ userId: expect.anything() });
     expect(find.mock.calls[0][1]).toEqual({ projection: { title: 1 } });
+  });
+});
+
+describe("listReminderCandidates", () => {
+  it("leaves out an account that is being deleted", async () => {
+    const [open, closed] = ["a", "b"].map((c) => ({ id: c, toString: () => c }));
+    const page = { sort: () => page, skip: () => page, limit: () => page, toArray };
+    find.mockReturnValueOnce(page as unknown as { toArray: typeof toArray });
+    toArray
+      .mockResolvedValueOnce([{ _id: open, lastDay: "2026-12-04" }, { _id: closed, lastDay: "2026-12-04" }])
+      .mockResolvedValueOnce([{ _id: open, email: "a@example.com" }, { _id: closed, email: "b@example.com", deletingAt: new Date(0) }])
+      .mockResolvedValue([]);
+    const { rows } = await listReminderCandidates("2026-12-05", 0, 10);
+    expect(rows.map((r) => r.userId)).toEqual(["a"]);
   });
 });

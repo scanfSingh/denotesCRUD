@@ -4,7 +4,7 @@ Status: proposal for owner review. Written against origin/main at 68a2983 (PR #5
 
 ## 1. Inventory
 
-Counted from the source: 106 exported server actions (45 in `app/actions.ts` + 61 in the 14 `app/*-actions.ts` files) and 22 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 82 actions and 20 route files that are candidates, plus the Auth.js and health routes that stay.
+Counted from the source: 109 exported server actions (45 in `app/actions.ts` + 64 in the 15 `app/*-actions.ts` files) and 22 `route.ts` files under `app/api`. 24 actions are already routable to Java (topics 5, notes 5, daily practice 2, subjects 5, tasks 5, topic links 2). Remaining: 82 actions and 20 route files that are candidates, plus the Auth.js and health routes that stay.
 
 `stays` below means it never moves (reason in section 4). Slice numbers refer to section 3.
 
@@ -67,6 +67,7 @@ Counted from the source: 106 exported server actions (45 in `app/actions.ts` + 6
 | `app/daily-practice-actions.ts` (4) | getTodayPractice, submitDailyPractice (done: data via Java; AI scoring finishes in S5); getPracticeReminderPref, setPracticeReminderPref | done / S5 / S4 |
 | `app/invite-actions.ts` (7) | createEmailInvite, getMyInviteLink, regenerateInviteLink, listMyInvites, revokeInvite, redeemInviteAction, stashInviteForOAuth | S2 (stashInviteForOAuth stays: sets a cookie) |
 | `app/job-match-actions.ts` (3) | analyzeJobDescription, getLatestJobMatch, addJobMatchGapsAsTopics | S5 |
+| `app/account-actions.ts` (3) | getMyDeletionInfo, sendMyDeletionCode, deleteMyAccount | stays (session, email and search index are in Next) |
 | `app/report-card-actions.ts` (3) | getMyReportCardState, shareReportCard, stopSharingReportCard | S5 |
 | `app/interview-learning-plan-actions.ts` (3) | getMyLearningPlan, generateMyLearningPlan, setLearningPlanItemDone | S5 |
 | `app/interview-actions.ts` (10) | submitInterviewAnswer, retryInterviewAnswer, continueInterview, endInterviewEarly, finishPastInterview, closePastInterview, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights | S6 |

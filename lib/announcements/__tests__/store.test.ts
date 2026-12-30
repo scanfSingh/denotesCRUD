@@ -78,6 +78,9 @@ describe("recipients", () => {
     expect(RECIPIENT_FILTER.featureEmails).toEqual({ $ne: false });
     expect(RECIPIENT_FILTER.emailVerified).toEqual({ $exists: true, $nin: [null, false] });
   });
+  it("leaves out accounts that are being deleted", () => {
+    expect(RECIPIENT_FILTER.deletingAt).toEqual({ $exists: false });
+  });
 });
 
 describe("transitions", () => {

@@ -24,6 +24,8 @@ const INVITE_PARAM_RE = /^[A-Za-z0-9_-]{43}$/;
 
 const SIGNUP_FAILED = "Something went wrong and we couldn't sign you up. Please try again.";
 const EMPTY_FORM = { email: "", password: "", name: "" };
+const ACCOUNT_DELETING =
+  "This account is still being deleted. You can't sign in with this address yet. Try again later.";
 
 type Mode = "signin" | "signup";
 
@@ -134,6 +136,8 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     } else if (errorParam === "token-expired") {
       setError("Verification link has expired. Please request a new one.");
       setShowResendVerification(true);
+    } else if (errorParam === "account-deleting") {
+      setError(ACCOUNT_DELETING);
     } else if (errorParam === "verification-failed") {
       setError("Verification failed. Please try again.");
     }
@@ -229,6 +233,8 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
         } else if (result.code === "email_not_verified") {
           setError("Please verify your email first");
           setShowResendVerification(true);
+        } else if (result.code === "account_deleting") {
+          setError(ACCOUNT_DELETING);
         } else {
           setError("Invalid email or password");
         }

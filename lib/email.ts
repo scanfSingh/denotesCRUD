@@ -3,6 +3,7 @@ import { logger, logError } from "@/lib/logger";
 import { parseSingleEmail } from "@/lib/security/emailAddress";
 import { escapeHtml } from "@/lib/security/escapeHtml";
 import { buildReminderEmail } from "@/lib/dailyPractice/reminderEmail";
+import { mayNotify } from "@/lib/account/marker";
 import type { AnnouncementEmailContent } from "@/lib/announcements/email";
 
 const DISPLAY_NAME = "Denotes App";
@@ -221,6 +222,7 @@ export async function sendTopicSharedEmail(
   sharerName: string,
   topicTitles: string[]
 ): Promise<boolean> {
+  if (!(await mayNotify(recipientEmail))) return false;
   const subject = `${sharerName} shared topics with you - Denotes`;
   const topicList = topicTitles.map((t) => `<li style="padding: 8px 0; border-bottom: 1px solid #eee;">${escapeHtml(t)}</li>`).join("");
   
@@ -273,6 +275,7 @@ export async function sendFriendRequestEmail(
   recipientName: string,
   senderName: string
 ): Promise<boolean> {
+  if (!(await mayNotify(recipientEmail))) return false;
   const subject = `${senderName} sent you a friend request - Denotes`;
   
   const html = `
@@ -326,6 +329,7 @@ export async function sendTaskAssignedEmail(
   taskTitle: string,
   taskDescription?: string
 ): Promise<boolean> {
+  if (!(await mayNotify(recipientEmail))) return false;
   const subject = `${assignerName} assigned you a task - Denotes`;
   
   const html = `
@@ -582,12 +586,62 @@ export async function sendInviteEmail(
 
 // Daily practice reminder. Carries List-Unsubscribe headers; the address is never in the subject or body.
 export async function sendPracticeReminderEmail(toEmail: string, unsubscribeToken: string): Promise<boolean> {
+  if (!(await mayNotify(toEmail))) return false;
   const { subject, html, text, headers } = buildReminderEmail(unsubscribeToken);
   return await sendEmail({ to: toEmail, subject, html, text, headers });
 }
 
 // Feature announcement. Content (with List-Unsubscribe headers) is built by lib/announcements/email.ts.
 export async function sendAnnouncementEmail(toEmail: string, content: AnnouncementEmailContent): Promise<boolean> {
+  if (!(await mayNotify(toEmail))) return false;
   const { subject, html, text, headers } = content;
   return await sendEmail({ to: toEmail, subject, html, text, headers });
+}
+
+/** A short account message: heading and body are trusted markup. */
+function accountMessage(heading: string, body: string): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>${heading}</title>
+    </head>
+    <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #764ba2; padding: 30px; text-align: center; border-radius: 10px 10px 0 0;">
+        <h1 style="color: white; margin: 0;">${heading}</h1>
+      </div>
+      <div style="background: #f9f9f9; padding: 30px; border-radius: 0 0 10px 10px; border: 1px solid #e0e0e0; font-size: 16px;">
+        ${body}
+        <hr style="border: none; border-top: 1px solid #e0e0e0; margin: 30px 0;">
+        <p style="font-size: 12px; color: #666; text-align: center; margin: 0;">
+          This is an automated message, please do not reply to this email.
+        </p>
+      </div>
+    </body>
+    </html>
+  `;
+}
+
+// One-time code that confirms the deletion of an account without a password
+export async function sendAccountDeletionCodeEmail(email: string, code: string): Promise<boolean> {
+  const html = accountMessage(
+    "Delete your account",
+    `<p>Enter this code in your profile to delete your Denotes account:</p>
+        <p style="font-size: 28px; font-weight: bold; letter-spacing: 6px; text-align: center;">${escapeHtml(code)}</p>
+        <p>It works for 15 minutes. Deletion cannot be undone.</p>
+        <p>If you didn't ask for this, don't share the code. Nothing is deleted without it.</p>`
+  );
+  return await sendEmail({ to: email, subject: "Your code to delete your account - Denotes", html });
+}
+
+// Reply to a sign-up for an address whose account is still being deleted
+export async function sendDeletionInProgressEmail(email: string): Promise<boolean> {
+  const html = accountMessage(
+    "This account is still being deleted",
+    `<p>This account is still being deleted. You can't sign up with this address yet. Try again later.</p>
+        <p>If this wasn't you, you can ignore this email.</p>`
+  );
+  return await sendEmail({ to: email, subject: "This account is still being deleted - Denotes", html });
 }

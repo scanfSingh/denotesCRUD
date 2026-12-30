@@ -1,6 +1,7 @@
 import { ObjectId, type Db } from "mongodb";
 import client from "@/lib/mongodb";
 import { logError } from "@/lib/logger";
+import { isDeleting } from "@/lib/account/marker";
 import { featureFlags } from "@/lib/featureFlags";
 import { publicDisplayName } from "@/lib/privacy/publicUser";
 import { hashToken, isValidTokenFormat, safeEqualHex } from "./token";
@@ -27,7 +28,7 @@ export async function getInviteLanding(token: string): Promise<InviteLanding> {
     const doc = (await db.collection("invites").findOne({ tokenHash })) as InviteDoc | null;
     if (!isInviteUsable(doc, tokenHash)) return { valid: false };
     const inviter = await db.collection("users").findOne({ _id: new ObjectId(String(doc.inviterId)) });
-    if (!inviter) return { valid: false };
+    if (!inviter || isDeleting(inviter)) return { valid: false };
     return { valid: true, inviterName: publicDisplayName(inviter) };
   } catch (error) {
     logError("lib/invites/landing", error, { operation: "landing" });

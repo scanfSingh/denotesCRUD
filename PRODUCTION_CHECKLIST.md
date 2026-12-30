@@ -10,7 +10,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in |
 | `ADMIN_EMAIL` | Admin access (one address or a comma list; the account must be email-verified) |
 | `RESEND_API_KEY`, `EMAIL_FROM_RESEND` | Email (verification, reset, invites, reminders) |
-| `CRON_SECRET` | Daily practice reminder cron (returns 401 without it) |
+| `CRON_SECRET` | Daily practice reminder cron (returns 401 without it); the same cron finishes account deletions |
 | `OPENAI_API_KEY` | Audio transcription and audio AI processing |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | Interview, CV, Job Match, daily practice (at least one) |
 | `UPSTASH_VECTOR_REST_URL`, `UPSTASH_VECTOR_REST_TOKEN` | RAG chat |
@@ -32,6 +32,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 | `NEXT_PUBLIC_FF_ANNOUNCEMENTS`, `NEXT_PUBLIC_FF_ANNOUNCEMENTS_EMAIL`, `NEXT_PUBLIC_FF_NAV_ANNOUNCEMENTS` | on | Email needs `CRON_SECRET` and `RESEND_API_KEY`; optional `ANNOUNCEMENT_EMAIL_CAP`; second cron `/api/cron/announcement-emails` in `vercel.json` |
 | `NEXT_PUBLIC_FF_ANALYTICS` | on | Growth funnel events and admin section |
 | `NEXT_PUBLIC_FF_DAILY_PRACTICE`, `NEXT_PUBLIC_FF_DAILY_PRACTICE_REMINDERS` | on | Reminders need `CRON_SECRET` and `RESEND_API_KEY` |
+| `NEXT_PUBLIC_FF_ACCOUNT_DELETION` | off | Account deletion in Profile. Run the test in QUICK_START.md "Account deletion" before turning it on; needs `CRON_SECRET` for automatic retry |
 | `NEXT_PUBLIC_FF_JOB_READY_*`, `NEXT_PUBLIC_FF_INTERVIEW_*` | on | Other defaults are on; see FEATURE_FLAGS.md |
 
 ## Owner actions pending
@@ -39,6 +40,7 @@ Names only. Never put values in this file. Secrets live in Vercel project settin
 - Create a Resend account, verify the sending domain in DNS, then set `RESEND_API_KEY` and `EMAIL_FROM_RESEND`.
 - Set a spending cap with OpenAI for `OPENAI_API_KEY`.
 - Set `CRON_SECRET` to a long random string.
+- Test account deletion with a test account (QUICK_START.md "Account deletion"), then decide when to turn on `account.selfDeletion` at `/admin/flags`.
 - Set `ADMIN_EMAIL` and make sure that account's email is verified.
 - After deploy: verify the app connects to Atlas (sign in and open the home page). MongoDB TLS certificate and hostname checks are now on; if the connection fails, revert the commit that removed the relaxed TLS options.
 - After deploy: open `/api/health`. It needs no sign-in and answers 200 `{"status":"ok"}` when the app can reach the database, else 503 `{"status":"not ok"}`. Each server instance checks at most once per 30 seconds, so a change can take that long to show. The Uptime workflow in GitHub Actions calls it every 15 minutes: run it once by hand after the first deploy, keep GitHub Actions failure emails on, and re-enable the schedule if GitHub pauses it after 60 days without repository activity.

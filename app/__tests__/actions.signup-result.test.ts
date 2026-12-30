@@ -106,12 +106,12 @@ describe.each(CASES)("%s account", (_n, user) => {
     expect(fake.data.users).toHaveLength(1);
   });
 
-  it("AC-3.6 does one hash, one lookup and one send", async () => {
+  it("AC-3.6 does one hash, the same two lookups and one send", async () => {
     seed(user());
     await registerUser(form());
     expect(mockHash).toHaveBeenCalledTimes(1);
     expect(mockHash).toHaveBeenCalledWith("Password1", 10);
-    expect(fake.ops.filter((o) => o.collection === "users" && o.method === "findOne")).toHaveLength(1);
+    expect(fake.ops.filter((o) => o.collection === "users" && o.method === "findOne")).toHaveLength(2);
     expect(sends()).toBe(1);
   });
 

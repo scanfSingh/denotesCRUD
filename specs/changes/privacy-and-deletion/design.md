@@ -17,8 +17,9 @@ No new dependency, required environment variable, cron or migration.
 
 ## Deletion: states and data
 ```ts
-// users (both optional)
+// users (all optional)
 deletingAt?: Date;
+deletionCheckedAt?: Date;  // the last-admin check after the mark has passed
 deletionCode?: { hash: string; expiresAt: Date; attempts: number };
 
 // accountDeletions, one per deletion
@@ -34,7 +35,7 @@ interface AccountDeletionDoc {
 | State | Stored | Leaves by |
 |---|---|---|
 | Active | user without `deletingAt` | a confirmed request |
-| Marked | user with `deletingAt`, no record | last-admin re-check: passes, record is created; fails, the mark is removed |
+| Marked | user with `deletingAt`, no `deletionCheckedAt` | last-admin re-check: passes, `deletionCheckedAt` is set and the record is created; fails, the mark is removed |
 | Deleting | marked user and record | all database steps succeed, then the user record is deleted |
 | Removed | record with `accountRemovedAt` | the daily job, at least 15 minutes later: all steps and the search index succeed, then the record is deleted |
 
@@ -48,8 +49,8 @@ export function continueDeletion(userId: ObjectId, now?): Promise<RunStatus>;
 export function runPendingDeletions(opts?: { now?; budgetMs?: number }): Promise<void>;
 ```
 `continueDeletion`:
-1. Read the marked user and the record. Neither: "done".
-2. User but no record: re-check the last admin. If no other admin remains, unset `deletingAt` and return "last-admin". Otherwise create the record (`$setOnInsert`).
+1. Read the user and the record. Neither: "done". A user that is not marked is in use: return "last-admin" and touch nothing, whatever a record says.
+2. User without `deletionCheckedAt`: re-check the last admin. One conditional update either sets `deletionCheckedAt` or, when the user is an admin and no other remains, unsets `deletingAt` ("last-admin"). It applies only while neither has happened, so two runs cannot decide differently and an account is never reopened after its removal began. Then create the record (`$setOnInsert`).
 3. Set `lastTriedAt` and run every step of the table in order. An error stops the run: "unfinished".
 4. Delete the user record with `{ _id, deletingAt: { $exists: true } }` and set `accountRemovedAt` if it is missing.
 5. Clean the search index. A failure sets `outsidePending` and returns "pending". This comes after step 4, so a slow outside store never keeps the address blocked (16).
@@ -61,7 +62,7 @@ A crash between any two steps leaves a state the next run handles. Two runs at o
 
 **Daily job.** `GET /api/cron/practice-reminders` awaits `runPendingDeletions()` directly after its authorisation check, before its own flag and email checks, so it runs whatever any flag says (15). The reply is unchanged. The route gets `maxDuration = 60`.
 
-**Resume without the job.** After a correct password, after Google sign-in, or on a sign-up for a marked address: `after(() => continueDeletion(id))`.
+**Resume without the job.** After a correct password, after Google sign-in, or on a sign-up for a marked address: `after(() => continueDeletion(id))` (`lib/account/resume.ts`).
 
 ### The table
 ```ts
@@ -70,14 +71,14 @@ export interface StepContext { db: Db; oid: ObjectId; sid: string; email: string
 type StepFilter = (c: StepContext) => Document | null | Promise<Document | null>;         // null = skip
 export type DataStep =
   | { collection: string; action: "delete"; filter: StepFilter }
-  | { collection: string; action: "update"; filter: StepFilter; update: Document };
+  | { collection: string; action: "update"; filter: StepFilter; update: Document | ((c: StepContext) => Document) };
 export const DATA_STEPS: DataStep[];              // the rows of "Data inventory", in the order below
 export const KEPT: Record<string, string>;        // auth_rate_limits, ai_spend, settings: reason
 export const ENGINE: string[];                    // users, accountDeletions
 ```
-The engine runs `deleteMany` or `updateMany` and nothing else. Order: `reportCards`, own `invites`, `sharedTopics` (both), `friendRequests`, then tasks (delete before unassign), other people's invites, all other rows. Report card, invites, shares and friends go first because others can see them. Reads also check the mark (below), so a run that stops at once still leaves nothing visible.
+The engine runs `deleteMany` or `updateMany` and nothing else. `stepContext` refuses anything but a complete user id, and `runStep` refuses a filter that is empty or has a branch without the user's id (or, for invites, the address hash; for old families, their ids). Order: `reportCards`, own `invites`, `sharedTopics` (both), `friendRequests`, then tasks (delete before unassign), other people's invites, all other rows. Report card, invites, shares and friends go first because others can see them. Reads also check the mark (below), so a run that stops at once still leaves nothing visible.
 
-**Guard test** (`dataMap.guard.test.ts`): reads the source of `app/`, `lib/` and `backend/src/main` and collects every collection name: string literals in `.collection("x")` and `getCollection("x")`, and constants passed to them. Each must be in `DATA_STEPS`, `KEPT` or `ENGINE`. A call with a name it cannot resolve must be on a short list in the test (`lib/db/indexes.ts`, `lib/export/data.ts`, `lib/account/deletion.ts`), so a new one fails until someone looks. It also checks that `APP_INDEXES` names are covered.
+**Guard test** (`dataMap.guard.test.ts`): reads the source of `app/`, `lib/` and `backend/src/main` and collects every collection name: string literals in `.collection("x")` and `getCollection("x")`, and constants passed to them. Each must be in `DATA_STEPS`, `KEPT` or `ENGINE`. A call with a name it cannot resolve must be on a short list in the test (`lib/db/indexes.ts`, `lib/export/data.ts`, `lib/account/dataMap.ts`), so a new one fails until someone looks. It also checks that `APP_INDEXES` names are covered.
 
 ## Session check
 ```ts
@@ -108,7 +109,7 @@ export function mayNotify(to: string): Promise<boolean>;
 | verify-email route | Redirect to `/login?error=account-deleting`; nothing written |
 | Unsubscribe routes | No change: they update an existing record and never create one |
 
-These look at the record with the exact address first, as today. Only when there is none do they call `findDeletingByEmail`, so another spelling cannot create an account early and a different active account is not blocked.
+Google sign-in and sign-up look at the record with the exact address first. Only when there is none does a marked account in another letter case (`findDeletingByEmail`) count, so another spelling cannot create an account early and a different active account is not blocked. Sign-up runs both lookups for every request, so each request does the same work. The other entry points never create an account and look up the exact address, as today.
 
 **What others can still reach (12)**, all by adding `NOT_DELETING` or a check of the mark:
 - `getActiveReportCardBySlug`: also reads the owner by `userId`; null when missing or marked. The page and the image are never cached, so both stop at once. The print page needs a session.
@@ -152,7 +153,7 @@ Server actions, like the rest of Profile; they run under the root layout's 60 se
 5. Mark: `updateOne({ _id, ...NOT_DELETING }, { $set: { deletingAt }, $unset: { deletionCode: "" } })`. The code is used up here.
 6. `continueDeletion`; "last-admin" becomes `refused`.
 
-An error before step 5 is "failed"; after it, "unfinished". The client then signs out and opens `/account-deleted?state=<status>`.
+An error before step 5 is "failed"; after it, "unfinished". If the mark itself fails, the user is read again to tell which. `sendMyDeletionCode` answers "failed" for an account with a password and sends nothing. The client then signs out and opens `/account-deleted?state=<status>`.
 
 **Task count:** creator is A (filter above) and `assignedTo: { $nin: [null, oid] }`.
 
@@ -303,7 +304,7 @@ Taken from the code that writes each field. In the tables, **A** is the person d
 | `settings` | none | documents `featureFlags`, `aiBudgets` and, new, `privacySettings` | **Keep.** Site settings; who saved them is not stored |
 | `accountDeletions` (new) | `{ _id: oid }` | dates and a pending mark; no name, address or content | **Keep until the late sweep,** then delete |
 | `inventory` (unused) | `{ userId: oid }`; `{ finishedBy: oid }` | personal items; who finished a family item | **Delete** personal items; on family items **unset** `finishedBy` |
-| `families` (unused) | `{ members: oid }` (array); `{ createdBy: oid }` | name, member ids | **Anonymise:** `$pull` from `members`, unset `createdBy`. First, a family whose only member is A (`{ members: [oid] }`) is deleted with the items of its `familyId`. A family with other members keeps its name and items |
+| `families` (unused) | `{ members: oid }` (array); `{ createdBy: oid }` | name, member ids | **Anonymise:** `$pull` from `members`, unset `createdBy`. First, a family whose only member is A (`{ members: [oid] }`) is deleted with the items of its `familyId` that name no other user. A family with other members keeps its name and items |
 | `blogs` (unused) | `{ authorId: oid }` | posts, with author name **and email** | **Delete** |
 | `blogComments` (unused) | `{ authorId: oid }` | comments, with author name | **Delete.** Other people's comments stay |
 
@@ -382,7 +383,7 @@ Existing: `npm install`, `npm run dev`, `npx tsc --noEmit`, `npm test -- <path>`
 ## Impacted files
 New files are marked +. Tests are in `test.md`.
 
-- **Part 1, server:** + `lib/account/{types,marker,dataMap,deletion,confirm}.ts`, + `lib/admin/adminCount.ts`, + `app/account-actions.ts`, `lib/auth.ts`, `app/actions.ts`, `app/invite-actions.ts`, `app/api/auth/verify-email/route.ts`, `app/api/cron/practice-reminders/route.ts`, `lib/email.ts`, `lib/friends/requests.ts`, `lib/invites/landing.ts`, `lib/reportCard/store.ts`, `lib/announcements/store.ts`, `lib/dailyPractice/store.ts`, `lib/featureFlags.ts`, `lib/admin/flagMeta.ts`, `lib/invites/__testutils__/fakeDb.ts`, `FEATURE_FLAGS.md`, `QUICK_START.md`, `PRODUCTION_CHECKLIST.md`
+- **Part 1, server:** + `lib/account/{types,marker,resume,dataMap,deletion,confirm}.ts`, + `lib/admin/adminCount.ts`, + `app/account-actions.ts`, `lib/auth.ts`, `app/actions.ts`, `app/invite-actions.ts`, `app/api/auth/verify-email/route.ts`, `app/api/cron/practice-reminders/route.ts`, `lib/email.ts`, `lib/friends/requests.ts`, `lib/invites/landing.ts`, `lib/reportCard/store.ts`, `lib/announcements/store.ts`, `lib/dailyPractice/store.ts`, `lib/featureFlags.ts`, `lib/admin/flagMeta.ts`, `lib/invites/__testutils__/fakeDb.ts`, `FEATURE_FLAGS.md`, `QUICK_START.md`, `PRODUCTION_CHECKLIST.md`, `specs/changes/java-common-flag/roadmap.md` (a test requires every action to be listed there)
 - **Part 1, pages:** + `app/profile/DeleteAccountSection.tsx`, + `app/account-deleted/page.tsx`, `app/profile/page.tsx`, `app/login/page.tsx`
 - **Part 2, server:** + `lib/privacy/settings.ts`, + `lib/privacy/cvRemoval.ts`, + `app/admin-privacy-actions.ts`, `lib/featureFlags.ts`, `lib/admin/flagMeta.ts`, `app/sitemap.ts`, the three documents above
 - **Part 2, pages:** + `app/components/PrivacyLink.tsx`, + `app/privacy/page.tsx`, + `app/admin/privacy/page.tsx`, + `app/admin/components/PrivacyClient.tsx`, `app/admin/components/AdminSidebar.tsx`, `app/layout.tsx`, `app/providers.tsx`, `app/components/home/{GuestHome,HomeClient,JobReadyCard}.tsx`, `app/components/mockInterview/MockInterviewLanding.tsx`, `app/login/page.tsx`, `app/profile/CvSection.tsx`, `app/mock-interview/MockInterviewApp.tsx`, `app/account-deleted/page.tsx`

@@ -62,9 +62,14 @@ const collection = {
     docs = docs.filter((x) => !matches(x, q));
   }),
 };
+/** The owner's account record. */
+let owner: Doc | null;
+const mockFindOwner = jest.fn(async (q: Doc) => (owner && same(owner._id, q._id) ? owner : null));
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
-  default: { connect: async () => ({ db: () => ({ collection: () => collection }) }) },
+  default: {
+    connect: async () => ({ db: () => ({ collection: (name: string) => (name === "users" ? { findOne: mockFindOwner } : collection) }) }),
+  },
 }));
 jest.mock("@/lib/db/indexes", () => ({ ensureAppIndexes: jest.fn(async () => {}) }));
 
@@ -117,6 +122,7 @@ const saved = async (...args: Parameters<typeof upsertReportCard>) => {
 
 beforeEach(() => {
   docs = [];
+  owner = { _id: new ObjectId(UID) };
   beforeWrite = null;
   mockSlugs.length = 0;
   jest.clearAllMocks();
@@ -178,7 +184,7 @@ describe("reportCard store", () => {
     await expect(upsertReportCard(UID, as("full"))).rejects.toThrow("down");
     expect(collection.updateOne).toHaveBeenCalledTimes(1);
   });
-  it("public read passes a projection excluding _id and userId, and rejects bad slugs", async () => {
+  it("public read excludes _id and userId, and rejects bad slugs", async () => {
     const { slug, updatedAt } = await saved(UID, snap());
     const card = await getActiveReportCardBySlug(slug);
     expect(card).toMatchObject({ slug, updatedAt });
@@ -188,8 +194,16 @@ describe("reportCard store", () => {
     expect(card).not.toHaveProperty("active");
     const proj = collection.findOne.mock.calls.at(-1)![1]!.projection!;
     expect(proj._id).toBe(0);
-    expect(proj.userId).toBeUndefined();
+    expect(card).not.toHaveProperty("userId");
     expect(await getActiveReportCardBySlug("../x")).toBeNull();
+  });
+  it("cards of a missing owner or one being deleted are not returned", async () => {
+    const { slug } = await saved(UID, snap());
+    expect(await getActiveReportCardBySlug(slug)).not.toBeNull();
+    owner = { ...owner, deletingAt: new Date(0) };
+    expect(await getActiveReportCardBySlug(slug)).toBeNull();
+    owner = null;
+    expect(await getActiveReportCardBySlug(slug)).toBeNull();
   });
   it("inactive cards are not returned", async () => {
     const { slug } = await saved(UID, snap());
