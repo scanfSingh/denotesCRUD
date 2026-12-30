@@ -46,4 +46,4 @@ Each part is one commit, in order. Start each task with its failing test (`test.
 - [x] 6.2 Longer waits: `app/mock-interview/__tests__/page.test.tsx`. No other part edits it
 
 ## Final check
-- [ ] 7.1 Type check, tests, build, E2E list
+- [x] 7.1 Type check, tests, build, E2E list
