@@ -91,9 +91,10 @@ flowchart TD
     N --> N2[Confirm the address, save the password hash, redeem invites]
     N2 --> D
 
-    O([Forgot password]) --> P[Create token in passwordResets]
+    O([Forgot password]) --> P["Same reply for every address; then find the account and store the hash of a link token in passwordResets"]
     P --> Q[Send reset email]
-    Q --> R[reset-password page sets new hash]
+    Q --> R["/reset-password checks the link and asks for a new password"]
+    R --> S[Use the link, save the password hash, confirm a waiting account]
 ```
 
 ## 3. Core CRUD server action flow (topics, notes, tasks, friends, sharing)

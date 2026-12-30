@@ -6,7 +6,6 @@ import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { auth } from "@/lib/auth";
-import crypto from "crypto";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { consumeAuthLimit, hashKey } from "@/lib/security/authRateLimit";
@@ -17,7 +16,9 @@ import { sendPasswordResetEmail, sendTopicSharedEmail, sendFriendRequestEmail, s
 import { newConfirmationLink, replaceConfirmationLink } from "@/lib/account/confirmation";
 import { createAccount } from "@/lib/account/createAccount";
 import { findByAddress } from "@/lib/account/findByAddress";
-import { isDeleting, NOT_DELETING } from "@/lib/account/marker";
+import { isDeleting } from "@/lib/account/marker";
+import { createResetLink, resetWithLink } from "@/lib/account/passwordReset";
+import { resetPasswordError } from "@/lib/account/passwordRules";
 import { resumeDeletionLater } from "@/lib/account/resume";
 import { scheduleUserContentReindex } from "@/lib/rag/ingest";
 import { addDismissedCvKey } from "@/lib/jobReady/stateStore";
@@ -3042,8 +3043,14 @@ export async function setUserAdmin(
 
 // ========== PASSWORD RESET OPERATIONS ==========
 
-// REQUEST PASSWORD RESET - Generate a reset token for a user
-export async function requestPasswordReset(email: string) {
+// REQUEST PASSWORD RESET - The reply is the same for every accepted request and does not wait for the lookup or the send.
+const RESET_ACCEPTED =
+  "Request received. If this address has an account, we'll email a reset link. If nothing arrives in a few minutes, check spam or try again later.";
+const TRY_AGAIN = "Something went wrong. Please try again.";
+
+export async function requestPasswordReset(
+  email: string
+): Promise<{ success: true; message: string } | { success: false; error: string }> {
   try {
     if (typeof email !== "string" || email.trim() === "") {
       return { success: false, error: "Email is required" };
@@ -3053,120 +3060,49 @@ export async function requestPasswordReset(email: string) {
     if (!parsed) return { success: false, error: INVALID_EMAIL };
     if (!(await withinMailLimits("reset", parsed))) return { success: false, error: RESEND_RATE_LIMITED };
 
-    const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const usersCollection = db.collection("users");
-    const passwordResetsCollection = db.collection("passwordResets");
+    after(async () => {
+      try {
+        const mongoClient = await client.connect();
+        const db = mongoClient.db();
+        const { user } = await findByAddress(db, parsed);
+        if (!user || isDeleting(user)) return;
 
-    // Find user by email
-    const user = await usersCollection.findOne({
-      email: parsed.toLowerCase(),
-    });
-
-    // Always return success to prevent email enumeration
-    // In production, you would send an email here
-    if (!user || isDeleting(user)) {
-      return { success: false, message: "If an account exists with this email, a password reset link has been sent." };
-    }
-
-    // Generate a secure random token
-    const resetToken = crypto.randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 3600000); // 1 hour from now
-
-    // Store reset token
-    await passwordResetsCollection.insertOne({
-      userId: user._id,
-      token: resetToken,
-      expiresAt,
-      createdAt: new Date(),
-      used: false,
-    });
-
-    // Send email with reset link
-    const resetUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/reset-password?token=${resetToken}`;
-    
-    try {
-      const emailSent = await sendPasswordResetEmail(
-        user.email,
-        resetUrl,
-        resetToken
-      );
-
-      if (!emailSent) {
-        logger.error("action/requestPasswordReset", "Failed to send password reset email", { provider: "smtp" });
-        // Still return success to prevent email enumeration
-        return {
-          success: true,
-          message: "If an account exists with this email, a password reset link has been sent.",
-        };
+        const token = await createResetLink(db, user._id);
+        const resetUrl = `${process.env.NEXTAUTH_URL || "http://localhost:3000"}/reset-password?token=${token}`;
+        if (!(await sendPasswordResetEmail(user.email, resetUrl, token))) {
+          logError("action/requestPasswordReset", "Reset email was not sent", { operation: "send" });
+        }
+      } catch (error) {
+        logError("action/requestPasswordReset", error, { operation: "after-reply" });
       }
-    } catch (error) {
-      logError("action/requestPasswordReset", error);
-      // Still return success to prevent email enumeration
-      return {
-        success: true,
-        message: "If an account exists with this email, a password reset link has been sent.",
-      };
-    }
+    });
 
-    return {
-      success: true,
-      message: "Password reset link has been sent to your email address.",
-    };
+    return { success: true, message: RESET_ACCEPTED };
   } catch (error) {
     logError("action/requestPasswordReset", error);
-    return { success: false, error: "Failed to process password reset request" };
+    return { success: false, error: TRY_AGAIN };
   }
 }
 
-// RESET PASSWORD - Reset password using a valid token
-export async function resetPassword(token: string, newPassword: string) {
+// RESET PASSWORD - Save a new password with the link from the reset email
+export async function resetPassword(
+  token: string,
+  newPassword: string
+): Promise<
+  { success: true; message: string } | { success: false; reason: "password" | "invalid" | "failed"; error: string }
+> {
   try {
-    if (!token || token.trim() === "") {
-      return { success: false, error: "Reset token is required" };
-    }
+    const ruleError = resetPasswordError(typeof newPassword === "string" ? newPassword : "");
+    if (ruleError) return { success: false, reason: "password", error: ruleError };
 
-    if (!newPassword || newPassword.trim().length < 6) {
-      return { success: false, error: "Password must be at least 6 characters long" };
-    }
-
+    const ip = clientIp(await headers());
     const mongoClient = await client.connect();
-    const db = mongoClient.db();
-    const passwordResetsCollection = db.collection("passwordResets");
-    const usersCollection = db.collection("users");
-
-    // Find valid reset token
-    const resetRequest = await passwordResetsCollection.findOne({
-      token: token.trim(),
-      used: false,
-      expiresAt: { $gt: new Date() },
-    });
-
-    if (!resetRequest) {
-      return { success: false, error: "Invalid or expired reset token" };
+    if (!(await resetWithLink(mongoClient.db(), token, newPassword, ip))) {
+      return { success: false, reason: "invalid", error: "This link is no longer valid" };
     }
-
-    // Hash new password
-    const hashedPassword = await bcrypt.hash(newPassword.trim(), 10);
-
-    // Update user password. An account that is gone or being deleted cannot be reset.
-    const updated = await usersCollection.updateOne(
-      { _id: resetRequest.userId, ...NOT_DELETING },
-      { $set: { password: hashedPassword } }
-    );
-    if (updated.matchedCount === 0) {
-      return { success: false, error: "Invalid or expired reset token" };
-    }
-
-    // Mark token as used
-    await passwordResetsCollection.updateOne(
-      { _id: resetRequest._id },
-      { $set: { used: true, usedAt: new Date() } }
-    );
-
-    return { success: true, message: "Password reset successfully" };
+    return { success: true, message: "Your password is saved" };
   } catch (error) {
     logError("action/resetPassword", error);
-    return { success: false, error: "Failed to reset password" };
+    return { success: false, reason: "failed", error: TRY_AGAIN };
   }
 }

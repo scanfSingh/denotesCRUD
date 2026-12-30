@@ -20,6 +20,7 @@ jest.mock("next/server", () => ({ after: (...a: unknown[]) => mockAfter(...a) })
 const mockLimit = jest.fn();
 jest.mock("@/lib/security/authRateLimit", () => ({ consumeAuthLimit: () => mockLimit(), hashKey: (v: string) => v }));
 const mockContinue = jest.fn();
+jest.mock("@/lib/security/passwordAttempts", () => ({ passwordAccepted: async () => {} }));
 jest.mock("@/lib/account/deletion", () => ({ continueDeletion: (...a: unknown[]) => mockContinue(...a) }));
 let fake: ReturnType<typeof createFakeDb>;
 jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: async () => ({ db: () => fake.db }) } }));
@@ -27,12 +28,13 @@ jest.mock("@/lib/mongodb", () => ({ __esModule: true, default: { connect: async 
 import { ObjectId } from "mongodb";
 import { snapshot } from "@/lib/account/__testutils__/twoUsers";
 import { createFakeDb } from "@/lib/invites/__testutils__/fakeDb";
+import { sha256Hex } from "@/lib/security/addressKey";
 import { registerUser, requestPasswordReset, resendVerificationEmail, resetPassword } from "../actions";
 
 const EMAIL = "owner@example.com";
 const ID = new ObjectId("a".repeat(24));
-const RESET = "reset-token";
-const INVALID_RESET = { success: false, error: "Invalid or expired reset token" };
+const RESET = "e".repeat(64);
+const INVALID_RESET = { success: false, reason: "invalid", error: "This link is no longer valid" };
 
 const form = (email = EMAIL) => {
   const fd = new FormData();
@@ -51,7 +53,7 @@ beforeEach(() => {
   mockMail.mockResolvedValue(true);
   fake = createFakeDb({
     users: [{ _id: ID, email: EMAIL, name: "Owner", password: "h", emailVerified: true, deletingAt: new Date(0) }],
-    passwordResets: [{ _id: new ObjectId(), userId: ID, token: RESET, used: false, expiresAt: new Date("2099-01-01") }],
+    passwordResets: [{ _id: new ObjectId(), userId: ID, tokenHash: sha256Hex(RESET), used: false, expiresAt: new Date("2099-01-01") }],
   }, { strictIds: true });
 });
 

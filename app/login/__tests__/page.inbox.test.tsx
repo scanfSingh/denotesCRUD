@@ -213,7 +213,7 @@ describe("field errors", () => {
     render(<LoginPage />);
     await click("Sign in");
     await waitFor(() => expect(email()).toHaveFocus());
-    expect(email()).toHaveAccessibleDescription("Email is required");
+    expect(email()).toHaveAccessibleDescription("Email is required Type your address exactly as you signed up");
     expect(password()).toBeInvalid();
     type(email(), ADDRESS);
     await click("Sign in");

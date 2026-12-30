@@ -54,6 +54,8 @@ Set in `next.config.js` `headers()` for every path (`/(.*)`); tested in `lib/__t
 - Credentials `authorize` throws `EmailNotVerifiedError` (`code = "email_not_verified"`) only after the password is correct and `emailVerified !== true`. The login page then asks to confirm the email and offers a new link.
 - `lib/security/emailAddress.ts` (`parseSingleEmail`) is the one definition of a valid address for signup, resend, reset and invites. `sendEmail` applies it to every recipient. Sign-in does not use it.
 - Google sign-in (`lib/account/googleAccount.ts`): Google confirms the address. An account that is confirmed or has a provider keeps its id, name, data and password. An account waiting for confirmation without a password becomes a Google account with the same id and Google's name, and its confirmation and reset links end. One that has a password is replaced by a new account.
+- Password reset (`lib/account/passwordReset.ts`): `requestPasswordReset` gives one reply to every accepted request. The lookup, the link and the send run after the reply; an account being deleted gets no link. A link lasts 1 hour and works once, and only its sha256 hash is stored (`passwordResets.tokenHash`). `/reset-password` checks the link when it opens, which changes nothing. A reset saves the password exactly as typed, ends the account's other reset links and keeps the Google provider. On an account waiting for confirmation it also confirms the address, ends the confirmation link and redeems invites.
+- Sign-in uses the same lookup, with the address as typed.
 - Each of these changes is one conditional update, so when two requests meet, one applies and the other reads the new state.
 
 ## Password attempts

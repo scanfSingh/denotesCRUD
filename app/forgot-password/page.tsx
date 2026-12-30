@@ -1,33 +1,45 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { requestPasswordReset } from "../actions";
 import Navigation from "../components/Navigation";
+import { ADDRESS_HINT, FieldError, FieldHint, isEmailAddress, plainFieldClass } from "../components/auth/fields";
+import { Busy, MessageBox, PRIMARY_BUTTON, TEXT_BUTTON, TRY_AGAIN, UNREACHABLE } from "../login/InboxScreen";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const router = useRouter();
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [reply, setReply] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+
+  // The button loses focus while it is disabled; give it back unless the user has moved on.
+  useEffect(() => {
+    if (reply && document.activeElement === document.body) submitRef.current?.focus();
+  }, [reply]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
-    setLoading(true);
-
-    const result = await requestPasswordReset(email);
-
-    if (result.success) {
-      setSuccess(result.message || "Password reset link has been sent to your email address.");
-      setEmail(""); // Clear email field
-    } else {
-      setError(result.error || "Failed to process password reset request");
+    setReply(null);
+    const error = !email.trim()
+      ? "Email is required"
+      : !isEmailAddress(email)
+        ? "Please enter a valid email address"
+        : null;
+    setFieldError(error);
+    if (error) {
+      emailRef.current?.focus();
+      return;
     }
+
+    setLoading(true);
+    // No result means the server was not reached.
+    const result = await requestPasswordReset(email).catch(() => null);
     setLoading(false);
+    if (result?.success) setReply({ tone: "success", text: result.message });
+    else setReply({ tone: "error", text: result ? result.error || TRY_AGAIN : UNREACHABLE });
   };
 
   return (
@@ -40,11 +52,11 @@ export default function ForgotPasswordPage() {
               Forgot Password
             </h1>
             <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-              Enter your email address and we'll send you a password reset link
+              Enter your email address to ask for a reset link
             </p>
           </div>
 
-          <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
+          <form className="mt-8 space-y-6" onSubmit={handleSubmit} noValidate>
             <div>
               <label htmlFor="email" className="sr-only">
                 Email address
@@ -54,49 +66,31 @@ export default function ForgotPasswordPage() {
                 name="email"
                 type="email"
                 autoComplete="email"
-                required
+                ref={emailRef}
+                aria-invalid={Boolean(fieldError)}
+                aria-describedby={fieldError ? "email-error email-hint" : "email-hint"}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="appearance-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white dark:placeholder-gray-400"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setFieldError(null);
+                }}
+                className={plainFieldClass(Boolean(fieldError))}
                 placeholder="Email address"
               />
+              {fieldError && <FieldError id="email-error">{fieldError}</FieldError>}
+              <FieldHint id="email-hint">{ADDRESS_HINT}</FieldHint>
             </div>
 
-            {error && (
-              <div className="rounded-md bg-red-50 dark:bg-red-900/20 p-4">
-                <div className="text-sm text-red-800 dark:text-red-200">
-                  {error}
-                </div>
-              </div>
+            {reply && (
+              <MessageBox tone={reply.tone} role={reply.tone === "success" ? "status" : "alert"} text={reply.text} />
             )}
 
-            {success && (
-              <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
-                <div className="text-sm text-green-800 dark:text-green-200">
-                  {success}
-                </div>
-                <p className="text-xs text-green-700 dark:text-green-300 mt-2">
-                  Please check your email inbox (and spam folder) for the password reset link.
-                  The link will expire in 1 hour.
-                </p>
-              </div>
-            )}
-
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {loading ? "Processing..." : "Send Reset Link"}
-              </button>
-            </div>
+            <button ref={submitRef} type="submit" disabled={loading} className={PRIMARY_BUTTON}>
+              {loading ? <Busy>Please wait...</Busy> : "Request Reset Link"}
+            </button>
 
             <div className="text-center">
-              <Link
-                href="/login"
-                className="text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400"
-              >
+              <Link href="/login" className={TEXT_BUTTON}>
                 Back to Login
               </Link>
             </div>
@@ -106,4 +100,3 @@ export default function ForgotPasswordPage() {
     </>
   );
 }
-

@@ -154,6 +154,24 @@ it("AC-2.1 the sign-up form has no password field and says when the password is 
   expect(screen.getByLabelText(/Full Name/)).toHaveAttribute("autocomplete", "name");
 });
 
+it("AC-3.9 the sign-in form asks for the address exactly as it was signed up", () => {
+  render(<LoginPage />);
+  expect(email()).toHaveAccessibleDescription("Type your address exactly as you signed up");
+});
+
+it("AC-3.8 sign-in sends any address and password that are not empty", async () => {
+  render(<LoginPage />);
+  type(email(), "Name@localhost");
+  type(password(), "x");
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  });
+  expect(mockSignIn).toHaveBeenCalledWith(
+    "credentials",
+    expect.objectContaining({ email: "Name@localhost", password: "x" })
+  );
+});
+
 it("the expired-link message takes focus and offers a new link once an address is typed", () => {
   params = new URLSearchParams({ error: "token-expired" });
   render(<LoginPage />);

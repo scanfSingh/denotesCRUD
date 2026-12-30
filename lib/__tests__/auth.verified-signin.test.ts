@@ -11,10 +11,11 @@ const mockCompare = jest.fn();
 jest.mock("bcryptjs", () => ({ __esModule: true, default: { compare: (...a: unknown[]) => mockCompare(...a) } }));
 jest.mock("@/lib/security/passwordAttempts", () => ({ allowPasswordAttempt: async () => true, passwordAccepted: async () => {} }));
 jest.mock("@/lib/logger", () => ({ logError: jest.fn(), logWarn: jest.fn(), logger: { info: jest.fn() } }));
-const mockFindOne = jest.fn();
+/** The one stored account, or null. */
+const mockFind = jest.fn();
 jest.mock("@/lib/mongodb", () => ({
   __esModule: true,
-  default: { connect: async () => ({ db: () => ({ collection: () => ({ findOne: mockFindOne }) }) }) },
+  default: { connect: async () => ({ db: () => ({ collection: () => ({ find: () => ({ toArray: async () => [await mockFind()].filter(Boolean) }) }) }) }) },
 }));
 
 import { ObjectId } from "mongodb";
@@ -30,27 +31,27 @@ beforeEach(() => {
 });
 
 it("throws email_not_verified for a correct password on an unverified user", async () => {
-  mockFindOne.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: false });
+  mockFind.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: false });
   await expect(authorize(creds)).rejects.toBeInstanceOf(EmailNotVerifiedError);
   await expect(authorize(creds)).rejects.toMatchObject({ code: "email_not_verified" });
 });
 
 it("treats a missing emailVerified field as unverified", async () => {
-  mockFindOne.mockResolvedValue({ _id: id, email: "a@b.co", password: "h" });
+  mockFind.mockResolvedValue({ _id: id, email: "a@b.co", password: "h" });
   await expect(authorize(creds)).rejects.toMatchObject({ code: "email_not_verified" });
 });
 
 it("stays generic for wrong password, unknown email and password-less accounts", async () => {
-  mockFindOne.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: false });
+  mockFind.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: false });
   mockCompare.mockResolvedValue(false);
   expect(await authorize(creds)).toBeNull();
-  mockFindOne.mockResolvedValue(null);
+  mockFind.mockResolvedValue(null);
   expect(await authorize(creds)).toBeNull();
-  mockFindOne.mockResolvedValue({ _id: id, email: "a@b.co", emailVerified: false });
+  mockFind.mockResolvedValue({ _id: id, email: "a@b.co", emailVerified: false });
   expect(await authorize(creds)).toBeNull();
 });
 
 it("signs in a verified user", async () => {
-  mockFindOne.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: true, name: "A" });
+  mockFind.mockResolvedValue({ _id: id, email: "a@b.co", password: "h", emailVerified: true, name: "A" });
   expect(await authorize(creds)).toMatchObject({ id: id.toString(), email: "a@b.co", emailVerified: true });
 });

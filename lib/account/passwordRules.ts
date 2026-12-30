@@ -6,3 +6,8 @@ export function signupPasswordError(p: string): string | null {
   if (!/[0-9]/.test(p)) return "Password must contain at least one number";
   return null;
 }
+
+/** The rule a password chosen in a reset breaks, or null. */
+export function resetPasswordError(p: string): string | null {
+  return p.trim().length < 6 ? "Password must be at least 6 characters long" : null;
+}

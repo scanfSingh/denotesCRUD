@@ -69,7 +69,7 @@ Counted from the source: 109 exported server actions (45 in `app/actions.ts` + 6
 | `app/invite-actions.ts` (7) | createEmailInvite, getMyInviteLink, regenerateInviteLink, listMyInvites, revokeInvite, redeemInviteAction, stashInviteForOAuth | S2 (stashInviteForOAuth stays: sets a cookie) |
 | `app/job-match-actions.ts` (3) | analyzeJobDescription, getLatestJobMatch, addJobMatchGapsAsTopics | S5 |
 | `app/account-actions.ts` (3) | getMyDeletionInfo, sendMyDeletionCode, deleteMyAccount | stays (session, email and search index are in Next) |
-| `app/account-link-actions.ts` (2) | checkConfirmationLink, confirmAccountAction | stays (sits next to Auth.js, bcrypt and email) |
+| `app/account-link-actions.ts` (3) | checkConfirmationLink, confirmAccountAction, checkResetLink | stays (sits next to Auth.js, bcrypt and email) |
 | `app/report-card-actions.ts` (3) | getMyReportCardState, shareReportCard, stopSharingReportCard | S5 |
 | `app/interview-learning-plan-actions.ts` (3) | getMyLearningPlan, generateMyLearningPlan, setLearningPlanItemDone | S5 |
 | `app/interview-actions.ts` (10) | submitInterviewAnswer, retryInterviewAnswer, continueInterview, endInterviewEarly, finishPastInterview, closePastInterview, getMyInterviewSessions, getMyInterviewDetail, getLearningInsights, generateMyLearningInsights | S6 |

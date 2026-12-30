@@ -2,7 +2,7 @@
 
 This guide explains how to configure email sending: confirmation links, password reset, invites and notifications.
 
-The confirmation link in the sign-up email opens `/verify-email`, where the person chooses a password. It lasts 24 hours, and only the newest link works. Links use `NEXTAUTH_URL` as their base address.
+The confirmation link in the sign-up email opens `/verify-email`, where the person chooses a password. It lasts 24 hours, and only the newest link works. The reset link opens `/reset-password`, lasts 1 hour and works once. Links use `NEXTAUTH_URL` as their base address.
 
 ## Gmail Setup
 

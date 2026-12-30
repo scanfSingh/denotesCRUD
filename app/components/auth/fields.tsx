@@ -7,6 +7,14 @@ export const fieldClass = (invalid = false) =>
     invalid ? "border-red-500 dark:border-red-500" : "border-gray-300 dark:border-gray-600"
   }`;
 
+/** Field style of the reset pages. */
+export const plainFieldClass = (invalid = false) =>
+  `appearance-none relative block w-full px-3 py-2 border placeholder-gray-500 text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 ${
+    invalid ? "border-red-500 dark:border-red-500" : "border-gray-300 dark:border-gray-600"
+  }`;
+
+export const ADDRESS_HINT = "Type your address exactly as you signed up";
+
 export const LABEL = "block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1";
 
 export function FieldHint({ id, children }: { id: string; children: ReactNode }) {

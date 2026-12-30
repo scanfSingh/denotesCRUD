@@ -1,4 +1,4 @@
-import { signupPasswordError } from "../passwordRules";
+import { resetPasswordError, signupPasswordError } from "../passwordRules";
 
 it.each([
   ["", "Password is required"],
@@ -9,4 +9,14 @@ it.each([
   [" Password 1 ", null],
 ])("AC-2.2 checks one rule at a time: %j", (password, error) => {
   expect(signupPasswordError(password)).toBe(error);
+});
+
+it.each([
+  ["", false],
+  ["12345", false],
+  ["  12345  ", false],
+  ["123456", true],
+  [" 12 3456 ", true],
+])("AC-3.5 a new password in a reset has 6 characters: %j", (password, ok) => {
+  expect(resetPasswordError(password)).toBe(ok ? null : "Password must be at least 6 characters long");
 });

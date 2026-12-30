@@ -33,13 +33,13 @@ Write the failing test first (`test.md`).
 `/reset-password` keeps working on its old code until part 3.
 
 ## Part 3: reset and addresses (commit 3)
-- [ ] 3.1 backend: `resetPasswordError`, `passwordReset.ts`, `checkResetLink` (AC-3.4 to 3.6, 1.7)
-- [ ] 3.2 backend: `requestPasswordReset`, `resetPassword` (AC-3.1 to 3.5). After 3.1
-- [ ] 3.3 backend: `authorize` uses `findByAddress` (AC-3.8, 3.9)
-- [ ] 3.4 backend: documents. After 3.2
-- [ ] 3.5 frontend: `/forgot-password` (AC-3.1, 3.9). After 3.2
-- [ ] 3.6 frontend: `/reset-password` with `useLinkToken` and `LinkCheck` (AC-3.7). After 3.1, 3.2
-- [ ] 3.7 frontend: login hint; sign-in checks only for non-empty fields (AC-3.8, 3.9). After 3.3
+- [x] 3.1 backend: `resetPasswordError`, `passwordReset.ts`, `checkResetLink` (AC-3.4 to 3.6, 1.7)
+- [x] 3.2 backend: `requestPasswordReset`, `resetPassword` (AC-3.1 to 3.5). After 3.1
+- [x] 3.3 backend: `authorize` uses `findByAddress` (AC-3.8, 3.9)
+- [x] 3.4 backend: documents. After 3.2
+- [x] 3.5 frontend: `/forgot-password` (AC-3.1, 3.9). After 3.2
+- [x] 3.6 frontend: `/reset-password` with `useLinkToken` and `LinkCheck` (AC-3.7). After 3.1, 3.2
+- [x] 3.7 frontend: login hint; sign-in checks only for non-empty fields (AC-3.8, 3.9). After 3.3
 
 ## Part 4: analytics and referrers (commit 4)
 - [ ] 4.1 backend: `cleanEventUrl` (AC-4.1, 4.2, 4.5)

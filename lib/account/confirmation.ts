@@ -12,6 +12,11 @@ import { signupPasswordError } from "./passwordRules";
 const LINK_MS = 24 * 60 * 60_000;
 const TOKEN = /^[0-9a-f]{64}$/;
 
+/** The form of the token in an emailed link. */
+export function isLinkToken(token: unknown): token is string {
+  return typeof token === "string" && TOKEN.test(token);
+}
+
 /** For `$unset`. `verificationToken` is an earlier field, read until it expires. */
 export const VERIFICATION_FIELDS = {
   verificationToken: "",
@@ -70,7 +75,7 @@ async function findByLink(
   db: Db,
   token: unknown
 ): Promise<{ status: "ready"; token: string; user: WithId<Document> } | { status: "invalid" } | { status: "deleting" }> {
-  if (typeof token !== "string" || !TOKEN.test(token)) return { status: "invalid" };
+  if (!isLinkToken(token)) return { status: "invalid" };
   const users = db.collection("users");
   const user = await users.findOne(linkFilter(token));
   if (!user) return { status: "invalid" };

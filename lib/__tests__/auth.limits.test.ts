@@ -75,7 +75,7 @@ it.each([
   ["account without a password", "google@example.com", RIGHT],
 ])("AC-1.5 %s: no session, one lookup and one comparison", async (_n, email, password) => {
   expect(await signIn(password, email)).toBeNull();
-  expect(lookups().map((op) => op.method)).toEqual(["findOne"]);
+  expect(lookups().map((op) => op.method)).toEqual(["find"]);
   expect(mockCompare).toHaveBeenCalledTimes(1);
   expect(mockCompare.mock.calls[0][1]).toEqual(expect.any(String));
 });
@@ -117,6 +117,23 @@ it.each([
 ])("AC-1.3 %s: no session and nothing counted", async (_n, credentials) => {
   expect(await authorize(credentials, from("203.0.113.7"))).toBeNull();
   expect(fake.ops).toEqual([]);
+});
+
+it.each([
+  ["a single other letter case", [ana()], "ANA@example.com", EMAIL],
+  ["an address the address parser refuses", [{ ...ana(), email: "ana, home" }], "ana, home", "ana, home"],
+  ["the exact spelling of two", [{ ...ana(), email: "ANA@example.com" }, ana()], EMAIL, EMAIL],
+  ["the only confirmed one of two", [{ ...ana(), email: "ANA@example.com", emailVerified: false }, ana()], "ana@example.com", EMAIL],
+])("AC-3.8 AC-3.9 signs in to %s", async (_n, users, typed, stored) => {
+  fake = createFakeDb({ users });
+  expect(await signIn(RIGHT, typed)).toMatchObject({ email: stored });
+  expect(lookups()).toHaveLength(1);
+});
+
+it("AC-3.9 a third spelling of two confirmed accounts gets the usual reply after one comparison", async () => {
+  fake = createFakeDb({ users: [{ ...ana(), email: "ANA@example.com" }, ana()] });
+  expect(await signIn(RIGHT, "ana@example.com")).toBeNull();
+  expect(mockCompare).toHaveBeenCalledTimes(1);
 });
 
 it("AC-1.5 gives no session and logs when the lookup fails", async () => {

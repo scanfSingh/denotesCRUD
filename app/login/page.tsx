@@ -10,7 +10,7 @@ import { featureFlags } from "@/lib/featureFlags";
 import { RETURN_PARAM, safeReturnPath } from "@/lib/security/returnPath";
 import Navigation from "../components/Navigation";
 import AuthLoader from "../components/AuthLoader";
-import { FieldError, FieldHint, fieldClass, isEmailAddress, LABEL } from "../components/auth/fields";
+import { ADDRESS_HINT, FieldError, FieldHint, fieldClass, isEmailAddress, LABEL } from "../components/auth/fields";
 import PrivacyLink from "@/app/components/PrivacyLink";
 import InboxScreen, {
   Busy,
@@ -194,17 +194,13 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
     // Email validation
     if (!formData.email.trim()) {
       errors.email = "Email is required";
-    } else if (!isEmailAddress(formData.email)) {
+    } else if (!isLogin && !isEmailAddress(formData.email)) {
       errors.email = "Please enter a valid email address";
     }
 
     // Password validation
-    if (isLogin) {
-      if (!formData.password) {
-        errors.password = "Password is required";
-      } else if (formData.password.length < 6) {
-        errors.password = "Password must be at least 6 characters";
-      }
+    if (isLogin && !formData.password) {
+      errors.password = "Password is required";
     }
 
     setValidationErrors(errors);
@@ -422,9 +418,7 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
               autoComplete="email"
               ref={emailRef}
               aria-invalid={Boolean(validationErrors.email)}
-              aria-describedby={
-                [validationErrors.email && "email-error", !isLogin && "email-hint"].filter(Boolean).join(" ") || undefined
-              }
+              aria-describedby={validationErrors.email ? "email-error email-hint" : "email-hint"}
               value={formData.email}
               onChange={(e) => handleInputChange("email", e.target.value)}
               className={fieldClass(Boolean(validationErrors.email))}
@@ -433,11 +427,11 @@ function LoginForm({ onSubmittingChange }: { onSubmittingChange?: (submitting: b
             {validationErrors.email && (
               <FieldError id="email-error">{validationErrors.email}</FieldError>
             )}
-            {!isLogin && (
-              <FieldHint id="email-hint">
-                We&apos;ll email you a link. Open it to confirm your address and choose a password.
-              </FieldHint>
-            )}
+            <FieldHint id="email-hint">
+              {isLogin
+                ? ADDRESS_HINT
+                : "We'll email you a link. Open it to confirm your address and choose a password."}
+            </FieldHint>
           </div>
 
           {/* Password Field (Sign-in only) */}

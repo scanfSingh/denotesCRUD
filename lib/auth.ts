@@ -9,6 +9,7 @@ import { logError } from "@/lib/logger";
 import { getAuthSecret } from "@/lib/security/authSecret";
 import { clientIp } from "@/lib/security/clientIp";
 import { allowPasswordAttempt, passwordAccepted } from "@/lib/security/passwordAttempts";
+import { findByAddress } from "@/lib/account/findByAddress";
 import { resolveGoogleAccount } from "@/lib/account/googleAccount";
 import { isDeleting, isSessionUserActive } from "@/lib/account/marker";
 import { resumeDeletionLater } from "@/lib/account/resume";
@@ -96,7 +97,7 @@ export const authOptions = {
           }
 
           const mongoClient = await client.connect();
-          const user = await mongoClient.db().collection("users").findOne({ email });
+          const { user } = await findByAddress(mongoClient.db(), email);
 
           const matches = await bcrypt.compare(password, user?.password || NO_PASSWORD_HASH);
           if (!user?.password || !matches) return null;

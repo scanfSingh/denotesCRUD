@@ -14,11 +14,11 @@ jest.mock("@/app/actions", () => ({
   resendVerificationEmail: jest.fn(),
   requestPasswordReset: jest.fn(),
   resetPassword: jest.fn(),
-  validateResetToken: jest.fn().mockResolvedValue({ valid: true }),
 }));
 jest.mock("@/app/account-link-actions", () => ({
   checkConfirmationLink: jest.fn().mockResolvedValue({ status: "ready", email: "name@example.com" }),
   confirmAccountAction: jest.fn(),
+  checkResetLink: jest.fn().mockResolvedValue({ status: "ready" }),
 }));
 jest.mock("@/app/invite-actions", () => ({ redeemInviteAction: jest.fn(), stashInviteForOAuth: jest.fn() }));
 jest.mock("@/app/components/Navigation", () => ({ __esModule: true, default: () => null }));
