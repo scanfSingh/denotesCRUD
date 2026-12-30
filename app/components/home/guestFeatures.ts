@@ -1,6 +1,7 @@
 import type { FeatureFlags } from "@/lib/featureFlags";
 import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
+import { canRemoveCvInProfile } from "@/lib/privacy/cvRemoval";
 import { NOT_READY_SAMPLE_SCORES, sampleAverage } from "./guestExamples";
 
 export type GuestFeatureId = "linked" | "tasks" | "share" | "private";
@@ -245,16 +246,22 @@ export function getGuestFaq(flags: Flags): GuestFaqItem[] {
   }
 
   if (g.cv || g.interviews) {
-    const uses = g.cv && g.interviews ? "your topics and interview questions" : g.cv ? "your topics" : "your interview questions";
+    const uses = !g.interviews
+      ? "your topics"
+      : g.cv
+        ? "your topics, interview questions and feedback"
+        : "your interview questions and feedback";
+    // Delete CV is named only where Profile shows it.
+    const removable = canRemoveCvInProfile(flags as FeatureFlags);
     items.push({
       id: "cv-privacy",
       question: "What happens to my CV?",
       answer:
-        "We store only the text extracted from your CV, never the file." +
+        "We store the text extracted from your CV and the file name, not the file." +
         ` The text is sent to an AI service to write ${uses}.` +
-        (g.cv ? " You can replace or delete it any time from your profile." : "") +
+        (removable ? " You can replace or delete it any time from your profile." : "") +
         (g.interviews
-          ? " Past mock interviews keep their own copy of the text unless you choose to remove it when you delete your CV."
+          ? ` Past mock interviews keep their own copy of the text${removable ? " unless you choose to remove it when you delete your CV" : ""}.`
           : ""),
     });
   }

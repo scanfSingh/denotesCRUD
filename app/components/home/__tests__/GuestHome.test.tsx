@@ -212,7 +212,7 @@ describe("GuestHome FAQ", () => {
     const text = within(screen.getByRole("region", { name: "Questions" })).getByText(/mock interviews need a cv/i).textContent;
     expect(text).toContain("5 MB");
     expect(screen.getByText(/last 5 completed mock interviews is 8 or more/i)).toBeInTheDocument();
-    expect(screen.getByText(/never the file/i)).toBeInTheDocument();
+    expect(screen.getByText(/file name, not the file/i)).toBeInTheDocument();
     container.querySelectorAll("summary").forEach((s) => expect(s.className).toContain("min-h-11"));
   });
 

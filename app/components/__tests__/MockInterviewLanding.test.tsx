@@ -5,6 +5,7 @@ import { minAnswersRule } from "@/lib/interview/messages";
 import { MIN_ANSWERS_FOR_VERDICT } from "@/lib/interview/jobReadyVerdict";
 import MockInterviewLanding from "../mockInterview/MockInterviewLanding";
 import { getLandingContent } from "../mockInterview/landingContent";
+import type { CvRemovalWay } from "@/lib/privacy/cvRemoval";
 
 import { PrivacyLinkProvider } from "../PrivacyLink";
 const ON = {
@@ -108,4 +109,25 @@ it("links to the privacy page in the footer, only while published", () => {
   expect(screen.queryByRole("link", { name: "Privacy" })).toBeNull();
   rerender(<PrivacyLinkProvider published>{element}</PrivacyLinkProvider>);
   expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+});
+
+describe("what happens to the resume", () => {
+  const BASE =
+    "We store the text extracted from it and the file name, not the file. Each mock interview also keeps a copy of that text. The text is sent to an AI service to write your interview questions and feedback.";
+  const answer = (way: CvRemovalWay) =>
+    getLandingContent(flags(), way).faq.find((q) => q.question === "What happens to my resume?")!.answer;
+
+  it.each<[CvRemovalWay, string]>([
+    ["profile", " To remove it, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews."],
+    ["account", " To remove it, delete your account in Profile."],
+    ["privacy-page", " The privacy page says who to ask to remove it."],
+    [null, ""],
+  ])("names the way to remove the copy: %s", (way, suffix) => {
+    expect(answer(way)).toBe(BASE + suffix);
+  });
+
+  it("shows the same answer as the structured data for the way it is given", () => {
+    render(<MockInterviewLanding flags={flags()} removalWay="account" />);
+    expect(screen.getByText(BASE + " To remove it, delete your account in Profile.")).toBeInTheDocument();
+  });
 });

@@ -213,7 +213,7 @@ describe("getGuestFaq", () => {
 
   it("privacy answer: never the file, AI service, Profile only with cvOnboarding, past copy only with interviews", () => {
     const a = getGuestFaq(allOn()).find((i) => i.id === "cv-privacy")!.answer;
-    expect(a).toContain("never the file");
+    expect(a).toContain("We store the text extracted from your CV and the file name, not the file.");
     expect(a).toMatch(/sent to an AI service/);
     expect(a).toMatch(/profile/i);
     expect(a).toContain("Past mock interviews keep");
@@ -229,6 +229,20 @@ describe("getGuestFaq", () => {
     const c = getGuestFaq(noInt).find((i) => i.id === "cv-privacy")!.answer;
     expect(c).toMatch(/profile/i);
     expect(c).not.toContain("Past mock interviews keep");
+  });
+
+  it.each([
+    [true, true, "your topics, interview questions and feedback", true],
+    [true, false, "your topics", false],
+    [false, true, "your interview questions and feedback", true],
+  ])("privacy answer with CV %s and interviews %s", (cv, interviews, uses, copy) => {
+    const f = allOn();
+    f.jobReady.cvOnboarding = cv;
+    f.interview.enabled = interviews;
+    const a = getGuestFaq(f).find((i) => i.id === "cv-privacy")!.answer;
+    expect(a).toContain(`The text is sent to an AI service to write ${uses}.`);
+    expect(a.includes("Past mock interviews keep their own copy of the text.")).toBe(copy && !cv);
+    expect(a.includes("remove it when you delete your CV")).toBe(copy && cv);
   });
 
   it("gates items and returns [] when nothing applies", () => {

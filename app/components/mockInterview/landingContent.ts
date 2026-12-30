@@ -3,6 +3,7 @@ import { JOB_READY_THRESHOLD, JOB_READY_WINDOW, MIN_ANSWERS_FOR_VERDICT } from "
 import { minAnswersRule } from "@/lib/interview/messages";
 import { ROUND_IDS, ROUNDS } from "@/lib/interview/rounds";
 import { CLIENT_MAX_CV_BYTES } from "@/lib/jobReady/config";
+import type { CvRemovalWay } from "@/lib/privacy/cvRemoval";
 
 /*
  * Copy for the public /mock-interview page. A claim appears only when the flag for that feature is
@@ -32,7 +33,17 @@ export interface LandingContent {
 
 const MAX_RESUME = `${CLIENT_MAX_CV_BYTES / 1024 / 1024} MB`;
 
-export function getLandingContent(flags: FeatureFlags): LandingContent {
+const RESUME_ANSWER =
+  "We store the text extracted from it and the file name, not the file. Each mock interview also keeps a copy of that text. The text is sent to an AI service to write your interview questions and feedback.";
+
+/** Added only when that way is available. */
+const REMOVAL: Record<NonNullable<CvRemovalWay>, string> = {
+  profile: " To remove it, open Profile, choose Delete CV and tick Also remove my CV text from past mock interviews.",
+  account: " To remove it, delete your account in Profile.",
+  "privacy-page": " The privacy page says who to ask to remove it.",
+};
+
+export function getLandingContent(flags: FeatureFlags, removalWay: CvRemovalWay = null): LandingContent {
   const interview = flags.interview;
   const roundsOn = Boolean(interview.roundsPractice);
   const video = Boolean(interview.video);
@@ -71,8 +82,7 @@ export function getLandingContent(flags: FeatureFlags): LandingContent {
     },
     {
       question: "What happens to my resume?",
-      answer:
-        "We store the text extracted from it, not the file. The text is sent to an AI service to write your interview questions.",
+      answer: RESUME_ANSWER + (removalWay ? REMOVAL[removalWay] : ""),
     },
     {
       question: "Can I answer by voice?",
