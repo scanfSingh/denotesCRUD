@@ -31,8 +31,10 @@ export default function RagChatWidget() {
   } = useRagChat();
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const scrollToEnd = () =>
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  useEffect(() => {
+    scrollToEnd();
   }, [messages, loading, error]);
 
   useEffect(() => {
@@ -153,6 +155,8 @@ export default function RagChatWidget() {
             onSubmit={(e) => {
               e.preventDefault();
               sendMessage();
+              // The same message as before changes nothing above, but may be out of view.
+              scrollToEnd();
             }}
             className="flex items-center gap-2 border-t border-gray-200 p-3 dark:border-gray-700"
           >

@@ -271,6 +271,9 @@ describe("onStopped", () => {
   const start = (initial: JobReadyView = atStart) =>
     renderHook(() => useCvUpload(initial, undefined, onFinished, onStopped));
   const flush = (ms = 0) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)));
+  // Like the browser: an aborted request rejects.
+  const untilAborted = (_url: string, init: RequestInit) =>
+    new Promise((_resolve, reject) => init.signal!.addEventListener("abort", () => reject(new Error("aborted"))));
   beforeEach(() => {
     jest.useFakeTimers();
     onFinished.mockClear();
@@ -282,7 +285,7 @@ describe("onStopped", () => {
     ["an error reply", () => mockFetch().mockResolvedValueOnce(refused(500, "Server said no."))],
     ["the daily limit", () => mockFetch().mockResolvedValueOnce(refused(429, "Daily limit."))],
     ["a lost connection", () => mockFetch().mockRejectedValueOnce(new Error("offline"))],
-    ["no progress", () => mockFetch().mockReturnValueOnce(new Promise(() => {}))],
+    ["no progress", () => mockFetch().mockImplementationOnce(untilAborted)],
   ])("is called once when a run ends by %s", async (_name, stop) => {
     mockFetch().mockResolvedValueOnce(ok(running(3)));
     stop();
@@ -320,6 +323,14 @@ describe("onStopped", () => {
     unmount();
     await act(async () => answer(refused(500, "Server said no.")));
     await flush(STALL_MS);
+    expect(onStopped).not.toHaveBeenCalled();
+  });
+
+  it("is not called when leaving the page aborts the request", async () => {
+    mockFetch().mockImplementation(untilAborted);
+    const { unmount } = start();
+    unmount();
+    await flush();
     expect(onStopped).not.toHaveBeenCalled();
   });
 

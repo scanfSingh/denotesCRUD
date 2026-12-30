@@ -69,7 +69,7 @@ New client-safe `lib/rag/limits.ts` (like `lib/audio/limits.ts`):
 
 `useRagChat`: `sendMessage` checks the trimmed length first; if too long it sets a separate `tooLong` text and returns, with no request, bubble or change to the box. The hook returns `error: tooLong ?? error`. `setInput` clears `tooLong` once the trimmed text fits; sending and reset clear it too. Other errors stay on edit, as today. A stored id that fails `isChatSessionId` is replaced and saved.
 
-`RagChatWidget`: add `error` to the scroll effect's dependencies, so the alert is visible in a long conversation. No `maxLength`: it would shorten pasted text silently.
+`RagChatWidget`: add `error` to the scroll effect's dependencies, so the alert is visible in a long conversation. Sending also scrolls to the end, because a repeated refusal has the same text. No `maxLength`: it would shorten pasted text silently.
 
 ## Impacted Files
 | File | Items |

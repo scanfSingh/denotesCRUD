@@ -147,3 +147,12 @@ it("scrolls to a new error, and does not cut text in the box", () => {
   rerender(<RagChatWidget />);
   expect(Element.prototype.scrollTo).toHaveBeenCalledTimes(1);
 });
+
+it("scrolls to the message again when the same text is sent again", () => {
+  mockError = "Your message is too long";
+  render(<RagChatWidget />);
+  act(() => void window.dispatchEvent(new Event(OPEN_RAG_CHAT_EVENT)));
+  (Element.prototype.scrollTo as jest.Mock).mockClear();
+  fireEvent.submit(screen.getByPlaceholderText("Ask a question...").closest("form")!);
+  expect(Element.prototype.scrollTo).toHaveBeenCalledTimes(1);
+});

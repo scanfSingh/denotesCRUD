@@ -18,7 +18,7 @@
 | 7 | A tick of the earlier interview inside the opening changes nothing: "End interview" is there, `endInterviewEarly` is not called. At its own deadline the new interview ends once | `page.continue.test.tsx` | interview actions, captured `setInterval` callback |
 | 8a | Exact text of `chatMessageTooLong` | `lib/ai/__tests__/messages.test.ts` | none |
 | 8a | 2,001 characters: no request, no bubble, text kept, error set. 2,000 plus outer spaces: sent. An edit that fits clears it; one that does not keeps it. Another error stays on edit | `lib/__tests__/useRagChat.limits.test.ts` (new) | `fetch`, `rag-actions` |
-| 8a | A new error scrolls the conversation to its end; the input has no `maxLength` | `RagChatWidget.test.tsx` | `useRagChat` |
+| 8a | A new error scrolls the conversation to its end, and so does sending again; the input has no `maxLength` | `RagChatWidget.test.tsx` | `useRagChat` |
 | 8b | 413 with the same text; non-string message 400; `it.each` ids `""`, 101 characters, number, object: 400. `enforceAiUse` and `chat` not called. Missing id: 200 with a new id; 100 characters: accepted | `app/api/rag/chat/__tests__/route-limit.test.ts` | auth, flags, guard, pipeline |
 | 8b | Same ids and a missing one: 400, `clearSession` not called. Valid id: 200 | `app/api/rag/chat/reset/__tests__/route.test.ts` (new) | auth, history |
 | 8c | A valid stored id is sent unchanged; one of 101 characters is replaced and saved | `useRagChat.limits.test.ts` | `localStorage`, `fetch` |
@@ -32,7 +32,7 @@
   - 6: `scrollWidth <= clientWidth` at 320, 375, 768, 820, 1023, 1024 and 1280 px, signed in and out. At 844x390 the open menu scrolls to its last link. What's new opens on screen at 768 px.
 
 ## Results
-- `npx tsc --noEmit`: 0 errors. Jest in two shards: 465 suites, 6187 tests passed. `npm run build`: passes.
+- `npx tsc --noEmit`: 0 errors. Jest in two shards: 465 suites, 6189 tests passed. `npm run build`: passes.
 - Chrome, production build, with stand-ins for the database, AI, vector store and mail. The same scripts ran on `main` first, where they failed for every fixed item.
 
 | Item | Result |
@@ -46,4 +46,6 @@
 | 7 | Tick forced into the opening: "End interview" is there and the clock is right |
 | 8 | Refusals and accepted limits as in 8b, nothing stored or counted for a refusal. On the page: message, text kept, no request; gone once it fits; a stored id of 400 characters is replaced |
 
-- **Not checked:** a real phone with its on-screen keyboard, other browsers, a screen reader, real outside services.
+- Also checked in Chrome: failed question and failed scoring, the Report tab during a live interview, dragging the scrollbar, typing right after Continue, accepted then refused resend, stopping by the daily limit and by a lost connection, the opened interview ending once at its own time.
+- **Known, minor:** below 1024 px, closing the chat at the end of the interview page leaves its button just below the screen, because the button goes back under the page. Nothing is covered.
+- **Not checked:** the 3-minute no-progress stop in Chrome (covered by Jest), successful scoring, a real phone with its on-screen keyboard, other browsers, a screen reader, real outside services.
