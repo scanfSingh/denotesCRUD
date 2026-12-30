@@ -252,7 +252,7 @@ Taken from the code that writes each field. In the tables, **A** is the person d
 - `sid` is A's session user id: a 24-character lower-case hex string.
 - `oid` is `new ObjectId(sid)`. The two forms never match each other in a query, so each row gives the one that is stored.
 - "Own" means the record is only about A. "Embedded" means A appears in a record that B also uses.
-- Every filter uses A's id, with one exception: invites that other people addressed to A are found by the keyed hash of the address read from A's own record.
+- Every filter uses A's id, with one exception: invites that other people addressed to A are found by the keyed hash of the address read from A's own record. These steps are skipped while another open account has the same address in another letter case.
 - The table that runs is `lib/account/dataMap.ts`; this section explains it. When the two differ, a test fails (see "Guard test").
 
 ### Database: A's own records

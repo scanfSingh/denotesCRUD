@@ -6,6 +6,7 @@
  */
 import { ObjectId, type Db, type Document } from "mongodb";
 import { hmacEmail } from "@/lib/invites/token";
+import { NOT_DELETING } from "./marker";
 
 export interface StepContext {
   db: Db;
@@ -44,8 +45,8 @@ export const createdTasksFilter = (oid: ObjectId): Document => ({
   $or: [{ createdBy: oid }, { createdBy: null, userId: oid }],
 });
 
-/** Invites others addressed to the user that nobody accepted. */
-function addressedInvites({ email }: StepContext, extra: Document = {}): Document | null {
+/** Invites others addressed to the user that nobody accepted. Skipped while another open account has the address. */
+async function addressedInvites({ db, oid, email }: StepContext, extra: Document = {}): Promise<Document | null> {
   if (!email) return null;
   let inviteeEmailHash: string;
   try {
@@ -53,6 +54,8 @@ function addressedInvites({ email }: StepContext, extra: Document = {}): Documen
   } catch {
     return null; // No secret, so no invite was ever stored.
   }
+  const sameAddress = { $regex: `^${email.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" };
+  if (await db.collection("users").findOne({ _id: { $ne: oid }, email: sameAddress, ...NOT_DELETING })) return null;
   return { type: "email", inviteeEmailHash, acceptedBy: { $exists: false }, ...extra };
 }
 

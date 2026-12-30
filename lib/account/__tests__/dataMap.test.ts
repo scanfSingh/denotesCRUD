@@ -120,3 +120,15 @@ it("skips the invites found by address when there is no address or no secret", a
   }
   expect(fake.ops).toEqual([]);
 });
+
+it("keeps invites to the address while another open account uses it in another letter case", async () => {
+  const pendingInvite = async (extra: Record<string, unknown>) => {
+    const seed = twoUsers();
+    seed.users.push({ _id: new ObjectId(), email: A_EMAIL.toUpperCase(), ...extra });
+    const fake = createFakeDb(seed, { strictIds: true });
+    await runAll(fake, A, A_EMAIL);
+    return fake.data.invites.find((d: any) => String(d._id) === ID.inviteByBPending);
+  };
+  expect(await pendingInvite({})).toMatchObject({ status: "pending", inviteeEmailHash: hmacEmail(A_EMAIL) });
+  expect(await pendingInvite({ deletingAt: new Date("2026-01-01T00:00:00Z") })).toMatchObject({ status: "revoked" });
+});
